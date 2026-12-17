@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>FastFlowLM.Setup</RootNamespace>
+    <AssemblyName>FastFlowLM-Setup</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FastFlowLM.Core\FastFlowLM.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ManagerPayload)' != ''">
+    <EmbeddedResource Include="$(ManagerPayload)" Condition="Exists('$(ManagerPayload)')">
+      <LogicalName>manager.zip</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

@@ -1,50 +1,64 @@
-# FastFlowLM local manager
+# FastFlowLM Manager
 
 Powered by [FastFlowLM](https://github.com/ROCm/FastFlowLM).
 
-This directory is a local web page that drives the `flm` CLI. It does not build or modify the NPU engine. Download starts only when you use Pull, which runs `flm pull`.
+This is a native Windows app. It drives the `flm` CLI. It does not build the NPU engine and it does not download model weights unless you click Start download.
 
-`%USERPROFILE%\Projects\llama-server-manager` is a large Tauri application, so this manager stays a single Python process instead of copying that stack.
+The window switches between Chinese and English at runtime. The choice is saved in `%LOCALAPPDATA%\FastFlowLM\Manager\settings.json`.
 
-## Start
+## Launch the app
 
-From the repository root:
+From the repository root, with the .NET 11 SDK:
 
 ```powershell
-python -B -X utf8 gui\server.py
+dotnet run --project gui\src\FastFlowLM.Manager\FastFlowLM.Manager.csproj
 ```
 
-The same process can be started with `powershell -NoProfile -File gui\start.ps1`.
+## Build the single installer
 
-It listens on `http://127.0.0.1:8765/` and opens a browser. Pass `--no-browser` to skip that, or `--port` to move the page. The listener accepts only a loopback address.
+```powershell
+powershell -NoProfile -File gui\build.ps1
+```
 
-Closing the manager stops `flm pull` and `flm serve` processes that the page started.
+The script publishes a self-contained manager, embeds it in the setup program, and writes:
 
-## What the page calls
+`gui\artifacts\setup\FastFlowLM-Setup.exe`
+
+Run that executable as administrator. It installs the manager to `C:\Program Files\FastFlowLM Manager` and adds a Start menu shortcut. It then downloads the official installer and runs:
+
+```text
+msiexec /i flm-setup.msi /qn /norestart
+```
+
+The official package is [flm-setup.msi](https://github.com/ROCm/FastFlowLM/releases/latest/download/flm-setup.msi), the same file documented in `docs/docs/install_win.md`. It installs `flm.exe` under `Program Files\flm` and adds that folder to PATH.
+
+The MSI is not stored in this repository and is not repackaged. FastFlowLM's NPU binaries are covered by `LICENSE_BINARY.txt` and may be redistributed only unmodified, with that license. The MSI also contains third-party components. This setup leaves those bytes inside AMD's installer and only chains it.
+
+`flm` is removed from Windows Settings (Apps), separately from the manager folder.
+
+## Commands
 
 | Action | Command |
 | --- | --- |
-| Install check | `flm version --json` |
-| NPU stack check | `flm validate --json` (button only) |
+| Install check | `flm version --json`, or `Program Files\flm\flm.exe` when PATH is stale |
+| NPU stack check | `flm validate --json` |
 | List models | `flm list --json --filter installed\|all\|not-installed` |
 | Download | `flm pull <tag>` with optional `--force` and `--modelscope 1` |
 | Start server | `flm serve <tag> --host 127.0.0.1 --port <port>` |
-| Loaded models | `GET http://127.0.0.1:<port>/api/ps` on the server this page started |
-| Stop | End that `flm serve` or `flm pull` process |
+| Loaded models | `GET http://127.0.0.1:<port>/api/ps` |
+| Stop | End the `flm serve` or `flm pull` process this window started |
 | Remove | `flm remove <tag>` |
 
-`flm help` lists `run`, `serve`, `pull`, `remove`, `check`, `list`, `version`, `help`, `port`, `validate`, and `bench`. It does not have `ps` or `stop` subcommands. `flm run <tag>` is interactive, so the page shows that command and does not launch a hidden chat.
+`flm help` has no `ps` or `stop` command. `flm run` stays a terminal command and is not launched here.
 
-If `flm` is not on PATH, the page shows the Windows installer from `docs/docs/install_win.md` (`flm-setup.msi`, silent `.\flm-setup.msi /qn`, NPU driver 32.0.203.311 or newer). It does not query the NPU in that case.
+If `flm` is missing, the window shows the documented install steps and does not claim the NPU is running.
 
-Status checks set `FLM_DISABLE_UPDATE_CHECK=1`. Pull, serve, and remove keep the surrounding environment.
-
-Set `FLM_BIN` to an explicit `flm` executable when it is not on PATH.
+Set `FLM_BIN` when `flm.exe` is not on PATH and not in `Program Files\flm`.
 
 ## Tests
 
 ```powershell
-python -B -X utf8 -m unittest discover -s gui -t gui
+dotnet test gui\FastFlowLM.slnx
 ```
 
-The tests use a fake `flm` and do not download models.
+The tests use a fake `flm` and do not download models or run the official MSI.
