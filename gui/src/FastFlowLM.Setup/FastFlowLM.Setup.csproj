@@ -20,4 +20,15 @@
       <LogicalName>flm.zip</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
+  <!-- .NET 11 ships DirectWriteForwarder and System.Printing as mixed-mode assemblies.
+       A single-file bundle cannot load them from memory, so WPF dies in Application..ctor
+       before any window exists. Keep them, and ijwhost, beside the exe. -->
+  <Target Name="KeepMixedModeWpfAssembliesBesideExe" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)"
+        Condition="'%(Filename)%(Extension)' == 'DirectWriteForwarder.dll' or '%(Filename)%(Extension)' == 'System.Printing.dll' or '%(Filename)%(Extension)' == 'ijwhost.dll'">
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 </Project>
