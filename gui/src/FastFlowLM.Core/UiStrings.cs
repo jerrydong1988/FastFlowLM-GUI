@@ -98,6 +98,23 @@ public sealed class UiStrings : INotifyPropertyChanged
     public string SetupLaunch => S("setupLaunch");
     public string SetupChain => S("setupChain");
     public string SetupUrl => S("setupUrl");
+    public string NavStatus => S("navStatus");
+    public string NavModels => S("navModels");
+    public string NavServer => S("navServer");
+    public string NotInstalledTitle => S("notInstalledTitle");
+    public string InstallLead => S("installLead");
+    public string OpenSetup => S("openSetup");
+    public string PathLabel => S("pathLabel");
+    public string ServerStateLabel => S("serverStateLabel");
+    public string StoppedWord => S("stoppedWord");
+    public string RunningWord => S("runningWord");
+    public string NotRunningTitle => S("notRunningTitle");
+    public string RunningTitle => S("runningTitle");
+    public string ChooseTag => S("chooseTag");
+    public string More => S("more");
+    public string RailMissing => S("railMissing");
+    public string SelectModel => S("selectModel");
+    public string RunStays => S("runStays");
     public IReadOnlyList<string> InstallSteps => TextCatalog.InstallSteps(Language);
 
     public string FormatRemove(string tag) => string.Format(TextCatalog.T(Language, "confirmRemove"), tag);

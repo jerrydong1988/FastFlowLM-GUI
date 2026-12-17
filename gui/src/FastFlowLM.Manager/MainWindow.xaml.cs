@@ -1,6 +1,9 @@
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using FastFlowLM.Core;
 
@@ -8,14 +11,27 @@ namespace FastFlowLM.Manager;
 
 public partial class MainWindow : Window
 {
+    private enum Screen
+    {
+        Status,
+        Models,
+        Server,
+    }
+
     private readonly AppSettings _settings;
     private readonly UiStrings _text;
     private readonly FlmClient _client = new();
     private readonly DispatcherTimer _timer;
     private readonly bool _ready;
+    private Screen _screen = Screen.Status;
+    private string _filter = "installed";
+    private string? _selectedTag;
     private FlmStatus? _status;
     private ModelListResult? _models;
     private string? _npuNote;
+    private string _log = "";
+    private string _notes = "";
+    private bool _dotShown;
     private int _refreshing;
 
     public MainWindow(AppSettings settings, UiStrings text)
@@ -24,25 +40,13 @@ public partial class MainWindow : Window
         _text = text;
         InitializeComponent();
         DataContext = _text;
-        FilterBox.ItemsSource = new[] { "installed", "all", "not-installed" };
-        FilterBox.SelectedIndex = 0;
-        if (text.Language == TextCatalog.Chinese)
-        {
-            LangZh.IsChecked = true;
-        }
-        else
-        {
-            LangEn.IsChecked = true;
-        }
-
-        LangZh.Checked += (_, _) => SwitchLanguage(TextCatalog.Chinese);
-        LangEn.Checked += (_, _) => SwitchLanguage(TextCatalog.English);
+        ApplyLanguageChrome();
         _ready = true;
+        Show(Screen.Status);
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         _timer.Tick += async (_, _) => await RefreshAsync();
         Loaded += async (_, _) => await RefreshAsync();
         _timer.Start();
-        UpdatePreviews();
     }
 
     protected override void OnClosed(EventArgs e)
@@ -53,119 +57,182 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
+    private void LangZh_Click(object sender, RoutedEventArgs e) => SwitchLanguage(TextCatalog.Chinese);
+
+    private void LangEn_Click(object sender, RoutedEventArgs e) => SwitchLanguage(TextCatalog.English);
+
+    private void NavStatus_Click(object sender, RoutedEventArgs e) => Show(Screen.Status);
+
+    private void NavModels_Click(object sender, RoutedEventArgs e) => Show(Screen.Models);
+
+    private void NavServer_Click(object sender, RoutedEventArgs e) => Show(Screen.Server);
+
+    private void FilterInstalled_Click(object sender, RoutedEventArgs e) => SetFilter("installed");
+
+    private void FilterAll_Click(object sender, RoutedEventArgs e) => SetFilter("all");
+
+    private void FilterNot_Click(object sender, RoutedEventArgs e) => SetFilter("not-installed");
+
+    private async void SetFilter(string filter)
+    {
+        if (!_ready || _filter == filter)
+        {
+            PaintFilter();
+            return;
+        }
+
+        _filter = filter;
+        PaintFilter();
+        await RefreshAsync();
+    }
+
     private void SwitchLanguage(string language)
     {
         if (!_ready || _text.Language == language)
         {
+            ApplyLanguageChrome();
             return;
         }
 
         _text.SetLanguage(language);
         _settings.Language = language;
         _settings.Save();
+        ApplyLanguageChrome();
         Render();
-        UpdatePreviews();
     }
 
-    private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
-
-    private async void Filter_Changed(object sender, SelectionChangedEventArgs e)
+    private void Show(Screen screen)
     {
-        if (_ready)
-        {
-            await RefreshAsync();
-        }
+        _screen = screen;
+        PaintRail();
+        Render();
     }
 
     private async void Validate_Click(object sender, RoutedEventArgs e)
     {
-        ValidateOutput.Text = _text.ValidateRunning;
+        NpuResult.Text = _text.ValidateRunning;
         try
         {
             var result = await _client.ValidateAsync();
             _npuNote = result.Ok ? _text.NpuStackOk : _text.NpuFailed;
-            ValidateOutput.Text = _npuNote + Environment.NewLine + Environment.NewLine + result.Output;
-            NpuText.Text = _npuNote;
+            if (!string.IsNullOrWhiteSpace(result.Output))
+            {
+                _npuNote += Environment.NewLine + result.Output.Trim();
+            }
+
+            NpuResult.Text = _npuNote;
         }
         catch (FlmException ex)
         {
-            ValidateOutput.Text = _text.Explain(ex);
+            NpuResult.Text = _text.Explain(ex);
         }
     }
 
-    private async void Pull_Click(object sender, RoutedEventArgs e)
+    private void OpenSetup_Click(object sender, RoutedEventArgs e)
     {
+        var beside = Path.Combine(AppContext.BaseDirectory, "FastFlowLM-Setup.exe");
+        if (File.Exists(beside))
+        {
+            Process.Start(new ProcessStartInfo { FileName = beside, UseShellExecute = true });
+            return;
+        }
+
+        MessageBox.Show(FlmCommand.OfficialMsiUrl, _text.OpenSetup, MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private async void Download_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedTag is null)
+        {
+            return;
+        }
+
         try
         {
-            var job = _client.StartPull(PullTag.Text.Trim(), ForceBox.IsChecked == true, ModelScopeBox.IsChecked == true);
-            PullLog.Text = job.Display;
+            var job = _client.StartPull(_selectedTag, ForceBox.IsChecked == true, ModelScopeBox.IsChecked == true);
+            Note(job.Display);
             await RefreshAsync();
         }
         catch (FlmException ex)
         {
-            PullLog.Text = _text.Explain(ex);
+            Note(_text.Explain(ex));
         }
     }
 
-    private async void CancelPull_Click(object sender, RoutedEventArgs e)
+    private async void CancelDownload_Click(object sender, RoutedEventArgs e)
     {
         var stopped = _client.Stop("pull");
-        PullLog.Text = stopped ? TextCatalog.T(_text.Language, "stopped") : _text.StopDetail("pull");
-
+        Note(stopped ? TextCatalog.T(_text.Language, "stopped") : _text.StopDetail("pull"));
         await RefreshAsync();
     }
 
-    private async void Serve_Click(object sender, RoutedEventArgs e)
+    private void RememberAndOpenServer_Click(object sender, RoutedEventArgs e) => Show(Screen.Server);
+
+    private async void Remove_Click(object sender, RoutedEventArgs e)
     {
+        if (_selectedTag is null)
+        {
+            return;
+        }
+
+        if (MessageBox.Show(_text.FormatRemove(_selectedTag), "FastFlowLM", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK)
+        {
+            return;
+        }
+
         try
         {
-            if (!int.TryParse(ServePort.Text.Trim(), out var port))
+            var result = await _client.RemoveAsync(_selectedTag);
+            Note(result.Display + Environment.NewLine + result.Output);
+            await RefreshAsync();
+        }
+        catch (FlmException ex)
+        {
+            Note(_text.Explain(ex));
+        }
+    }
+
+    private async void StartServer_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_selectedTag))
+        {
+            ChooseTagText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        try
+        {
+            if (!int.TryParse(PortBox.Text.Trim(), out var port))
             {
                 throw new FlmException("bad-port", "Invalid port.");
             }
 
-            var job = _client.StartServe(ServeTag.Text.Trim(), port, "127.0.0.1");
-            ServeLog.Text = job.Display;
+            var job = _client.StartServe(_selectedTag, port, "127.0.0.1");
+            Note(job.Display);
             await RefreshAsync();
         }
         catch (FlmException ex)
         {
-            ServeLog.Text = _text.Explain(ex);
+            Note(_text.Explain(ex));
         }
     }
 
-    private async void StopServe_Click(object sender, RoutedEventArgs e)
+    private async void StopServer_Click(object sender, RoutedEventArgs e)
     {
         var stopped = _client.Stop("serve");
-        ServeLog.Text = stopped ? TextCatalog.T(_text.Language, "stopped") : _text.StopDetail("serve");
+        Note(stopped ? TextCatalog.T(_text.Language, "stopped") : _text.StopDetail("serve"));
         await RefreshAsync();
     }
 
-    private async void Remove_Click(object sender, RoutedEventArgs e)
+    private void ModelList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is not Button { Tag: string tag })
+        if (ModelList.SelectedItem is ModelItem item)
         {
-            return;
+            _selectedTag = item.Name;
         }
 
-        if (MessageBox.Show(_text.FormatRemove(tag), _text.Title, MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK)
-        {
-            return;
-        }
-
-        try
-        {
-            var result = await _client.RemoveAsync(tag);
-            PullLog.Text = result.Display + Environment.NewLine + result.Output;
-            await RefreshAsync();
-        }
-        catch (FlmException ex)
-        {
-            PullLog.Text = _text.Explain(ex);
-        }
+        PaintInspector();
     }
-
-    private void Preview_Changed(object sender, RoutedEventArgs e) => UpdatePreviews();
 
     private async Task RefreshAsync()
     {
@@ -177,38 +244,29 @@ public partial class MainWindow : Window
         try
         {
             _status = await _client.GetStatusAsync();
-            if (_status.Installed && FilterBox.SelectedItem is string filter)
+            if (_status.Installed)
             {
-                _models = await _client.ListAsync(filter);
+                _models = await _client.ListAsync(_filter);
             }
             else
             {
                 _models = null;
             }
 
-            var ps = await _client.ReadPsAsync();
-            Render();
             var pull = _client.Latest("pull");
             var serve = _client.Latest("serve");
-            if (pull is not null)
+            var ps = await _client.ReadPsAsync();
+            _log = CombineLog(JoinLog(pull, serve), _notes);
+            if (ps.ServerRunning)
             {
-                PullLog.Text = pull.Display + Environment.NewLine + (pull.Running ? "running" : "exit " + pull.ExitCode) + Environment.NewLine + pull.Output;
+                LoadedText.Text = ps.Error is null ? ps.Body : TextCatalog.T(_text.Language, ps.Error);
             }
 
-            if (serve is not null)
-            {
-                ServeLog.Text = serve.Display + Environment.NewLine + (serve.Running ? "running" : "exit " + serve.ExitCode) + Environment.NewLine + serve.Output;
-            }
-
-            PsLog.Text = ps.Error is null ? ps.Body : TextCatalog.T(_text.Language, ps.Error);
-            if (ps.Error is not null && ps.Body.Length > 0)
-            {
-                PsLog.Text += Environment.NewLine + ps.Body;
-            }
+            Render();
         }
         catch (FlmException ex)
         {
-            VersionText.Text = _text.Explain(ex);
+            Note(_text.Explain(ex));
         }
         finally
         {
@@ -219,37 +277,49 @@ public partial class MainWindow : Window
     private void Render()
     {
         var installed = _status?.Installed == true;
-        var running = _status?.ServerRunning == true;
-        InstallBadge.Background = installed ? new SolidColorBrush(Color.FromRgb(229, 244, 234)) : new SolidColorBrush(Color.FromRgb(253, 232, 230));
-        InstallBadgeText.Foreground = installed ? new SolidColorBrush(Color.FromRgb(31, 107, 58)) : new SolidColorBrush(Color.FromRgb(141, 29, 24));
-        InstallBadgeText.Text = installed ? _text.Installed : _text.NotInstalled;
-        ServerBadge.Background = running ? new SolidColorBrush(Color.FromRgb(229, 244, 234)) : new SolidColorBrush(Color.FromRgb(253, 232, 230));
-        ServerBadgeText.Foreground = running ? new SolidColorBrush(Color.FromRgb(31, 107, 58)) : new SolidColorBrush(Color.FromRgb(141, 29, 24));
-        ServerBadgeText.Text = running ? _text.ServerRunning : _text.ServerStopped;
-        VersionText.Text = _status is null
-            ? ""
-            : _status.Installed
-                ? (_status.Version is null ? _text.VersionUnavailable : "flm " + _status.Version)
-                : _text.VersionMissing;
-        PathText.Text = _status?.Path ?? _text.PathMissing;
-        NpuText.Text = _npuNote ?? (_status is null ? "" : TextCatalog.T(_text.Language, _status.NpuDetail));
-        ServerText.Text = running && _status?.ServerDisplay is not null
-            ? _text.ServerStarted + " " + _status.ServerDisplay
-            : _text.NoServer;
-        InstallPanel.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
-        ValidateButton.IsEnabled = installed;
-        PullButton.IsEnabled = installed;
-        ServeButton.IsEnabled = installed;
-        PullCancel.IsEnabled = _client.Latest("pull")?.Running == true;
-        ServeStop.IsEnabled = running;
-        if (!installed)
+        var running = _client.Latest("serve")?.Running == true;
+        RailFooter.Text = installed
+            ? "flm " + (_status?.Version ?? "")
+            : _text.RailMissing;
+        UpdateDot(running);
+
+        var showInstall = !installed;
+        InstallScreen.Visibility = showInstall ? Visibility.Visible : Visibility.Collapsed;
+        StatusScreen.Visibility = !showInstall && _screen == Screen.Status ? Visibility.Visible : Visibility.Collapsed;
+        ModelsScreen.Visibility = !showInstall && _screen == Screen.Models ? Visibility.Visible : Visibility.Collapsed;
+        ServerScreen.Visibility = !showInstall && _screen == Screen.Server ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!showInstall && _screen == Screen.Status)
         {
-            ModelEmpty.Text = _text.ModelsNeedFlm;
-            ModelEmpty.Visibility = Visibility.Visible;
-            ModelList.ItemsSource = null;
-            return;
+            StatusTitle.Text = _status?.Version is null ? _text.VersionUnavailable : "flm " + _status.Version;
+            PathValue.Text = _status?.Path ?? _text.PathMissing;
+            var serve = _client.Latest("serve");
+            ServerValue.Text = running
+                ? _text.RunningWord + (serve?.Port is int port ? "  " + port : "")
+                : _text.StoppedWord;
+            if (!string.IsNullOrEmpty(_npuNote))
+            {
+                NpuResult.Text = _npuNote;
+            }
         }
 
+        if (!showInstall && _screen == Screen.Models)
+        {
+            RenderModels();
+        }
+
+        if (!showInstall && _screen == Screen.Server)
+        {
+            RenderServer(running);
+        }
+
+        LogBox.Text = _log;
+        LogBox.ScrollToEnd();
+    }
+
+    private void RenderModels()
+    {
+        PaintFilter();
         if (_models is null)
         {
             return;
@@ -257,10 +327,9 @@ public partial class MainWindow : Window
 
         if (_models.Format != "json")
         {
-            ModelEmpty.Text = _text.ListNotJson;
+            ModelEmpty.Text = _text.ListNotJson + Environment.NewLine + _models.Text;
             ModelEmpty.Visibility = Visibility.Visible;
             ModelList.ItemsSource = null;
-            PullLog.Text = _models.Text;
             return;
         }
 
@@ -269,43 +338,158 @@ public partial class MainWindow : Window
             ModelEmpty.Text = _text.NoModels;
             ModelEmpty.Visibility = Visibility.Visible;
             ModelList.ItemsSource = null;
+            PaintInspector();
             return;
         }
 
         ModelEmpty.Visibility = Visibility.Collapsed;
-        ModelList.ItemsSource = _models.Models.Select(row => new ModelItem
+        var pulling = _client.Latest("pull");
+        var items = _models.Models.Select(row => new ModelItem
         {
             Name = row.Name,
             State = row.Installed == true ? _text.FilterInstalled : row.Installed == false ? _text.FilterNot : "",
             Extra = row.Extra,
-            RemoveLabel = _text.Remove,
-            RemoveVisibility = row.Installed == true ? Visibility.Visible : Visibility.Collapsed,
+            Installed = row.Installed == true,
+            StateBrush = row.Installed == true ? Freeze(Color.FromRgb(14, 122, 61)) : Freeze(Color.FromRgb(92, 107, 122)),
+            BarVisibility = pulling?.Running == true && pulling.Tag == row.Name ? Visibility.Visible : Visibility.Collapsed,
         }).ToList();
+        ModelList.ItemsSource = items;
+        var match = items.FirstOrDefault(item => item.Name == _selectedTag) ?? items[0];
+        _selectedTag = match.Name;
+        ModelList.SelectedItem = match;
+        PaintInspector();
     }
 
-    private void UpdatePreviews()
+    private void RenderServer(bool running)
     {
-        if (PullPreview is null || ServePreview is null)
+        var serve = _client.Latest("serve");
+        ServerTitle.Text = running ? _text.RunningTitle : _text.NotRunningTitle;
+        var hasTag = !string.IsNullOrWhiteSpace(_selectedTag);
+        ChooseTagText.Visibility = hasTag || running ? Visibility.Collapsed : Visibility.Visible;
+        ServerCommand.Text = running
+            ? serve?.Display ?? ""
+            : hasTag ? _selectedTag! : "";
+        PortBlock.Visibility = running ? Visibility.Collapsed : Visibility.Visible;
+        StopButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+        if (!running)
+        {
+            LoadedText.Text = "";
+        }
+    }
+
+    private void PaintInspector()
+    {
+        var item = ModelList.SelectedItem as ModelItem;
+        var has = item is not null;
+        InspectorHint.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
+        InspectorActions.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+        InspectorTag.Text = item?.Name ?? "";
+        InspectorExtra.Text = item?.Extra ?? "";
+        RemoveButton.Visibility = item?.Installed == true ? Visibility.Visible : Visibility.Collapsed;
+        var pulling = _client.Latest("pull");
+        var thisPull = pulling?.Running == true && pulling.Tag == item?.Name;
+        DownloadButton.Visibility = thisPull ? Visibility.Collapsed : Visibility.Visible;
+        CancelDownloadButton.Visibility = thisPull ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void PaintRail()
+    {
+        PaintRailButton(NavStatus, _screen == Screen.Status);
+        PaintRailButton(NavModels, _screen == Screen.Models);
+        PaintRailButton(NavServer, _screen == Screen.Server);
+    }
+
+    private static void PaintRailButton(Button button, bool selected)
+    {
+        button.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Regular;
+        button.BorderBrush = selected ? Freeze(Color.FromRgb(15, 108, 189)) : Brushes.Transparent;
+        button.Background = selected ? Freeze(Color.FromRgb(22, 40, 64)) : Brushes.Transparent;
+    }
+
+    private void PaintFilter()
+    {
+        PaintSegment(FilterInstalled, _filter == "installed", left: true, right: false);
+        PaintSegment(FilterAll, _filter == "all", left: false, right: false);
+        PaintSegment(FilterNot, _filter == "not-installed", left: false, right: true);
+    }
+
+    private void ApplyLanguageChrome()
+    {
+        PaintSegment(LangZh, _text.Language == TextCatalog.Chinese, left: true, right: false);
+        PaintSegment(LangEn, _text.Language == TextCatalog.English, left: false, right: true);
+        PaintFilter();
+        PaintRail();
+    }
+
+    private static void PaintSegment(Button button, bool selected, bool left, bool right)
+    {
+        button.Background = selected ? Freeze(Color.FromRgb(27, 40, 52)) : Brushes.White;
+        button.Foreground = selected ? Brushes.White : Freeze(Color.FromRgb(27, 40, 52));
+        button.BorderBrush = Freeze(Color.FromRgb(227, 232, 238));
+        button.BorderThickness = new Thickness(1);
+        button.Margin = new Thickness(left ? 0 : -1, 0, 0, 0);
+    }
+
+    private void UpdateDot(bool running)
+    {
+        if (running && !_dotShown)
+        {
+            ServerDot.Visibility = Visibility.Visible;
+            ServerDot.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(280)));
+            _dotShown = true;
+        }
+        else if (!running)
+        {
+            ServerDot.BeginAnimation(OpacityProperty, null);
+            ServerDot.Visibility = Visibility.Collapsed;
+            _dotShown = false;
+        }
+    }
+
+    private void Note(string line)
+    {
+        if (string.IsNullOrWhiteSpace(line))
         {
             return;
         }
 
-        var pullTag = string.IsNullOrWhiteSpace(PullTag.Text) ? "<tag>" : PullTag.Text.Trim();
-        var pull = "flm pull " + pullTag;
-        if (ForceBox.IsChecked == true)
+        _notes = string.IsNullOrEmpty(_notes) ? line : _notes + Environment.NewLine + line;
+        _log = CombineLog(JoinLog(_client.Latest("pull"), _client.Latest("serve")), _notes);
+        LogBox.Text = _log;
+        LogBox.ScrollToEnd();
+    }
+
+    private static string CombineLog(string jobs, string notes)
+    {
+        if (string.IsNullOrEmpty(jobs))
         {
-            pull += " --force";
+            return notes;
         }
 
-        if (ModelScopeBox.IsChecked == true)
+        return string.IsNullOrEmpty(notes) ? jobs : jobs + Environment.NewLine + Environment.NewLine + notes;
+    }
+
+    private static string JoinLog(JobSnapshot? pull, JobSnapshot? serve)
+    {
+        var parts = new List<string>();
+        if (pull is not null)
         {
-            pull += " --modelscope 1";
+            parts.Add(pull.Display + Environment.NewLine + pull.Output);
         }
 
-        PullPreview.Text = pull;
-        var serveTag = string.IsNullOrWhiteSpace(ServeTag.Text) ? "<tag>" : ServeTag.Text.Trim();
-        var port = string.IsNullOrWhiteSpace(ServePort.Text) ? "52625" : ServePort.Text.Trim();
-        ServePreview.Text = "flm serve " + serveTag + " --host 127.0.0.1 --port " + port;
+        if (serve is not null)
+        {
+            parts.Add(serve.Display + Environment.NewLine + serve.Output);
+        }
+
+        return string.Join(Environment.NewLine + Environment.NewLine, parts);
+    }
+
+    private static SolidColorBrush Freeze(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 }
 
@@ -314,6 +498,7 @@ public sealed class ModelItem
     public required string Name { get; init; }
     public required string State { get; init; }
     public required string Extra { get; init; }
-    public required string RemoveLabel { get; init; }
-    public Visibility RemoveVisibility { get; init; }
+    public required bool Installed { get; init; }
+    public required Brush StateBrush { get; init; }
+    public Visibility BarVisibility { get; init; }
 }

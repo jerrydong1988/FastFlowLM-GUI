@@ -1,180 +1,195 @@
 <Window x:Class="FastFlowLM.Manager.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="{Binding Title}"
-        Height="760" Width="1080"
-        MinHeight="600" MinWidth="900"
-        Background="#F4F1EA"
-        FontFamily="Segoe UI, Microsoft YaHei UI"
+        Title="FastFlowLM"
+        Height="720" Width="1120"
+        MinHeight="640" MinWidth="960"
+        Background="#F4F7FA"
+        FontFamily="Segoe UI Variable, Segoe UI, Microsoft YaHei UI"
+        FontSize="14"
         WindowStartupLocation="CenterScreen">
   <Window.Resources>
-    <Style x:Key="Card" TargetType="Border">
-      <Setter Property="Background" Value="#FFFDF8" />
-      <Setter Property="BorderBrush" Value="#E2D9CC" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="12" />
-      <Setter Property="Padding" Value="14" />
-      <Setter Property="Margin" Value="0,0,0,12" />
-    </Style>
-    <Style x:Key="Accent" TargetType="Button">
-      <Setter Property="Background" Value="#8A4B08" />
-      <Setter Property="Foreground" Value="#FFFAF3" />
-      <Setter Property="Padding" Value="12,6" />
-      <Setter Property="Margin" Value="0,0,8,0" />
+    <Style x:Key="Primary" TargetType="Button">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="Background" Value="#0F6CBD" />
+      <Setter Property="Foreground" Value="White" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
-    <Style x:Key="Ghost" TargetType="Button">
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="#1C1915" />
-      <Setter Property="Padding" Value="12,6" />
-      <Setter Property="Margin" Value="0,0,8,0" />
-      <Setter Property="BorderBrush" Value="#E2D9CC" />
+    <Style x:Key="Outline" TargetType="Button">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="Background" Value="White" />
+      <Setter Property="Foreground" Value="#1B2834" />
+      <Setter Property="BorderBrush" Value="#E3E8EE" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
-    <Style x:Key="Log" TargetType="TextBox">
-      <Setter Property="IsReadOnly" Value="True" />
-      <Setter Property="TextWrapping" Value="Wrap" />
-      <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
-      <Setter Property="Background" Value="#F7F3EC" />
-      <Setter Property="BorderBrush" Value="#E2D9CC" />
-      <Setter Property="FontFamily" Value="Consolas, Cascadia Mono" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="MinHeight" Value="56" />
-      <Setter Property="MaxHeight" Value="120" />
-      <Setter Property="Margin" Value="0,6,0,0" />
+    <Style x:Key="DangerText" TargetType="Button">
+      <Setter Property="Height" Value="32" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#C42B1C" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+    <Style x:Key="RailItem" TargetType="Button">
+      <Setter Property="Height" Value="40" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#E8EEF4" />
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Padding" Value="16,0,12,0" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style x:Key="Mono" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="Foreground" Value="#1B2834" />
     </Style>
   </Window.Resources>
-  <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <DockPanel Margin="18">
-      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-          <RadioButton x:Name="LangZh" Content="{Binding LangZh}" GroupName="lang" Margin="0,0,14,0" VerticalAlignment="Center" />
-          <RadioButton x:Name="LangEn" Content="{Binding LangEn}" GroupName="lang" VerticalAlignment="Center" />
-        </StackPanel>
-        <StackPanel>
-          <TextBlock Text="{Binding Eyebrow}" Foreground="#8A4B08" FontSize="12" />
-          <TextBlock Text="{Binding Title}" FontSize="28" FontWeight="SemiBold" />
-        </StackPanel>
-      </DockPanel>
 
-      <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
-        <StackPanel>
-          <StackPanel Orientation="Horizontal">
-            <Border x:Name="InstallBadge" CornerRadius="10" Padding="8,2" Margin="0,0,8,0">
-              <TextBlock x:Name="InstallBadgeText" />
-            </Border>
-            <Border x:Name="ServerBadge" CornerRadius="10" Padding="8,2" Margin="0,0,8,0">
-              <TextBlock x:Name="ServerBadgeText" />
-            </Border>
-            <Border Background="#FFF4D6" CornerRadius="10" Padding="8,2">
-              <TextBlock Text="{Binding NpuNotAssumed}" Foreground="#6B5308" />
-            </Border>
-          </StackPanel>
-          <TextBlock x:Name="VersionText" Margin="0,8,0,0" FontWeight="SemiBold" />
-          <TextBlock x:Name="PathText" Foreground="#5E584E" TextWrapping="Wrap" />
-          <TextBlock x:Name="NpuText" Margin="0,6,0,0" TextWrapping="Wrap" />
-          <TextBlock x:Name="ServerText" Foreground="#5E584E" TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-            <Button x:Name="ValidateButton" Style="{StaticResource Accent}" Content="{Binding CheckNpu}" Click="Validate_Click" />
-            <Button Style="{StaticResource Ghost}" Content="{Binding Refresh}" Click="Refresh_Click" />
-          </StackPanel>
-          <TextBox x:Name="ValidateOutput" Style="{StaticResource Log}" />
-        </StackPanel>
-      </Border>
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="200" />
+      <ColumnDefinition Width="*" />
+    </Grid.ColumnDefinitions>
 
-      <Border x:Name="InstallPanel" DockPanel.Dock="Top" Style="{StaticResource Card}" Visibility="Collapsed">
-        <StackPanel>
-          <TextBlock Text="{Binding InstallHeading}" FontSize="18" FontWeight="SemiBold" />
-          <TextBlock Text="{Binding InstallSummary}" TextWrapping="Wrap" Margin="0,6,0,0" />
-          <TextBlock Margin="0,6,0,0">
-            <Run Text="{Binding MsiLabel, Mode=OneWay}" />
-            <Run Text=" " />
-            <Run Text="https://github.com/ROCm/FastFlowLM/releases/latest/download/flm-setup.msi" />
-          </TextBlock>
-          <ItemsControl ItemsSource="{Binding InstallSteps}" Margin="18,6,0,0" />
-          <TextBlock Text="{Binding ChainNote}" TextWrapping="Wrap" Foreground="#5E584E" Margin="0,8,0,0" />
-        </StackPanel>
-      </Border>
+    <DockPanel Grid.Column="0" Background="#0E1A2B">
+      <TextBlock x:Name="RailFooter" DockPanel.Dock="Bottom" Margin="16,16" Foreground="#8FA0B3" FontSize="12" TextWrapping="Wrap" />
+      <StackPanel Margin="0,16,0,0">
+        <Button x:Name="NavStatus" Style="{StaticResource RailItem}" Content="{Binding NavStatus}" Click="NavStatus_Click" />
+        <Button x:Name="NavModels" Style="{StaticResource RailItem}" Content="{Binding NavModels}" Click="NavModels_Click" />
+        <Grid>
+          <Button x:Name="NavServer" Style="{StaticResource RailItem}" Content="{Binding NavServer}" Click="NavServer_Click" />
+          <Ellipse x:Name="ServerDot" Width="6" Height="6" Fill="#E8A317" HorizontalAlignment="Right" Margin="0,0,16,0" Visibility="Collapsed" IsHitTestVisible="False" />
+        </Grid>
+      </StackPanel>
+    </DockPanel>
 
-      <Grid>
+    <DockPanel Grid.Column="1">
+      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" HorizontalAlignment="Right" Margin="32,16,32,0">
+        <Button x:Name="LangZh" Height="32" MinWidth="64" Padding="16,0" Click="LangZh_Click" Content="{Binding LangZh}" />
+        <Button x:Name="LangEn" Height="32" MinWidth="72" Padding="16,0" Click="LangEn_Click" Content="{Binding LangEn}" />
+      </StackPanel>
+
+      <ScrollViewer x:Name="InstallScreen" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32">
+          <TextBlock Text="{Binding NotInstalledTitle}" FontSize="28" FontWeight="SemiBold" Foreground="#1B2834" />
+          <TextBlock Text="{Binding InstallLead}" Margin="0,16,0,0" Foreground="#1B2834" TextWrapping="Wrap" LineHeight="20" />
+          <ItemsControl ItemsSource="{Binding InstallSteps}" Margin="0,24,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding}" Margin="0,0,0,20" TextWrapping="Wrap" Foreground="#1B2834" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Style="{StaticResource Primary}" Content="{Binding OpenSetup}" Click="OpenSetup_Click" Margin="0,4,0,0" />
+          <TextBlock Text="{Binding NpuNotQueried}" Margin="0,16,0,0" Foreground="#5C6B7A" TextWrapping="Wrap" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <ScrollViewer x:Name="StatusScreen" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="32">
+          <TextBlock x:Name="StatusTitle" FontSize="28" FontWeight="SemiBold" Foreground="#1B2834" />
+          <TextBlock Text="{Binding PathLabel}" Margin="0,24,0,4" FontSize="12" FontWeight="SemiBold" Foreground="#5C6B7A" />
+          <TextBlock x:Name="PathValue" Style="{StaticResource Mono}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding ServerStateLabel}" Margin="0,24,0,4" FontSize="12" FontWeight="SemiBold" Foreground="#5C6B7A" />
+          <TextBlock x:Name="ServerValue" Foreground="#1B2834" />
+          <Button Style="{StaticResource Outline}" Content="{Binding CheckNpu}" Click="Validate_Click" Margin="0,24,0,0" />
+          <TextBlock x:Name="NpuResult" Margin="0,16,0,0" Foreground="#5C6B7A" TextWrapping="Wrap" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <Grid x:Name="ModelsScreen" Visibility="Collapsed" Margin="32,8,32,32">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="1.15*" />
-          <ColumnDefinition Width="12" />
-          <ColumnDefinition Width="0.9*" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="16" />
+          <ColumnDefinition Width="320" />
         </Grid.ColumnDefinitions>
-        <Border Style="{StaticResource Card}">
-          <DockPanel>
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-              <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                <TextBlock Text="{Binding Filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                <ComboBox x:Name="FilterBox" Width="140" SelectionChanged="Filter_Changed" />
-              </StackPanel>
-              <TextBlock Text="{Binding Models}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
-            </DockPanel>
-            <TextBlock x:Name="ModelEmpty" Text="{Binding ModelsNeedFlm}" Foreground="#5E584E" TextWrapping="Wrap" DockPanel.Dock="Top" />
-            <ListBox x:Name="ModelList" BorderThickness="0" Background="Transparent">
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <DockPanel Margin="0,4">
-                    <Button DockPanel.Dock="Right" Content="{Binding RemoveLabel}" Style="{StaticResource Ghost}"
-                            Visibility="{Binding RemoveVisibility}" Tag="{Binding Name}" Click="Remove_Click" />
-                    <StackPanel>
-                      <TextBlock Text="{Binding Name}" FontFamily="Consolas" />
-                      <TextBlock Text="{Binding State}" Foreground="#5E584E" />
-                      <TextBlock Text="{Binding Extra}" Foreground="#5E584E" TextWrapping="Wrap" />
-                    </StackPanel>
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,16">
+            <Button x:Name="FilterInstalled" Height="32" Padding="16,0" Click="FilterInstalled_Click" Content="{Binding FilterInstalled}" />
+            <Button x:Name="FilterAll" Height="32" Padding="16,0" Click="FilterAll_Click" Content="{Binding FilterAll}" />
+            <Button x:Name="FilterNot" Height="32" Padding="16,0" Click="FilterNot_Click" Content="{Binding FilterNot}" />
+          </StackPanel>
+          <TextBlock x:Name="ModelEmpty" DockPanel.Dock="Top" Foreground="#5C6B7A" TextWrapping="Wrap" Visibility="Collapsed" />
+          <ListBox x:Name="ModelList" BorderThickness="0" Background="White" SelectionChanged="ModelList_SelectionChanged">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="ListBoxItem">
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Style.Triggers>
+                  <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#E8F1FB" />
+                  </Trigger>
+                </Style.Triggers>
+              </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid Height="48">
+                  <Border BorderBrush="#E3E8EE" BorderThickness="0,0,0,1" />
+                  <DockPanel Margin="16,0">
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding State}" Foreground="{Binding StateBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" FontFamily="Cascadia Mono, Consolas" FontSize="13" VerticalAlignment="Center" />
                   </DockPanel>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </DockPanel>
+                  <Border Height="4" VerticalAlignment="Bottom" Background="#0F6CBD" Visibility="{Binding BarVisibility}" />
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+        <Border Grid.Column="2" Background="White" Padding="16">
+          <StackPanel>
+            <TextBlock x:Name="InspectorTag" FontFamily="Cascadia Mono, Consolas" FontSize="20" TextWrapping="Wrap" />
+            <TextBlock x:Name="InspectorHint" Text="{Binding SelectModel}" Foreground="#5C6B7A" TextWrapping="Wrap" />
+            <StackPanel x:Name="InspectorActions" Visibility="Collapsed" Margin="0,24,0,0">
+              <Button x:Name="DownloadButton" Style="{StaticResource Primary}" Content="{Binding Download}" Click="Download_Click" />
+              <Button x:Name="CancelDownloadButton" Style="{StaticResource Outline}" Content="{Binding CancelDownload}" Click="CancelDownload_Click" Visibility="Collapsed" Margin="0,8,0,0" />
+              <Expander Header="{Binding More}" Margin="0,12,0,0" IsExpanded="False">
+                <StackPanel Margin="0,8,0,0">
+                  <CheckBox x:Name="ForceBox" Content="{Binding Force}" />
+                  <CheckBox x:Name="ModelScopeBox" Content="{Binding Modelscope}" Margin="0,8,0,0" />
+                </StackPanel>
+              </Expander>
+              <Button Style="{StaticResource Outline}" Content="{Binding StartServer}" Click="RememberAndOpenServer_Click" Margin="0,16,0,0" />
+              <Button x:Name="RemoveButton" Style="{StaticResource DangerText}" Content="{Binding Remove}" Click="Remove_Click" Margin="0,16,0,0" />
+              <TextBlock x:Name="InspectorExtra" Margin="0,24,0,0" Foreground="#5C6B7A" TextWrapping="Wrap" />
+            </StackPanel>
+          </StackPanel>
         </Border>
-        <StackPanel Grid.Column="2">
-          <Border Style="{StaticResource Card}">
-            <StackPanel>
-              <TextBlock Text="{Binding Download}" FontSize="18" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding ModelTag}" Margin="0,8,0,0" />
-              <TextBox x:Name="PullTag" Margin="0,4,0,0" Padding="6" TextChanged="Preview_Changed" />
-              <CheckBox x:Name="ForceBox" Content="{Binding Force}" Margin="0,8,0,0" Checked="Preview_Changed" Unchecked="Preview_Changed" />
-              <CheckBox x:Name="ModelScopeBox" Content="{Binding Modelscope}" Margin="0,4,0,0" Checked="Preview_Changed" Unchecked="Preview_Changed" />
-              <TextBlock x:Name="PullPreview" Margin="0,8,0,0" FontFamily="Consolas" TextWrapping="Wrap" />
-              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <Button x:Name="PullButton" Style="{StaticResource Accent}" Content="{Binding StartDownload}" Click="Pull_Click" />
-                <Button x:Name="PullCancel" Style="{StaticResource Ghost}" Content="{Binding CancelDownload}" Click="CancelPull_Click" IsEnabled="False" />
-              </StackPanel>
-              <TextBox x:Name="PullLog" Style="{StaticResource Log}" />
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Card}">
-            <StackPanel>
-              <TextBlock Text="{Binding Server}" FontSize="18" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding ModelTag}" Margin="0,8,0,0" />
-              <TextBox x:Name="ServeTag" Margin="0,4,0,0" Padding="6" TextChanged="Preview_Changed" />
-              <TextBlock Text="{Binding Port}" Margin="0,8,0,0" />
-              <TextBox x:Name="ServePort" Margin="0,4,0,0" Padding="6" Text="52625" TextChanged="Preview_Changed" />
-              <TextBlock Text="{Binding HostFixed}" Foreground="#5E584E" TextWrapping="Wrap" Margin="0,8,0,0" />
-              <TextBlock x:Name="ServePreview" Margin="0,8,0,0" FontFamily="Consolas" TextWrapping="Wrap" />
-              <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <Button x:Name="ServeButton" Style="{StaticResource Accent}" Content="{Binding StartServer}" Click="Serve_Click" />
-                <Button x:Name="ServeStop" Style="{StaticResource Ghost}" Content="{Binding StopServer}" Click="StopServe_Click" IsEnabled="False" />
-              </StackPanel>
-              <TextBlock Text="{Binding LoadedModels}" FontWeight="SemiBold" Margin="0,12,0,0" />
-              <TextBlock Text="{Binding PsHint}" Foreground="#5E584E" TextWrapping="Wrap" />
-              <TextBox x:Name="PsLog" Style="{StaticResource Log}" />
-              <TextBox x:Name="ServeLog" Style="{StaticResource Log}" />
-            </StackPanel>
-          </Border>
-          <Border Style="{StaticResource Card}">
-            <StackPanel>
-              <TextBlock Text="{Binding CommandsHeading}" FontSize="18" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding CommandsBody}" TextWrapping="Wrap" Margin="0,6,0,0" />
-              <TextBlock Text="{Binding RunNote}" Foreground="#5E584E" TextWrapping="Wrap" Margin="0,6,0,0" />
-            </StackPanel>
-          </Border>
+      </Grid>
+
+      <Grid x:Name="ServerScreen" Visibility="Collapsed" Margin="32,8,32,32">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock x:Name="ServerTitle" FontSize="28" FontWeight="SemiBold" Foreground="#1B2834" />
+          <TextBlock x:Name="ServerCommand" Style="{StaticResource Mono}" Margin="0,16,0,0" TextWrapping="Wrap" />
+          <TextBlock x:Name="ChooseTagText" Text="{Binding ChooseTag}" Foreground="#5C6B7A" Margin="0,16,0,0" Visibility="Collapsed" />
+          <StackPanel x:Name="PortBlock" Margin="0,24,0,0">
+            <TextBlock Text="{Binding Port}" FontSize="12" FontWeight="SemiBold" Foreground="#5C6B7A" Margin="0,0,0,4" />
+            <TextBox x:Name="PortBox" Height="32" Width="120" HorizontalAlignment="Left" FontFamily="Cascadia Mono, Consolas" FontSize="13" Padding="8,4" Text="52625" />
+            <Button Style="{StaticResource Primary}" Content="{Binding StartServer}" Click="StartServer_Click" Margin="0,16,0,0" />
+          </StackPanel>
+          <Button x:Name="StopButton" Style="{StaticResource DangerText}" Content="{Binding StopServer}" Click="StopServer_Click" Margin="0,16,0,0" Visibility="Collapsed" />
+          <TextBlock Text="{Binding LoadedModels}" Margin="0,24,0,4" FontSize="12" FontWeight="SemiBold" Foreground="#5C6B7A" />
+          <TextBlock x:Name="LoadedText" Style="{StaticResource Mono}" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding RunStays}" Margin="0,16,0,24" Foreground="#5C6B7A" TextWrapping="Wrap" />
         </StackPanel>
+        <TextBox x:Name="LogBox" Grid.Row="1" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                 VerticalScrollBarVisibility="Auto" Background="#F7F3EC" BorderBrush="#E3E8EE"
+                 FontFamily="Cascadia Mono, Consolas" FontSize="13" Padding="12" />
       </Grid>
     </DockPanel>
-  </ScrollViewer>
+  </Grid>
 </Window>

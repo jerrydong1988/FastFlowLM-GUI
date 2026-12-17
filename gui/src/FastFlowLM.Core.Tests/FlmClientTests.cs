@@ -219,6 +219,6 @@ public sealed class CatalogAndInstallerTests
         Assert.Equal("FastFlowLM Manager", text.Title);
         text.SetLanguage(TextCatalog.Chinese);
         Assert.Equal("FastFlowLM 管理器", text.Title);
-        Assert.Contains("没有查询 NPU", text.NpuNotQueried);
+        Assert.Contains("未查询 NPU", text.NpuNotQueried);
     }
 }

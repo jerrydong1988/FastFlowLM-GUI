@@ -24,21 +24,21 @@ public static class TextCatalog
         {
             return
             [
-                "从 GitHub 最新发行版下载 flm-setup.msi。",
-                "运行安装程序。若出现 SmartScreen，选择“更多信息”，然后“仍要运行”。",
-                "在下载目录静默安装：.\\flm-setup.msi /qn",
-                "安装 AMD NPU 驱动 32.0.203.311 或更高版本（任务管理器 → 性能 → NPU）。",
-                "打开新的 PowerShell，使 flm 进入 PATH，然后刷新。",
+                "1. 从 GitHub 最新发行版下载 flm-setup.msi。",
+                "2. 运行安装程序。若出现 SmartScreen，选择“更多信息”，然后“仍要运行”。",
+                "3. 在下载目录静默安装：.\\flm-setup.msi /qn",
+                "4. 安装 AMD NPU 驱动 32.0.203.311 或更高版本（任务管理器 → 性能 → NPU）。",
+                "5. 打开新的 PowerShell，使 flm 进入 PATH，然后回到这里。",
             ];
         }
 
         return
         [
-            "Download flm-setup.msi from the latest GitHub release.",
-            "Run the installer. If SmartScreen appears, choose More info, then Run anyway.",
-            "Silent install from the download folder: .\\flm-setup.msi /qn",
-            "Install AMD NPU driver 32.0.203.311 or newer (Task Manager → Performance → NPU).",
-            "Open a new PowerShell window so flm is on PATH, then refresh.",
+            "1. Download flm-setup.msi from the latest GitHub release.",
+            "2. Run the installer. If SmartScreen appears, choose More info, then Run anyway.",
+            "3. Silent install from that folder: .\\flm-setup.msi /qn",
+            "4. AMD NPU driver 32.0.203.311 or newer (Task Manager → Performance → NPU).",
+            "5. Open a new PowerShell so flm is on PATH, then return here.",
         ];
     }
 
@@ -57,7 +57,7 @@ public static class TextCatalog
         ["versionMissing"] = "未安装",
         ["versionUnavailable"] = "无法读取版本",
         ["pathMissing"] = "在 PATH 和 Program Files\\flm 中都没有找到 flm.exe。",
-        ["npuNotQueried"] = "未安装 flm，因此没有查询 NPU。",
+        ["npuNotQueried"] = "未查询 NPU，因为 flm 未安装。",
         ["npuUnchecked"] = "尚未检查 NPU。点击“检查 NPU”会运行 flm validate。这只检查软件栈，不表示有模型正在运行。",
         ["npuFailed"] = "flm validate 失败。不会把 NPU 报告为正在运行。",
         ["npuStackOk"] = "flm validate 退出码为 0。这是软件栈检查，不表示 NPU 上有模型正在运行。",
@@ -105,7 +105,7 @@ public static class TextCatalog
         ["noPull"] = "没有由本窗口启动的下载进程。",
         ["noServeStop"] = "没有由本窗口启动的服务进程。",
         ["stopped"] = "已停止本窗口启动的进程。",
-        ["psDown"] = "flm serve 已启动，但 GET /api/ps 还没有响应。",
+        ["psDown"] = "服务已启动，但 /api/ps 还没有响应。",
         ["psNone"] = "本窗口没有正在运行的 flm serve。",
         ["setupTitle"] = "安装 FastFlowLM",
         ["setupSubtitle"] = "一个安装程序：先安装管理器，再运行官方 FastFlowLM 安装包。",
@@ -121,6 +121,23 @@ public static class TextCatalog
         ["setupNoPayload"] = "这个安装程序里没有管理器文件。请先运行 gui\\build.ps1。",
         ["setupChain"] = "不把 FastFlowLM 的 MSI 打进本程序。安装时从官方地址下载，再用 msiexec /i /qn 运行。",
         ["setupUrl"] = "官方地址",
+        ["navStatus"] = "状态",
+        ["navModels"] = "模型",
+        ["navServer"] = "服务",
+        ["notInstalledTitle"] = "尚未安装 flm",
+        ["installLead"] = "Windows 安装包是官方的 flm-setup.msi。FastFlowLM 安装程序会先装上这个管理器，再运行该 MSI。",
+        ["openSetup"] = "打开安装程序",
+        ["pathLabel"] = "路径",
+        ["serverStateLabel"] = "服务",
+        ["stoppedWord"] = "已停止",
+        ["runningWord"] = "运行中",
+        ["notRunningTitle"] = "未运行",
+        ["runningTitle"] = "运行中",
+        ["chooseTag"] = "先在模型页选择一个标签",
+        ["more"] = "更多",
+        ["railMissing"] = "flm 未安装",
+        ["selectModel"] = "选择左侧的一个模型",
+        ["runStays"] = "flm run 仍是终端命令。",
     };
 
     private static readonly Dictionary<string, string> En = new()
@@ -138,7 +155,7 @@ public static class TextCatalog
         ["versionMissing"] = "not installed",
         ["versionUnavailable"] = "version unavailable",
         ["pathMissing"] = "flm.exe was not found on PATH or in Program Files\\flm.",
-        ["npuNotQueried"] = "flm is not installed, so the NPU was not queried.",
+        ["npuNotQueried"] = "The NPU was not queried because flm is not installed.",
         ["npuUnchecked"] = "The NPU has not been checked. Check NPU runs flm validate. That checks the stack and does not mean a model is running.",
         ["npuFailed"] = "flm validate failed. The NPU is not reported as running.",
         ["npuStackOk"] = "flm validate exited 0. That checks the stack. It does not mean a model is running on the NPU.",
@@ -186,7 +203,7 @@ public static class TextCatalog
         ["noPull"] = "No download started by this window is running.",
         ["noServeStop"] = "No server started by this window is running.",
         ["stopped"] = "Stopped the process started by this window.",
-        ["psDown"] = "flm serve is up, but GET /api/ps did not respond yet.",
+        ["psDown"] = "The server is up, but /api/ps has not responded yet.",
         ["psNone"] = "No flm serve process started by this window is running.",
         ["setupTitle"] = "Install FastFlowLM",
         ["setupSubtitle"] = "One setup installs the manager, then runs the official FastFlowLM installer.",
@@ -202,5 +219,22 @@ public static class TextCatalog
         ["setupNoPayload"] = "This setup has no manager files. Run gui\\build.ps1 first.",
         ["setupChain"] = "The FastFlowLM MSI is not packed into this program. Setup downloads it from the official address and runs msiexec /i /qn.",
         ["setupUrl"] = "Official address",
+        ["navStatus"] = "Status",
+        ["navModels"] = "Models",
+        ["navServer"] = "Server",
+        ["notInstalledTitle"] = "flm is not installed",
+        ["installLead"] = "The Windows package is the official flm-setup.msi. FastFlowLM Setup installs this manager and then runs that MSI.",
+        ["openSetup"] = "Open setup",
+        ["pathLabel"] = "Path",
+        ["serverStateLabel"] = "Server",
+        ["stoppedWord"] = "Stopped",
+        ["runningWord"] = "Running",
+        ["notRunningTitle"] = "Not running",
+        ["runningTitle"] = "Running",
+        ["chooseTag"] = "Choose a tag on Models first",
+        ["more"] = "More",
+        ["railMissing"] = "flm not installed",
+        ["selectModel"] = "Select a model on the left",
+        ["runStays"] = "flm run stays a terminal command.",
     };
 }
