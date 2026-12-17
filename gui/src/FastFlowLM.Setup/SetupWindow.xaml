@@ -27,7 +27,7 @@
       <DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="{Binding SetupChain}" TextWrapping="Wrap" />
         <TextBlock DockPanel.Dock="Top" Margin="0,8,0,0" Text="{Binding SetupUrl}" />
-        <TextBlock DockPanel.Dock="Top" Margin="0,2,0,8" Text="https://github.com/ROCm/FastFlowLM/releases/latest/download/flm-setup.msi" TextWrapping="Wrap" />
+        <TextBlock DockPanel.Dock="Top" Margin="0,2,0,8" Text="flm\flm.exe next to FastFlowLM-Manager.exe" TextWrapping="Wrap" />
         <TextBox x:Name="Log" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
                  Background="#F7F3EC" BorderBrush="#E2D9CC" FontFamily="Consolas" />
       </DockPanel>

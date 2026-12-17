@@ -1,5 +1,6 @@
 build
 build_*/
+src/out/
 .worktrees/
 .vscode
 __pycache__

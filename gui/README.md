@@ -24,23 +24,19 @@ The script publishes a self-contained manager, embeds it in the setup program, a
 
 `gui\artifacts\setup\FastFlowLM-Setup.exe`
 
-Run that executable as administrator. It installs the manager to `C:\Program Files\FastFlowLM Manager` and adds a Start menu shortcut. It then downloads the official installer and runs:
+Build `flm.exe` first with `src\WinSetup.ps1`. On Chinese Windows, MSVC’s default code page rejects UTF-8 sources, so configure with `/utf-8` (and keep `/EHsc`). The staged runtime must be `src\out\flm.exe` plus its DLLs, `model_list.json`, `model_info.json`, and `xclbins`.
 
-```text
-msiexec /i flm-setup.msi /qn /norestart
-```
+The script then publishes the manager, zips that runtime, and embeds both in:
 
-The official package is [flm-setup.msi](https://github.com/ROCm/FastFlowLM/releases/latest/download/flm-setup.msi), the same file documented in `docs/docs/install_win.md`. It installs `flm.exe` under `Program Files\flm` and adds that folder to PATH.
+`gui\artifacts\setup\FastFlowLM-Setup.exe`
 
-The MSI is not stored in this repository and is not repackaged. FastFlowLM's NPU binaries are covered by `LICENSE_BINARY.txt` and may be redistributed only unmodified, with that license. The MSI also contains third-party components. This setup leaves those bytes inside AMD's installer and only chains it.
-
-`flm` is removed from Windows Settings (Apps), separately from the manager folder.
+Run that executable as administrator. It installs the manager to `C:\Program Files\FastFlowLM Manager` and the runtime to `C:\Program Files\FastFlowLM Manager\flm`. The manager runs that `flm.exe` and does not search PATH or a separate FastFlowLM install. There is no `flm-setup.msi` step.
 
 ## Commands
 
 | Action | Command |
 | --- | --- |
-| Install check | `flm version --json`, or `Program Files\flm\flm.exe` when PATH is stale |
+| Install check | `flm\flm.exe version --json` next to the manager |
 | NPU stack check | `flm validate --json` |
 | List models | `flm list --json --filter installed\|all\|not-installed` |
 | Download | `flm pull <tag>` with optional `--force` and `--modelscope 1` |
@@ -53,7 +49,7 @@ The MSI is not stored in this repository and is not repackaged. FastFlowLM's NPU
 
 If `flm` is missing, the window shows the documented install steps and does not claim the NPU is running.
 
-Set `FLM_BIN` when `flm.exe` is not on PATH and not in `Program Files\flm`.
+`FLM_BIN` is only a fallback when the bundled `flm\flm.exe` is absent, which is how the tests point at a fake `flm`.
 
 ## Tests
 

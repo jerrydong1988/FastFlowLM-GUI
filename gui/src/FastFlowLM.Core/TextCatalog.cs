@@ -24,21 +24,21 @@ public static class TextCatalog
         {
             return
             [
-                "1. 从 GitHub 最新发行版下载 flm-setup.msi。",
-                "2. 运行安装程序。若出现 SmartScreen，选择“更多信息”，然后“仍要运行”。",
-                "3. 在下载目录静默安装：.\\flm-setup.msi /qn",
+                "1. 用 src\\WinSetup.ps1 从本仓库源码构建 flm。",
+                "2. 运行 gui\\build.ps1，生成同时包含管理器和 flm 的安装程序。",
+                "3. 以管理员身份运行 FastFlowLM-Setup.exe。",
                 "4. 安装 AMD NPU 驱动 32.0.203.311 或更高版本（任务管理器 → 性能 → NPU）。",
-                "5. 打开新的 PowerShell，使 flm 进入 PATH，然后回到这里。",
+                "5. 打开管理器。它只运行安装目录里 flm 文件夹中的 flm.exe。",
             ];
         }
 
         return
         [
-            "1. Download flm-setup.msi from the latest GitHub release.",
-            "2. Run the installer. If SmartScreen appears, choose More info, then Run anyway.",
-            "3. Silent install from that folder: .\\flm-setup.msi /qn",
-            "4. AMD NPU driver 32.0.203.311 or newer (Task Manager → Performance → NPU).",
-            "5. Open a new PowerShell so flm is on PATH, then return here.",
+            "1. Build flm from this tree with src\\WinSetup.ps1.",
+            "2. Run gui\\build.ps1 to make the installer that contains both the manager and flm.",
+            "3. Run FastFlowLM-Setup.exe as administrator.",
+            "4. Install AMD NPU driver 32.0.203.311 or newer (Task Manager → Performance → NPU).",
+            "5. Open the manager. It runs only the flm.exe in the flm folder next to it.",
         ];
     }
 
@@ -114,9 +114,9 @@ public static class TextCatalog
         ["setupLaunch"] = "打开管理器",
         ["setupWorking"] = "正在安装…",
         ["setupExtract"] = "正在安装管理器…",
-        ["setupDownload"] = "正在下载官方 flm-setup.msi …",
+        ["setupDownload"] = "正在安装附带的 flm…",
         ["setupMsiexec"] = "正在运行官方安装包…",
-        ["setupDone"] = "管理器已安装。官方安装包退出码为 {0}。",
+        ["setupDone"] = "管理器和附带的 flm 已安装。",
         ["setupFailed"] = "安装没有完成。",
         ["setupNoPayload"] = "这个安装程序里没有管理器文件。请先运行 gui\\build.ps1。",
         ["setupChain"] = "不把 FastFlowLM 的 MSI 打进本程序。安装时从官方地址下载，再用 msiexec /i /qn 运行。",
@@ -125,7 +125,7 @@ public static class TextCatalog
         ["navModels"] = "模型",
         ["navServer"] = "服务",
         ["notInstalledTitle"] = "尚未安装 flm",
-        ["installLead"] = "Windows 安装包是官方的 flm-setup.msi。FastFlowLM 安装程序会先装上这个管理器，再运行该 MSI。",
+        ["installLead"] = "安装程序把从本仓库构建的 flm 放在管理器旁边。不会再下载或运行单独的 flm-setup.msi。",
         ["openSetup"] = "打开安装程序",
         ["pathLabel"] = "路径",
         ["serverStateLabel"] = "服务",
@@ -212,9 +212,9 @@ public static class TextCatalog
         ["setupLaunch"] = "Open manager",
         ["setupWorking"] = "Installing…",
         ["setupExtract"] = "Installing the manager…",
-        ["setupDownload"] = "Downloading the official flm-setup.msi …",
+        ["setupDownload"] = "Installing the bundled flm…",
         ["setupMsiexec"] = "Running the official installer…",
-        ["setupDone"] = "The manager is installed. The official installer exited {0}.",
+        ["setupDone"] = "The manager and the bundled flm are installed.",
         ["setupFailed"] = "Setup did not finish.",
         ["setupNoPayload"] = "This setup has no manager files. Run gui\\build.ps1 first.",
         ["setupChain"] = "The FastFlowLM MSI is not packed into this program. Setup downloads it from the official address and runs msiexec /i /qn.",
@@ -223,7 +223,7 @@ public static class TextCatalog
         ["navModels"] = "Models",
         ["navServer"] = "Server",
         ["notInstalledTitle"] = "flm is not installed",
-        ["installLead"] = "The Windows package is the official flm-setup.msi. FastFlowLM Setup installs this manager and then runs that MSI.",
+        ["installLead"] = "The installer places the flm built from this tree next to the manager. It does not download or run a separate flm-setup.msi.",
         ["openSetup"] = "Open setup",
         ["pathLabel"] = "Path",
         ["serverStateLabel"] = "Server",

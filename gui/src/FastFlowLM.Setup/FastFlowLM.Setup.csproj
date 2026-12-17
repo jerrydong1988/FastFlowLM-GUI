@@ -15,4 +15,9 @@
       <LogicalName>manager.zip</LogicalName>
     </EmbeddedResource>
   </ItemGroup>
+  <ItemGroup Condition="'$(FlmPayload)' != ''">
+    <EmbeddedResource Include="$(FlmPayload)" Condition="Exists('$(FlmPayload)')">
+      <LogicalName>flm.zip</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
 </Project>

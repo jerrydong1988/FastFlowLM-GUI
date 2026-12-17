@@ -12,22 +12,24 @@ public static partial class FlmCommand
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")]
     private static partial Regex TagPattern();
 
+    public static string BundledPath() =>
+        Path.Combine(AppContext.BaseDirectory, "flm", "flm.exe");
+
     public static string? FindExecutable()
     {
+        var bundled = BundledPath();
+        if (File.Exists(bundled))
+        {
+            return bundled;
+        }
+
         var over = Environment.GetEnvironmentVariable("FLM_BIN");
-        if (!string.IsNullOrWhiteSpace(over))
+        if (!string.IsNullOrWhiteSpace(over) && File.Exists(over))
         {
-            return File.Exists(over) ? over : null;
+            return over;
         }
 
-        var onPath = FindOnPath("flm.exe") ?? FindOnPath("flm.cmd") ?? FindOnPath("flm.bat") ?? FindOnPath("flm");
-        if (onPath is not null)
-        {
-            return onPath;
-        }
-
-        var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "flm", "flm.exe");
-        return File.Exists(installed) ? installed : null;
+        return null;
     }
 
     public static void EnsureTag(string? tag)
@@ -149,32 +151,6 @@ public static partial class FlmCommand
 
         var full = Path.GetFullPath(Path.Combine(dest, entryName.Replace('/', Path.DirectorySeparatorChar)));
         return full.StartsWith(dest, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string? FindOnPath(string name)
-    {
-        var path = Environment.GetEnvironmentVariable("PATH");
-        if (string.IsNullOrEmpty(path))
-        {
-            return null;
-        }
-
-        foreach (var dir in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            try
-            {
-                var candidate = Path.Combine(dir.Trim(), name);
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-            }
-            catch (ArgumentException)
-            {
-            }
-        }
-
-        return null;
     }
 }
 

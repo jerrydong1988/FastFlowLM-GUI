@@ -189,7 +189,8 @@ public sealed class CatalogAndInstallerTests
         }
 
         Assert.Contains("32.0.203.311", string.Join(" ", TextCatalog.InstallSteps(TextCatalog.English)));
-        Assert.Contains("flm-setup.msi", string.Join(" ", TextCatalog.InstallSteps(TextCatalog.Chinese)));
+        Assert.Contains("WinSetup.ps1", string.Join(" ", TextCatalog.InstallSteps(TextCatalog.Chinese)));
+        Assert.DoesNotContain("flm-setup.msi", string.Join(" ", TextCatalog.InstallSteps(TextCatalog.English)));
     }
 
     [Fact]

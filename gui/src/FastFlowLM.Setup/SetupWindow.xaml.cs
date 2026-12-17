@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
-using System.Net.Http;
 using System.Reflection;
 using System.Windows;
 using FastFlowLM.Core;
@@ -74,18 +73,19 @@ public partial class SetupWindow : Window
     private async Task InstallAsync()
     {
         var destination = FlmCommand.ManagerDirectory();
-        var msiArgs = FlmCommand.MsiexecArguments(Path.Combine(Path.GetTempPath(), "flm-setup.msi"));
         Append(TextCatalog.T(_text.Language, "setupExtract") + " " + destination);
-        Append("msiexec " + string.Join(" ", msiArgs));
-        Append(FlmCommand.OfficialMsiUrl);
+        Append(TextCatalog.T(_text.Language, "setupDownload"));
         if (_dryRun)
         {
             return;
         }
 
-        using var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream("manager.zip");
-        if (payload is null)
+        var managerZip = Assembly.GetExecutingAssembly().GetManifestResourceStream("manager.zip");
+        var flmZip = Assembly.GetExecutingAssembly().GetManifestResourceStream("flm.zip");
+        if (managerZip is null || flmZip is null)
         {
+            managerZip?.Dispose();
+            flmZip?.Dispose();
             Append(TextCatalog.T(_text.Language, "setupNoPayload"));
             return;
         }
@@ -96,68 +96,46 @@ public partial class SetupWindow : Window
         }
 
         Directory.CreateDirectory(destination);
-        using (var archive = new ZipArchive(payload, ZipArchiveMode.Read))
+        using (managerZip)
         {
-            foreach (var entry in archive.Entries)
-            {
-                if (string.IsNullOrEmpty(entry.Name))
-                {
-                    continue;
-                }
+            ExtractZip(managerZip, destination);
+        }
 
-                if (!FlmCommand.IsInsideDirectory(destination, entry.FullName))
-                {
-                    throw new InvalidDataException(entry.FullName);
-                }
-
-                var target = Path.GetFullPath(Path.Combine(destination, entry.FullName));
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                entry.ExtractToFile(target, overwrite: true);
-            }
+        var flmDir = Path.Combine(destination, "flm");
+        Directory.CreateDirectory(flmDir);
+        using (flmZip)
+        {
+            ExtractZip(flmZip, flmDir);
         }
 
         _managerExe = Path.Combine(destination, "FastFlowLM-Manager.exe");
         CreateShortcut(_managerExe);
-        Append(TextCatalog.T(_text.Language, "setupDownload"));
-        var msi = Path.Combine(Path.GetTempPath(), "flm-setup-" + Guid.NewGuid().ToString("N") + ".msi");
-        using (var http = new HttpClient())
-        {
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("FastFlowLM-Manager-Setup");
-            http.Timeout = TimeSpan.FromMinutes(20);
-            await using var input = await http.GetStreamAsync(FlmCommand.OfficialMsiUrl);
-            await using var output = File.Create(msi);
-            await input.CopyToAsync(output);
-        }
+        var bundled = Path.Combine(flmDir, "flm.exe");
+        Append(File.Exists(bundled)
+            ? TextCatalog.T(_text.Language, "setupDone")
+            : TextCatalog.T(_text.Language, "setupFailed"));
+        LaunchButton.IsEnabled = File.Exists(_managerExe) && File.Exists(bundled);
+    }
 
-        Append(TextCatalog.T(_text.Language, "setupMsiexec"));
-        var info = new ProcessStartInfo
+    private static void ExtractZip(Stream payload, string destination)
+    {
+        using var archive = new ZipArchive(payload, ZipArchiveMode.Read, leaveOpen: true);
+        foreach (var entry in archive.Entries)
         {
-            FileName = "msiexec.exe",
-            UseShellExecute = false,
-        };
-        foreach (var arg in FlmCommand.MsiexecArguments(msi))
-        {
-            info.ArgumentList.Add(arg);
-        }
+            if (string.IsNullOrEmpty(entry.Name))
+            {
+                continue;
+            }
 
-        using var process = Process.Start(info) ?? throw new InvalidOperationException("msiexec");
-        await process.WaitForExitAsync();
-        try
-        {
-            File.Delete(msi);
-        }
-        catch (IOException)
-        {
-        }
+            if (!FlmCommand.IsInsideDirectory(destination, entry.FullName))
+            {
+                throw new InvalidDataException(entry.FullName);
+            }
 
-        var ok = process.ExitCode is 0 or 3010;
-        Append(string.Format(TextCatalog.T(_text.Language, ok ? "setupDone" : "setupFailed"), process.ExitCode));
-        if (!ok && process.ExitCode != 0)
-        {
-            Append("msiexec " + process.ExitCode);
+            var target = Path.GetFullPath(Path.Combine(destination, entry.FullName));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            entry.ExtractToFile(target, overwrite: true);
         }
-
-        LaunchButton.IsEnabled = File.Exists(_managerExe);
     }
 
     private static void CreateShortcut(string target)
