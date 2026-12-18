@@ -693,21 +693,36 @@ input, textarea, select, pre, code, .log-terminal, .chat-messages, .mono, .kv-va
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  padding: 0 10px;
+  padding: 0 11px;
   height: 34px;
   flex: 1;
   min-width: 180px;
   color: var(--ink-muted);
+  transition: border-color 0.14s, box-shadow 0.14s;
 }
-.search-box:focus-within { border-color: var(--accent); }
+.search-box:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.search-box input[type="text"],
 .search-box input {
   border: none;
   outline: none;
   background: transparent;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
   color: var(--ink-primary);
   font-family: inherit;
   font-size: 13px;
   width: 100%;
+  height: 100%;
+}
+.search-box input[type="text"]:focus,
+.search-box input:focus {
+  border: none;
+  outline: none;
 }
 
 .chip-filter-row { display: flex; gap: 5px; }

@@ -701,14 +701,47 @@
   }
 
   // ---- Rendering: Models ----
+  function isEmbedModel(m) {
+    const labels = Array.isArray(m.label) ? m.label : [];
+    const family = (m.details?.family || '').toLowerCase();
+    return m.model_kind === 'embedding' ||
+      labels.includes('embeddings') ||
+      labels.includes('embedding') ||
+      family.startsWith('embed-');
+  }
+
+  function isRerankModel(m) {
+    const labels = Array.isArray(m.label) ? m.label : [];
+    return m.model_kind === 'rerank' ||
+      labels.includes('reranking') ||
+      labels.includes('rerank');
+  }
+
+  function isDecisionModel(m) {
+    const labels = Array.isArray(m.label) ? m.label : [];
+    return labels.includes('decision');
+  }
+
+  function isPureAsrModel(m) {
+    const labels = Array.isArray(m.label) ? m.label : [];
+    return labels.includes('transcription');
+  }
+
   function modelCaps(m) {
+    const labels = Array.isArray(m.label) ? m.label : [];
     const caps = [];
-    if (m.vlm) caps.push('vlm');
-    if (m.asr || (Array.isArray(m.label) && m.label.includes('audio'))) caps.push('audio');
-    if (Array.isArray(m.label) && m.label.includes('embedding')) caps.push('embed');
-    if (Array.isArray(m.label) && m.label.includes('rerank')) caps.push('rerank');
-    if (m.details?.think) caps.push('think');
-    if (!caps.includes('audio') && !caps.includes('embed') && !caps.includes('rerank')) caps.push('chat');
+    const embed = isEmbedModel(m);
+    const rerank = isRerankModel(m);
+    const decision = isDecisionModel(m);
+    const pureAsr = isPureAsrModel(m);
+
+    if (m.vlm || labels.includes('vision')) caps.push('vlm');
+    if (m.asr || labels.includes('audio') || pureAsr) caps.push('audio');
+    if (embed) caps.push('embed');
+    if (rerank) caps.push('rerank');
+    if (decision) caps.push('decision');
+    if (m.details?.think || labels.includes('reasoning')) caps.push('think');
+    if (!embed && !rerank && !decision && !pureAsr) caps.push('chat');
     return caps;
   }
 
@@ -763,7 +796,10 @@
         const pullingThis = state.pull.active && state.pull.tag === m.name;
         const pills = [];
         if (m.vlm) pills.push('<span class="pill pill-accent">Vision</span>');
-        if (m.asr) pills.push('<span class="pill pill-warning">Audio</span>');
+        if (m.asr || (Array.isArray(m.label) && m.label.includes('audio'))) pills.push('<span class="pill pill-warning">Audio</span>');
+        if (isEmbedModel(m)) pills.push('<span class="pill pill-success">Embed</span>');
+        if (isRerankModel(m)) pills.push('<span class="pill pill-muted">Rerank</span>');
+        if (isDecisionModel(m)) pills.push('<span class="pill pill-muted">Decision</span>');
         if (m.details?.think) pills.push('<span class="pill pill-ryzen">Think</span>');
         if (m.backend && m.backend.includes('oga')) pills.push('<span class="pill pill-muted">iGPU</span>');
         return `
@@ -859,8 +895,8 @@
     srvSel.value = seen.has(prevSrv) ? prevSrv : '';
 
     // ASR & Embed companion selects
-    const asrModels = state.models.filter((m) => m.asr || (m.label || []).includes('audio'));
-    const embedModels = state.models.filter((m) => (m.label || []).includes('embedding'));
+    const asrModels = state.models.filter((m) => isPureAsrModel(m));
+    const embedModels = state.models.filter((m) => isEmbedModel(m));
 
     const fillOptional = (el, list, current) => {
       const opts = [`<option value="">${escapeHtml(t('server.none'))}</option>`];
