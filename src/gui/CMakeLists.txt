@@ -73,7 +73,7 @@ target_link_libraries(flm_gui_core PUBLIC
 add_executable(flm_gui_tests
     tests/gui_core_tests.cpp
 )
-target_link_libraries(flm_gui_tests PRIVATE flm_gui_core)
+target_link_libraries(flm_gui_tests PRIVATE flm_gui_core ws2_32)
 
 # ---------------------------------------------------------------------------
 # Native Windows Desktop GUI executable (FastFlowLM.exe)

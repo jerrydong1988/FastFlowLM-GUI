@@ -250,8 +250,18 @@ SseStreamResult HttpClient::stream_sse_post(
             res.cancelled = true;
             break;
         }
+        DWORD avail = 0;
+        if (!WinHttpQueryDataAvailable(request, &avail)) {
+            if (cancel_token && cancel_token->cancelled.load()) {
+                res.cancelled = true;
+            }
+            break;
+        }
+        if (avail == 0) break;
+
+        const DWORD to_read = avail < sizeof(chunk) ? avail : static_cast<DWORD>(sizeof(chunk));
         DWORD read = 0;
-        if (!WinHttpReadData(request, chunk, sizeof(chunk), &read)) {
+        if (!WinHttpReadData(request, chunk, to_read, &read)) {
             if (cancel_token && cancel_token->cancelled.load()) {
                 res.cancelled = true;
             }

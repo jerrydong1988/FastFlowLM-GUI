@@ -1105,10 +1105,17 @@
   }
 
   // ---- Safe Markdown Renderer for Playground ----
+  function formatInlineMarkdown(line) {
+    let s = line.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[^\w*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+    return s;
+  }
+
   function renderMarkdown(raw) {
     const escaped = escapeHtml(raw || '');
     const codeBlocks = [];
-    let text = escaped.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const text = escaped.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
       const idx = codeBlocks.length;
       const label = lang || 'text';
       codeBlocks.push(`
@@ -1123,34 +1130,47 @@
       return `@@CODEBLOCK_${idx}@@`;
     });
 
-    text = text.replace(/`([^`\n]+)`/g, '<code>$1</code>');
-    text = text.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-    text = text.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
-
     const lines = text.split('\n');
     const html = [];
-    let inList = false;
+    let listTag = null;
+    const closeList = () => {
+      if (listTag) {
+        html.push(`</${listTag}>`);
+        listTag = null;
+      }
+    };
+
     for (const line of lines) {
-      if (line.startsWith('@@CODEBLOCK_')) {
-        if (inList) { html.push('</ul>'); inList = false; }
-        html.push(line);
-      } else if (/^###\s+/.test(line)) {
-        if (inList) { html.push('</ul>'); inList = false; }
-        html.push(`<h4>${line.replace(/^###\s+/, '')}</h4>`);
-      } else if (/^##\s+/.test(line)) {
-        if (inList) { html.push('</ul>'); inList = false; }
-        html.push(`<h3>${line.replace(/^##\s+/, '')}</h3>`);
-      } else if (/^[-*]\s+/.test(line)) {
-        if (!inList) { html.push('<ul>'); inList = true; }
-        html.push(`<li>${line.replace(/^[-*]\s+/, '')}</li>`);
-      } else if (line.trim() === '') {
-        if (inList) { html.push('</ul>'); inList = false; }
+      const trimmed = line.trim();
+      if (trimmed.startsWith('@@CODEBLOCK_')) {
+        closeList();
+        html.push(trimmed);
+      } else if (/^[-*_]{3,}$/.test(trimmed)) {
+        closeList();
+        html.push('<hr>');
+      } else if (/^###\s+/.test(trimmed)) {
+        closeList();
+        html.push(`<h4>${formatInlineMarkdown(trimmed.replace(/^###\s+/, ''))}</h4>`);
+      } else if (/^#{1,2}\s+/.test(trimmed)) {
+        closeList();
+        html.push(`<h3>${formatInlineMarkdown(trimmed.replace(/^#{1,2}\s+/, ''))}</h3>`);
+      } else if (/^&gt;\s?/.test(trimmed)) {
+        closeList();
+        html.push(`<blockquote>${formatInlineMarkdown(trimmed.replace(/^&gt;\s?/, ''))}</blockquote>`);
+      } else if (/^\s*[-*+]\s+/.test(line)) {
+        if (listTag !== 'ul') { closeList(); html.push('<ul>'); listTag = 'ul'; }
+        html.push(`<li>${formatInlineMarkdown(line.replace(/^\s*[-*+]\s+/, ''))}</li>`);
+      } else if (/^\s*\d+\.\s+/.test(line)) {
+        if (listTag !== 'ol') { closeList(); html.push('<ol>'); listTag = 'ol'; }
+        html.push(`<li>${formatInlineMarkdown(line.replace(/^\s*\d+\.\s+/, ''))}</li>`);
+      } else if (trimmed === '') {
+        closeList();
       } else {
-        if (inList) { html.push('</ul>'); inList = false; }
-        html.push(`<p>${line}</p>`);
+        closeList();
+        html.push(`<p>${formatInlineMarkdown(line)}</p>`);
       }
     }
-    if (inList) html.push('</ul>');
+    closeList();
 
     let finalHtml = html.join('');
     codeBlocks.forEach((blk, idx) => {
@@ -1170,7 +1190,74 @@
     return { reasoning, visible };
   }
 
+  function buildAssistantBubbleHtml(m, preserveThinkOpen = null) {
+    const { reasoning, visible } = extractThinkTags(m.content, m.reasoning);
+    const thinkOpen = preserveThinkOpen !== null ? preserveThinkOpen : (m.streaming && !visible);
+    const thinkHtml = reasoning
+      ? `<details class="think-box" ${thinkOpen ? 'open' : ''}><summary>${escapeHtml(t('chat.thinking'))}</summary><div class="think-content">${escapeHtml(reasoning)}</div></details>`
+      : '';
+    const bodyHtml = visible
+      ? `<div class="md-body">${renderMarkdown(visible)}</div>`
+      : (m.streaming ? '<span class="spinner"></span>' : '');
+    return `${thinkHtml}${bodyHtml}`;
+  }
+
+  function wireCopyCodeButtons(rootEl) {
+    rootEl.querySelectorAll('.copy-code-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const pre = btn.closest('.code-block-wrap')?.querySelector('pre code');
+        if (pre) copyText(pre.textContent || '');
+      };
+    });
+  }
+
+  let streamRafId = 0;
+  function scheduleStreamRender() {
+    if (streamRafId) return;
+    streamRafId = requestAnimationFrame(() => {
+      streamRafId = 0;
+      updateActiveAssistantBubble();
+    });
+  }
+
+  function updateActiveAssistantBubble() {
+    const idx = state.chatHistory.length - 1;
+    if (idx < 0) return;
+    const m = state.chatHistory[idx];
+    if (!m || m.role !== 'assistant') return;
+    const box = $('chatMessages');
+    const row = box.querySelector(`.msg-row.assistant[data-msg-idx="${idx}"]`);
+    if (!row) {
+      renderChatMessages();
+      return;
+    }
+    const nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 96;
+    const bubble = row.querySelector('.msg-bubble');
+    if (bubble) {
+      const existingThink = bubble.querySelector('.think-box');
+      const preserveOpen = existingThink ? existingThink.open : null;
+      bubble.innerHTML = buildAssistantBubbleHtml(m, preserveOpen);
+      wireCopyCodeButtons(bubble);
+    }
+    let metaEl = row.querySelector('.msg-meta');
+    if (m.meta) {
+      if (!metaEl) {
+        metaEl = document.createElement('div');
+        metaEl.className = 'msg-meta';
+        row.appendChild(metaEl);
+      }
+      metaEl.textContent = m.meta;
+    }
+    if (nearBottom) {
+      box.scrollTop = box.scrollHeight;
+    }
+  }
+
   function renderChatMessages() {
+    if (streamRafId) {
+      cancelAnimationFrame(streamRafId);
+      streamRafId = 0;
+    }
     const box = $('chatMessages');
     if (state.chatHistory.length === 0) {
       box.innerHTML = `
@@ -1190,28 +1277,16 @@
           </div>
         `;
       }
-      const { reasoning, visible } = extractThinkTags(m.content, m.reasoning);
-      const thinkHtml = reasoning
-        ? `<details class="think-box" ${m.streaming && !visible ? 'open' : ''}><summary>${escapeHtml(t('chat.thinking'))}</summary><div class="think-content">${escapeHtml(reasoning)}</div></details>`
-        : '';
-      const bodyHtml = visible
-        ? `<div class="md-body">${renderMarkdown(visible)}</div>`
-        : (m.streaming ? '<span class="spinner"></span>' : '');
       const meta = m.meta ? `<div class="msg-meta">${escapeHtml(m.meta)}</div>` : '';
       return `
         <div class="msg-row assistant" data-msg-idx="${idx}">
-          <div class="msg-bubble">${thinkHtml}${bodyHtml}</div>
+          <div class="msg-bubble">${buildAssistantBubbleHtml(m)}</div>
           ${meta}
         </div>
       `;
     }).join('');
 
-    box.querySelectorAll('.copy-code-btn').forEach((btn) => {
-      btn.onclick = () => {
-        const pre = btn.closest('.code-block-wrap')?.querySelector('pre code');
-        if (pre) copyText(pre.textContent || '');
-      };
-    });
+    wireCopyCodeButtons(box);
     box.scrollTop = box.scrollHeight;
   }
 
@@ -1361,13 +1436,17 @@
         if (last && last.role === 'assistant') {
           if (data.reasoning) last.reasoning += data.reasoning;
           if (data.content) last.content += data.content;
-          renderChatMessages();
+          scheduleStreamRender();
         }
         break;
       }
 
       case 'chat_done': {
         if (data.streamId !== state.activeStreamId) return;
+        if (streamRafId) {
+          cancelAnimationFrame(streamRafId);
+          streamRafId = 0;
+        }
         const last = state.chatHistory[state.chatHistory.length - 1];
         if (last && last.role === 'assistant') {
           last.streaming = false;
@@ -1385,7 +1464,7 @@
         state.chatStreaming = false;
         $('chatSendBtn').classList.remove('hidden');
         $('chatStopBtn').classList.add('hidden');
-        renderChatMessages();
+        updateActiveAssistantBubble();
         break;
       }
 

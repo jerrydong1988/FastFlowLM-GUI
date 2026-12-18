@@ -1,3 +1,5 @@
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include "../core/app_settings.hpp"
 #include "../core/command_builder.hpp"
 #include "../core/flm_locator.hpp"
@@ -279,6 +281,90 @@ void test_streaming_process_and_ring_buffer() {
     std::filesystem::remove_all(tmp_dir, ec);
 }
 
+void test_sse_streaming_low_latency() {
+    WSADATA wsa{};
+    CHECK(WSAStartup(MAKEWORD(2, 2), &wsa) == 0);
+
+    SOCKET listen_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    CHECK(listen_sock != INVALID_SOCKET);
+
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = 0;
+    CHECK(bind(listen_sock, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+    CHECK(listen(listen_sock, 1) == 0);
+
+    int addr_len = sizeof(addr);
+    CHECK(getsockname(listen_sock, reinterpret_cast<sockaddr*>(&addr), &addr_len) == 0);
+    const int port = ntohs(addr.sin_port);
+
+    std::thread server_thread([listen_sock]() {
+        SOCKET client = accept(listen_sock, nullptr, nullptr);
+        if (client == INVALID_SOCKET) return;
+        BOOL nodelay = TRUE;
+        setsockopt(client, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&nodelay), sizeof(nodelay));
+
+        char req_buf[2048];
+        recv(client, req_buf, sizeof(req_buf), 0);
+
+        const std::string headers =
+            "HTTP/1.1 200 OK\r\n"
+            "Content-Type: text/event-stream\r\n"
+            "Cache-Control: no-cache\r\n"
+            "Transfer-Encoding: chunked\r\n"
+            "Connection: close\r\n\r\n";
+        send(client, headers.data(), static_cast<int>(headers.size()), 0);
+
+        for (int i = 0; i < 8; ++i) {
+            const std::string body =
+                "data: {\"id\":\"chatcmpl-test\",\"object\":\"chat.completion.chunk\","
+                "\"choices\":[{\"index\":0,\"delta\":{\"content\":\"tok" + std::to_string(i) + "\"}}]}\n\n";
+            char hex[32];
+            std::snprintf(hex, sizeof(hex), "%zx\r\n", body.size());
+            const std::string frame = std::string(hex) + body + "\r\n";
+            send(client, frame.data(), static_cast<int>(frame.size()), 0);
+            std::this_thread::sleep_for(std::chrono::milliseconds(60));
+        }
+
+        const std::string done = "data: [DONE]\n\n";
+        char hex[32];
+        std::snprintf(hex, sizeof(hex), "%zx\r\n", done.size());
+        const std::string last_frame = std::string(hex) + done + "\r\n0\r\n\r\n";
+        send(client, last_frame.data(), static_cast<int>(last_frame.size()), 0);
+        closesocket(client);
+    });
+
+    std::vector<double> arrival_ms;
+    const auto t0 = std::chrono::steady_clock::now();
+    auto cancel = std::make_shared<StreamCancelToken>();
+    const auto res = HttpClient::stream_sse_post(
+        "127.0.0.1", port, "/v1/chat/completions", "{\"stream\":true}", cancel,
+        [&](const std::string& payload) {
+            if (payload == "[DONE]") return;
+            const double ms = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - t0).count();
+            arrival_ms.push_back(ms);
+        });
+
+    server_thread.join();
+    closesocket(listen_sock);
+    WSACleanup();
+
+    CHECK(res.ok);
+    CHECK(arrival_ms.size() == 8);
+    if (arrival_ms.size() == 8) {
+        const double spread_ms = arrival_ms.back() - arrival_ms.front();
+        std::cout << "[SSE timing] first=" << arrival_ms.front()
+                  << "ms last=" << arrival_ms.back()
+                  << "ms spread=" << spread_ms << "ms" << std::endl;
+        // If tokens were buffered until 4096B/EOF, all 8 chunks arrive together (spread ~0ms)!
+        // True token-by-token streaming must spread across >= 250ms and deliver first chunk promptly.
+        CHECK(arrival_ms.front() < 200.0);
+        CHECK(spread_ms >= 250.0);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -289,6 +375,7 @@ int main() {
     test_locator_and_path_matching();
     test_sse_buffer_parsing();
     test_streaming_process_and_ring_buffer();
+    test_sse_streaming_low_latency();
 
     if (g_failures == 0) {
         std::cout << "All FastFlowLM GUI core tests PASSED." << std::endl;
