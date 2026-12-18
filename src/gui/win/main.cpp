@@ -32,6 +32,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR cmdline, int) {
 
     HANDLE single_mutex = CreateMutexW(nullptr, FALSE, L"Local\\FastFlowLM_Desktop_SingleInstance_v1");
     if (single_mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
+        AllowSetForegroundWindow(ASFW_ANY);
         const UINT wakeup = flm_gui::MainWindow::wakeup_message_id();
         if (wakeup != 0) {
             PostMessageW(HWND_BROADCAST, wakeup, 0, 0);
@@ -64,6 +65,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR cmdline, int) {
     if (!window.create(instance,
                        start_minimized,
                        bridge->effective_dark_mode(),
+                       bridge->effective_language(),
                        settings.close_to_tray,
                        settings.tray_hint_shown,
                        std::move(cbs))) {

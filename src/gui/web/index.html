@@ -260,6 +260,7 @@
               <button class="chip-btn" data-cap="vlm">Vision</button>
               <button class="chip-btn" data-cap="audio">Audio</button>
               <button class="chip-btn" data-cap="embed">Embed</button>
+              <button class="chip-btn" data-cap="rerank">Rerank</button>
               <button class="chip-btn" data-cap="think">Think</button>
             </div>
             <button class="btn btn-secondary btn-sm" id="modelsRefreshBtn" data-i18n="common.refresh">刷新</button>
@@ -278,6 +279,7 @@
                   <span class="pill" id="inspStatusPill"></span>
                 </div>
                 <div class="chip-row" id="inspBadges"></div>
+                <div class="role-hint hidden" id="inspRoleHint"></div>
 
                 <div class="kv-list">
                   <div class="kv-row"><span data-i18n="models.family">模型家族</span><span class="mono" id="inspFamily">—</span></div>
@@ -342,6 +344,10 @@
               <span class="mono" id="srvCmdPreview">flm serve --host 127.0.0.1 --port 52625 --pmode performance</span>
               <button class="btn btn-xs btn-ghost" id="srvCopyCmdBtn" data-i18n="common.copy">复制</button>
             </div>
+            <div class="srv-error-banner hidden" id="srvErrorBanner">
+              <span class="srv-error-text mono" id="srvErrorText"></span>
+              <button class="btn btn-xs btn-secondary" id="srvErrorLogsBtn" data-i18n="server.viewLogs">查看日志</button>
+            </div>
           </div>
 
           <div class="grid-2">
@@ -359,7 +365,7 @@
               <div id="srvCatalogModelBlock" class="field">
                 <label for="srvModelSelect" data-i18n="server.initialModel">默认初始模型</label>
                 <select id="srvModelSelect"></select>
-                <span class="field-help" data-i18n="server.initialModelHelp">留空为按需自动加载模式，外部客户端请求任意模型时自动切换。</span>
+                <span class="field-help" data-i18n="server.initialModelHelp">可选对话、多模态、向量嵌入或重排模型；留空为按需自动加载模式。纯语音识别模型（如 whisper-v3:turbo）请在右侧“高级选项 → 语音识别模型”中配置。</span>
               </div>
 
               <div id="srvLocalDirBlock" class="hidden">
@@ -394,7 +400,7 @@
 
               <div class="field-row">
                 <div class="field flex-1">
-                  <label for="srvCtxLen" data-i18n="server.ctxLen">上下文长度 (--ctx-len)</label>
+                  <label for="srvCtxLenPreset" data-i18n="server.ctxLen">上下文长度 (--ctx-len)</label>
                   <select id="srvCtxLenPreset">
                     <option value="0" data-i18n="server.ctxAuto">模型默认</option>
                     <option value="4096">4,096</option>
@@ -428,10 +434,10 @@
 
               <div class="field-row">
                 <div class="field flex-1">
-                  <label for="srvHost" data-i18n="server.host">监听地址 (--host)</label>
+                  <label for="srvHostPreset" data-i18n="server.host">监听地址 (--host)</label>
                   <select id="srvHostPreset">
-                    <option value="127.0.0.1">127.0.0.1 (仅本机 / Localhost)</option>
-                    <option value="0.0.0.0">0.0.0.0 (局域网可访问 / LAN)</option>
+                    <option value="127.0.0.1" data-i18n="server.hostLocal">127.0.0.1 (仅本机)</option>
+                    <option value="0.0.0.0" data-i18n="server.hostLan">0.0.0.0 (局域网可访问)</option>
                   </select>
                 </div>
                 <div class="field w-130">
@@ -453,9 +459,10 @@
                 <input type="text" id="srvCorsOrigins" placeholder="http://nas:3000 或 *" class="mono" />
               </div>
 
-              <details class="advanced-box">
+              <details class="advanced-box" id="srvAdvancedBox">
                 <summary data-i18n="server.companionAndCache">高级选项：伴生模型与 Prefix Cache</summary>
                 <div class="advanced-inner">
+                  <div class="companion-hint" data-i18n="server.companionHelp">伴生模型会与左侧“默认初始模型”同时加载在同一端口上并行服务；若想单独运行语音识别或决策服务，请将“默认初始模型”留空并仅启用对应伴生模型。</div>
                   <div class="field-row">
                     <div class="field flex-1">
                       <label for="srvAsrTag" data-i18n="server.asrModel">语音识别模型 (--asr)</label>
@@ -465,6 +472,10 @@
                       <label for="srvEmbedTag" data-i18n="server.embedModel">向量嵌入模型 (--embed)</label>
                       <select id="srvEmbedTag"></select>
                     </div>
+                  </div>
+                  <div class="field">
+                    <label for="srvDecisionTag" data-i18n="server.decisionModel">决策模型 (--decision，可选)</label>
+                    <select id="srvDecisionTag"></select>
                   </div>
                   <div class="field-row">
                     <div class="field flex-1">
@@ -525,7 +536,10 @@
             </div>
 
             <div class="chat-offline-banner hidden" id="chatOfflineBanner">
-              <span data-i18n="chat.serverOffline">本地推理服务尚未启动，启动后即可直接对话测试。</span>
+              <div class="chat-offline-left">
+                <span class="spinner hidden" id="chatOfflineSpinner"></span>
+                <span id="chatOfflineText" data-i18n="chat.serverOffline">本地推理服务尚未启动，启动后即可直接对话测试。</span>
+              </div>
               <button class="btn btn-primary btn-sm" id="chatQuickStartBtn" data-i18n="chat.startNow">立即启动服务</button>
             </div>
 
@@ -569,7 +583,7 @@
               <button class="btn btn-ghost btn-sm" id="logClearBtn" data-i18n="logs.clear">清空</button>
             </div>
           </div>
-          <div class="card log-terminal" id="logTerminal" role="log" aria-live="polite"></div>
+          <div class="card log-terminal" id="logTerminal" role="log" aria-live="off"></div>
         </section>
 
         <!-- 6. SETTINGS VIEW -->

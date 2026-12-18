@@ -1,12 +1,41 @@
 #include "backend_bridge.hpp"
 #include "../core/utf8_win.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <fstream>
 #include <future>
 #include <shellapi.h>
 
 namespace flm_gui {
+
+namespace {
+
+bool looks_like_error_line(const std::string& line) {
+    std::string low = line;
+    std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return low.find("[error]") != std::string::npos ||
+           low.find("error:") != std::string::npos ||
+           low.find("failed to ") != std::string::npos ||
+           low.find("is not ") != std::string::npos ||
+           low.find("cannot ") != std::string::npos ||
+           low.find("port ") != std::string::npos && low.find("use") != std::string::npos;
+}
+
+std::string first_loaded_model_from_ps(const nlohmann::json& ps) {
+    if (!ps.is_object() || !ps.contains("models") || !ps.at("models").is_array()) return {};
+    for (const auto& item : ps.at("models")) {
+        if (!item.is_object()) continue;
+        std::string name = item.value("name", item.value("model", std::string()));
+        if (!name.empty() && name != "model-faker") return name;
+    }
+    return {};
+}
+
+} // namespace
 
 BackendBridge::BackendBridge(MainWindow& window, AppSettings settings, std::filesystem::path settings_path)
     : window_(window),
@@ -15,7 +44,9 @@ BackendBridge::BackendBridge(MainWindow& window, AppSettings settings, std::file
       settings_(std::move(settings)) {
     system_dark_ = MainWindow::detect_system_dark_mode();
     env_ = FlmLocator::inspect_environment(self_exe_);
-    if (settings_.server.port <= 0) {
+    std::error_code ec;
+    const bool has_saved_settings = std::filesystem::exists(settings_path_, ec);
+    if (!has_saved_settings || settings_.server.port <= 0) {
         settings_.server.port = env_.default_port;
     }
     active_serve_cfg_ = settings_.server;
@@ -68,10 +99,17 @@ void BackendBridge::shutdown() {
         std::lock_guard lock(chat_mutex_);
         if (active_chat_cancel_) active_chat_cancel_->cancel();
     }
-    pull_proc_.stop(500);
-    serve_proc_.stop(4000);
-    pull_proc_.wait();
-    serve_proc_.wait();
+    {
+        std::lock_guard lock(pull_lifecycle_mutex_);
+        pull_proc_.stop(500);
+        pull_proc_.wait();
+    }
+    {
+        std::lock_guard lock(serve_lifecycle_mutex_);
+        serve_stop_requested_.store(true);
+        serve_proc_.stop(4000);
+        serve_proc_.wait();
+    }
     if (telemetry_thread_.joinable()) {
         telemetry_thread_.join();
     }
@@ -147,8 +185,12 @@ nlohmann::json BackendBridge::build_server_state_json() {
         {"port", active_serve_cfg_.port},
         {"baseUrl", "http://" + connect_host + ":" + std::to_string(active_serve_cfg_.port)},
         {"modelTag", active_serve_cfg_.use_local_dir ? active_serve_cfg_.model_dir : active_serve_cfg_.model_tag},
+        {"asrTag", active_serve_cfg_.asr_tag},
+        {"embedTag", active_serve_cfg_.embed_tag},
+        {"decisionTag", active_serve_cfg_.decision_tag},
         {"powerMode", active_serve_cfg_.power_mode},
         {"command", serve_command_},
+        {"lastError", last_serve_error_},
         {"pid", managed ? serve_proc_.pid() : 0},
         {"ps", last_ps_},
         {"devices", last_devices_},
@@ -173,7 +215,19 @@ void BackendBridge::sync_tray_state() {
         st.server_running = (serve_mode_ == "running" || serve_mode_ == "starting" || serve_mode_ == "external");
         st.external_server = (serve_mode_ == "external");
         st.port = active_serve_cfg_.port;
-        st.model_tag = active_serve_cfg_.use_local_dir ? active_serve_cfg_.family : active_serve_cfg_.model_tag;
+        if (active_serve_cfg_.use_local_dir) {
+            st.model_tag = active_serve_cfg_.family;
+        } else if (!active_serve_cfg_.model_tag.empty()) {
+            st.model_tag = active_serve_cfg_.model_tag;
+        } else if (const auto loaded = first_loaded_model_from_ps(last_ps_); !loaded.empty()) {
+            st.model_tag = loaded;
+        } else if (!active_serve_cfg_.asr_tag.empty()) {
+            st.model_tag = "ASR: " + active_serve_cfg_.asr_tag;
+        } else if (!active_serve_cfg_.embed_tag.empty()) {
+            st.model_tag = "Embed: " + active_serve_cfg_.embed_tag;
+        } else if (!active_serve_cfg_.decision_tag.empty()) {
+            st.model_tag = "Decision: " + active_serve_cfg_.decision_tag;
+        }
     }
     window_.invoke_on_ui([this, st]() {
         window_.update_tray_state(st);
@@ -274,10 +328,16 @@ void BackendBridge::telemetry_loop() {
             next_mode = "stopped";
         }
 
+        bool loaded_changed = false;
         {
             std::lock_guard lock(state_mutex_);
+            const std::string prev_loaded = first_loaded_model_from_ps(last_ps_);
+            const std::string next_loaded = first_loaded_model_from_ps(ps_json);
+            loaded_changed = (prev_loaded != next_loaded);
             serve_mode_ = next_mode;
-            if (next_mode == "external") {
+            if (next_mode == "running") {
+                last_serve_error_.clear();
+            } else if (next_mode == "external") {
                 active_serve_cfg_.host = host;
                 active_serve_cfg_.port = port;
             }
@@ -289,6 +349,7 @@ void BackendBridge::telemetry_loop() {
             sync_tray_state();
             push_event("server_state", build_server_state_json());
         } else if (health.ok) {
+            if (loaded_changed) sync_tray_state();
             push_event("telemetry", {
                 {"ps", ps_json},
                 {"devices", dev_json},
@@ -301,92 +362,127 @@ void BackendBridge::telemetry_loop() {
 
 void BackendBridge::start_serve_internal(const ServerConfig& cfg,
                                          std::function<void(bool, std::string, std::string)> done) {
-    const auto spec = CommandBuilder::build_serve(cfg);
-    if (!spec.ok) {
-        if (done) done(false, spec.error_code, spec.error_message);
-        return;
-    }
-
+    bool use_modelscope = false;
     std::string exe;
     std::string model_path;
     {
         std::lock_guard lock(state_mutex_);
         exe = env_.flm_exe_path;
         model_path = env_.model_path;
+        use_modelscope = settings_.prefer_modelscope;
+    }
+
+    const auto spec = CommandBuilder::build_serve(cfg, use_modelscope);
+    if (!spec.ok) {
+        if (done) done(false, spec.error_code, spec.error_message);
+        return;
     }
     if (exe.empty()) {
         if (done) done(false, "not-installed", "flm.exe was not found.");
         return;
     }
 
-    // Stop any existing managed server before launching a new one.
-    if (serve_proc_.is_running()) {
-        serve_proc_.stop(4000);
-        serve_proc_.wait();
-    }
-
-    // Check if an external server is already listening on the same port.
-    const auto existing = HttpClient::get(cfg.host, cfg.port, "/health", 600);
-    if (existing.ok) {
-        if (done) done(false, "port-in-use", "A FastFlowLM server is already responding on port " + std::to_string(cfg.port) + ".");
-        return;
-    }
-
-    ProcessLaunchOptions opts;
-    opts.executable = utf8_to_wide(exe);
-    opts.args = spec.args;
-    opts.use_shutdown_event = true;
-    opts.env_overrides["FLM_DISABLE_UPDATE_CHECK"] = "1";
-    if (!model_path.empty()) opts.env_overrides["FLM_MODEL_PATH"] = model_path;
-
+    std::string spawn_err;
     {
-        std::lock_guard lock(state_mutex_);
-        settings_.server = cfg;
-        settings_.save(settings_path_);
-        active_serve_cfg_ = cfg;
-        serve_command_ = spec.display;
-        serve_mode_ = "starting";
-        last_ps_ = nullptr;
-        last_devices_ = nullptr;
-    }
+        std::lock_guard lifecycle_lock(serve_lifecycle_mutex_);
+        if (shutting_down_.load()) {
+            if (done) done(false, "shutting-down", "Application is shutting down.");
+            return;
+        }
 
-    logs_.append("system", "$ " + spec.display);
-    push_event("log", {{"source", "system"}, {"text", "$ " + spec.display}});
+        // Stop any existing managed server before launching a new one.
+        if (serve_proc_.is_running()) {
+            serve_stop_requested_.store(true);
+            serve_proc_.stop(4000);
+            serve_proc_.wait();
+        }
+        serve_stop_requested_.store(false);
 
-    std::string err;
-    auto self = shared_from_this();
-    const bool ok = serve_proc_.start(
-        opts,
-        [self](const std::string& raw_line) {
-            const std::string clean = ProgressParser::strip_ansi(raw_line);
-            if (clean.empty()) return;
-            self->logs_.append("serve", clean);
-            self->push_event("log", {{"source", "serve"}, {"text", clean}});
-        },
-        [self](int exit_code) {
-            {
-                std::lock_guard lock(self->state_mutex_);
-                self->serve_mode_ = "stopped";
-                self->last_ps_ = nullptr;
-                self->last_devices_ = nullptr;
-            }
-            const std::string msg = "flm serve exited (code " + std::to_string(exit_code) + ")";
-            self->logs_.append("system", msg);
-            self->push_event("log", {{"source", "system"}, {"text", msg}});
-            self->sync_tray_state();
-            self->push_event("server_state", self->build_server_state_json());
-        },
-        err);
+        // Check if an external server is already listening on the same port.
+        const auto existing = HttpClient::get(cfg.host, cfg.port, "/health", 600);
+        if (existing.ok) {
+            if (done) done(false, "port-in-use", "A FastFlowLM server is already responding on port " + std::to_string(cfg.port) + ".");
+            return;
+        }
 
-    if (!ok) {
+        ProcessLaunchOptions opts;
+        opts.executable = utf8_to_wide(exe);
+        opts.args = spec.args;
+        opts.use_shutdown_event = true;
+        opts.env_overrides["FLM_DISABLE_UPDATE_CHECK"] = "1";
+        if (!model_path.empty()) opts.env_overrides["FLM_MODEL_PATH"] = model_path;
+
         {
             std::lock_guard lock(state_mutex_);
-            serve_mode_ = "stopped";
+            settings_.server = cfg;
+            settings_.save(settings_path_);
+            active_serve_cfg_ = cfg;
+            serve_command_ = spec.display;
+            serve_mode_ = "starting";
+            last_serve_error_.clear();
+            last_ps_ = nullptr;
+            last_devices_ = nullptr;
         }
-        sync_tray_state();
-        push_event("server_state", build_server_state_json());
-        if (done) done(false, "spawn-failed", err);
-        return;
+
+        logs_.append("system", "$ " + spec.display);
+        push_event("log", {{"source", "system"}, {"text", "$ " + spec.display}});
+
+        auto self = shared_from_this();
+        const bool ok = serve_proc_.start(
+            opts,
+            [self](const std::string& raw_line) {
+                const std::string clean = ProgressParser::strip_ansi(raw_line);
+                if (clean.empty()) return;
+                if (looks_like_error_line(clean)) {
+                    std::lock_guard lock(self->state_mutex_);
+                    self->last_serve_error_ = clean;
+                }
+                self->logs_.append("serve", clean);
+                self->push_event("log", {{"source", "serve"}, {"text", clean}});
+            },
+            [self](int exit_code) {
+                const bool intentional = self->serve_stop_requested_.load() || self->shutting_down_.load();
+                std::string err_summary;
+                {
+                    std::lock_guard lock(self->state_mutex_);
+                    self->serve_mode_ = "stopped";
+                    self->last_ps_ = nullptr;
+                    self->last_devices_ = nullptr;
+                    if (!intentional && exit_code != 0) {
+                        if (self->last_serve_error_.empty()) {
+                            self->last_serve_error_ = "flm serve exited with code " + std::to_string(exit_code);
+                        }
+                        err_summary = self->last_serve_error_;
+                    } else {
+                        self->last_serve_error_.clear();
+                    }
+                }
+                const std::string msg = "flm serve exited (code " + std::to_string(exit_code) + ")";
+                self->logs_.append("system", msg);
+                self->push_event("log", {{"source", "system"}, {"text", msg}});
+                self->sync_tray_state();
+                self->push_event("server_state", self->build_server_state_json());
+                if (!intentional && exit_code != 0) {
+                    self->push_event("server_exited", {
+                        {"unexpected", true},
+                        {"exitCode", exit_code},
+                        {"error", err_summary},
+                    });
+                }
+            },
+            spawn_err);
+
+        if (!ok) {
+            {
+                std::lock_guard lock(state_mutex_);
+                serve_mode_ = "stopped";
+                last_serve_error_ = spawn_err;
+            }
+            sync_tray_state();
+            push_event("server_state", build_server_state_json());
+            if (done) done(false, "spawn-failed", spawn_err);
+            return;
+        }
     }
 
     sync_tray_state();
@@ -396,14 +492,19 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
 }
 
 void BackendBridge::stop_serve_internal() {
-    if (!serve_proc_.is_running()) return;
-    logs_.append("system", "Stopping flm serve...");
-    push_event("log", {{"source", "system"}, {"text", "Stopping flm serve..."}});
-    serve_proc_.stop(4000);
-    serve_proc_.wait();
+    {
+        std::lock_guard lifecycle_lock(serve_lifecycle_mutex_);
+        if (!serve_proc_.is_running()) return;
+        serve_stop_requested_.store(true);
+        logs_.append("system", "Stopping flm serve...");
+        push_event("log", {{"source", "system"}, {"text", "Stopping flm serve..."}});
+        serve_proc_.stop(4000);
+        serve_proc_.wait();
+    }
     {
         std::lock_guard lock(state_mutex_);
         serve_mode_ = "stopped";
+        last_serve_error_.clear();
         last_ps_ = nullptr;
         last_devices_ = nullptr;
     }
@@ -420,10 +521,6 @@ void BackendBridge::start_pull_internal(const std::string& tag,
         if (done) done(false, spec.error_code, spec.error_message);
         return;
     }
-    if (pull_proc_.is_running()) {
-        if (done) done(false, "busy-pull", "Another download is already in progress.");
-        return;
-    }
 
     std::string exe;
     std::string model_path;
@@ -437,87 +534,101 @@ void BackendBridge::start_pull_internal(const std::string& tag,
         return;
     }
 
-    ProcessLaunchOptions opts;
-    opts.executable = utf8_to_wide(exe);
-    opts.args = spec.args;
-    opts.env_overrides["FLM_DISABLE_UPDATE_CHECK"] = "1";
-    opts.env_overrides["FLM_PROGRESS_JSON"] = "1";
-    if (!model_path.empty()) opts.env_overrides["FLM_MODEL_PATH"] = model_path;
-
-    {
-        std::lock_guard lock(state_mutex_);
-        pull_active_ = true;
-        pull_tag_ = tag;
-        pull_command_ = spec.display;
-        pull_progress_ = PullProgress{};
-        pull_progress_.event = "starting";
-    }
-
-    logs_.append("system", "$ " + spec.display);
-    push_event("log", {{"source", "system"}, {"text", "$ " + spec.display}});
-    push_event("pull_state", build_pull_state_json());
-
     std::string err;
-    auto self = shared_from_this();
-    const bool ok = pull_proc_.start(
-        opts,
-        [self](const std::string& raw_line) {
-            PullProgress prev;
-            {
-                std::lock_guard lock(self->state_mutex_);
-                prev = self->pull_progress_;
-            }
-            if (const auto parsed = ProgressParser::parse_line(raw_line, &prev)) {
-                {
-                    std::lock_guard lock(self->state_mutex_);
-                    self->pull_progress_ = *parsed;
-                }
-                self->push_event("pull_progress", {
-                    {"tag", self->pull_tag_},
-                    {"progress", parsed->to_json()},
-                });
-            }
-            if (!ProgressParser::is_structured_progress_line(raw_line)) {
-                const std::string clean = ProgressParser::strip_ansi(raw_line);
-                if (!clean.empty()) {
-                    self->logs_.append("pull", clean);
-                    self->push_event("log", {{"source", "pull"}, {"text", clean}});
-                }
-            }
-        },
-        [self, tag](int exit_code) {
-            {
-                std::lock_guard lock(self->state_mutex_);
-                self->pull_active_ = false;
-                if (exit_code == 0) {
-                    self->pull_progress_.event = "done";
-                    self->pull_progress_.percent = 100.0;
-                }
-            }
-            const std::string msg = "flm pull " + tag + " finished (code " + std::to_string(exit_code) + ")";
-            self->logs_.append("system", msg);
-            self->push_event("log", {{"source", "system"}, {"text", msg}});
-            self->push_event("pull_done", {{"tag", tag}, {"ok", exit_code == 0}, {"exitCode", exit_code}});
-            self->push_event("pull_state", self->build_pull_state_json());
-            if (exit_code == 0) {
-                self->run_async([](std::shared_ptr<BackendBridge> s) {
-                    const auto models = s->fetch_models_internal();
-                    if (models.is_array()) {
-                        s->push_event("models_updated", {{"models", models}});
-                    }
-                });
-            }
-        },
-        err);
+    {
+        std::lock_guard pull_lock(pull_lifecycle_mutex_);
+        if (shutting_down_.load()) {
+            if (done) done(false, "shutting-down", "Application is shutting down.");
+            return;
+        }
+        if (pull_proc_.is_running()) {
+            if (done) done(false, "busy-pull", "Another download is already in progress.");
+            return;
+        }
 
-    if (!ok) {
+        ProcessLaunchOptions opts;
+        opts.executable = utf8_to_wide(exe);
+        opts.args = spec.args;
+        opts.env_overrides["FLM_DISABLE_UPDATE_CHECK"] = "1";
+        opts.env_overrides["FLM_PROGRESS_JSON"] = "1";
+        if (!model_path.empty()) opts.env_overrides["FLM_MODEL_PATH"] = model_path;
+
         {
             std::lock_guard lock(state_mutex_);
-            pull_active_ = false;
+            pull_active_ = true;
+            pull_tag_ = tag;
+            pull_command_ = spec.display;
+            pull_progress_ = PullProgress{};
+            pull_progress_.event = "starting";
         }
+
+        logs_.append("system", "$ " + spec.display);
+        push_event("log", {{"source", "system"}, {"text", "$ " + spec.display}});
         push_event("pull_state", build_pull_state_json());
-        if (done) done(false, "spawn-failed", err);
-        return;
+
+        auto self = shared_from_this();
+        const bool ok = pull_proc_.start(
+            opts,
+            [self](const std::string& raw_line) {
+                PullProgress prev;
+                std::string current_tag;
+                {
+                    std::lock_guard lock(self->state_mutex_);
+                    prev = self->pull_progress_;
+                    current_tag = self->pull_tag_;
+                }
+                if (const auto parsed = ProgressParser::parse_line(raw_line, &prev)) {
+                    {
+                        std::lock_guard lock(self->state_mutex_);
+                        self->pull_progress_ = *parsed;
+                    }
+                    self->push_event("pull_progress", {
+                        {"tag", current_tag},
+                        {"progress", parsed->to_json()},
+                    });
+                }
+                if (!ProgressParser::is_structured_progress_line(raw_line)) {
+                    const std::string clean = ProgressParser::strip_ansi(raw_line);
+                    if (!clean.empty()) {
+                        self->logs_.append("pull", clean);
+                        self->push_event("log", {{"source", "pull"}, {"text", clean}});
+                    }
+                }
+            },
+            [self, tag](int exit_code) {
+                {
+                    std::lock_guard lock(self->state_mutex_);
+                    self->pull_active_ = false;
+                    if (exit_code == 0) {
+                        self->pull_progress_.event = "done";
+                        self->pull_progress_.percent = 100.0;
+                    }
+                }
+                const std::string msg = "flm pull " + tag + " finished (code " + std::to_string(exit_code) + ")";
+                self->logs_.append("system", msg);
+                self->push_event("log", {{"source", "system"}, {"text", msg}});
+                self->push_event("pull_done", {{"tag", tag}, {"ok", exit_code == 0}, {"exitCode", exit_code}});
+                self->push_event("pull_state", self->build_pull_state_json());
+                if (exit_code == 0) {
+                    self->run_async([](std::shared_ptr<BackendBridge> s) {
+                        const auto models = s->fetch_models_internal();
+                        if (models.is_array()) {
+                            s->push_event("models_updated", {{"models", models}});
+                        }
+                    });
+                }
+            },
+            err);
+
+        if (!ok) {
+            {
+                std::lock_guard lock(state_mutex_);
+                pull_active_ = false;
+            }
+            push_event("pull_state", build_pull_state_json());
+            if (done) done(false, "spawn-failed", err);
+            return;
+        }
     }
 
     if (done) done(true, "", "");
@@ -719,9 +830,12 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
 
     if (action == "cancel_pull") {
         run_async([id](std::shared_ptr<BackendBridge> self) {
-            if (self->pull_proc_.is_running()) {
-                self->pull_proc_.stop(200);
-                self->pull_proc_.wait();
+            {
+                std::lock_guard pull_lock(self->pull_lifecycle_mutex_);
+                if (self->pull_proc_.is_running()) {
+                    self->pull_proc_.stop(200);
+                    self->pull_proc_.wait();
+                }
             }
             {
                 std::lock_guard lock(self->state_mutex_);
@@ -821,8 +935,16 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
             }
             const AppSettings parsed = AppSettings::from_json(wrapper);
             self->start_serve_internal(parsed.server, [&](bool ok, std::string code, std::string err) {
-                if (ok) self->reply_ok(id, self->build_server_state_json());
-                else self->reply_err(id, code, err);
+                if (ok) {
+                    nlohmann::json state_json = self->build_server_state_json();
+                    {
+                        std::lock_guard lock(self->state_mutex_);
+                        state_json["savedServer"] = self->settings_.to_json().at("server");
+                    }
+                    self->reply_ok(id, state_json);
+                } else {
+                    self->reply_err(id, code, err);
+                }
             });
         });
         return;
@@ -845,7 +967,7 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
         nlohmann::json wrapper = temp.to_json();
         wrapper["server"] = payload;
         const AppSettings parsed = AppSettings::from_json(wrapper);
-        const auto spec = CommandBuilder::build_serve(parsed.server);
+        const auto spec = CommandBuilder::build_serve(parsed.server, temp.prefer_modelscope);
         if (spec.ok) {
             reply_ok(id, {{"command", spec.display}});
         } else {
@@ -990,16 +1112,25 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
                 }
             }
             FlmEnvironment refreshed;
+            nlohmann::json updated_settings;
             {
                 std::lock_guard lock(self->state_mutex_);
+                const int old_default_port = self->env_.default_port;
                 self->env_ = FlmLocator::inspect_environment(self->self_exe_);
+                if (payload.contains("defaultPort") && payload.at("defaultPort").is_number_integer() &&
+                    !self->serve_proc_.is_running() && self->settings_.server.port == old_default_port) {
+                    self->settings_.server.port = self->env_.default_port;
+                    self->active_serve_cfg_.port = self->env_.default_port;
+                    self->settings_.save(self->settings_path_);
+                }
                 refreshed = self->env_;
+                updated_settings = self->settings_.to_json();
             }
             const auto models = self->fetch_models_internal();
             if (models.is_array()) {
                 self->push_event("models_updated", {{"models", models}});
             }
-            self->reply_ok(id, {{"env", refreshed.to_json()}, {"models", models}});
+            self->reply_ok(id, {{"env", refreshed.to_json()}, {"models", models}, {"settings", updated_settings}});
         });
         return;
     }

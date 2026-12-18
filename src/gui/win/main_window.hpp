@@ -55,6 +55,7 @@ public:
     bool create(HINSTANCE instance,
                 bool start_minimized,
                 bool initial_dark,
+                const std::string& initial_language,
                 bool close_to_tray,
                 bool tray_hint_shown,
                 WindowCallbacks callbacks);

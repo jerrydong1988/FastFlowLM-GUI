@@ -265,7 +265,7 @@ begin
       else
         OldPath := OldPath + ';' + AppPath;
 
-      RegWriteStringValue(HKEY_LOCAL_MACHINE,
+      RegWriteExpandStringValue(HKEY_LOCAL_MACHINE,
         'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
         'Path', OldPath);
     end;
@@ -299,7 +299,7 @@ begin
       if DirInPath(OldPath, AppPath) then
       begin
         RemoveDirFromPath(OldPath, AppPath);
-        RegWriteStringValue(HKEY_LOCAL_MACHINE,
+        RegWriteExpandStringValue(HKEY_LOCAL_MACHINE,
           'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
           'Path', OldPath);
       end;
@@ -308,5 +308,8 @@ begin
     RegDeleteValue(HKEY_LOCAL_MACHINE,
       'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
       'FLM_SERVE_PORT');
+    RegDeleteValue(HKEY_CURRENT_USER,
+      'Software\Microsoft\Windows\CurrentVersion\Run',
+      'FastFlowLM');
   end;
 end;

@@ -147,6 +147,18 @@ void test_command_builder() {
     const auto local_srv = CommandBuilder::build_serve(local_cfg);
     CHECK(local_srv.ok);
     CHECK(local_srv.display.find("--model-dir \"D:\\AI Models\\Qwen3.5\" --family qwen3.5") != std::string::npos);
+
+    // Standalone ASR & Decision with ModelScope mirror enabled
+    ServerConfig asr_only;
+    asr_only.model_tag = "";
+    asr_only.asr_tag = "whisper-v3:turbo";
+    asr_only.decision_tag = "d3:nano";
+    const auto asr_srv = CommandBuilder::build_serve(asr_only, true);
+    CHECK(asr_srv.ok);
+    CHECK(asr_srv.display.find("flm serve --host 127.0.0.1") == 0);
+    CHECK(asr_srv.display.find("--asr whisper-v3:turbo") != std::string::npos);
+    CHECK(asr_srv.display.find("--decision d3:nano") != std::string::npos);
+    CHECK(asr_srv.display.find("--modelscope 1") != std::string::npos);
 }
 
 void test_progress_parser() {
@@ -365,6 +377,66 @@ void test_sse_streaming_low_latency() {
     }
 }
 
+void test_sse_stream_interrupted_reports_error() {
+    WSADATA wsa{};
+    CHECK(WSAStartup(MAKEWORD(2, 2), &wsa) == 0);
+
+    SOCKET listen_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    CHECK(listen_sock != INVALID_SOCKET);
+
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = 0;
+    CHECK(bind(listen_sock, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+    CHECK(listen(listen_sock, 1) == 0);
+
+    int addr_len = sizeof(addr);
+    CHECK(getsockname(listen_sock, reinterpret_cast<sockaddr*>(&addr), &addr_len) == 0);
+    const int port = ntohs(addr.sin_port);
+
+    std::thread server_thread([listen_sock]() {
+        SOCKET client = accept(listen_sock, nullptr, nullptr);
+        if (client == INVALID_SOCKET) return;
+        char req_buf[2048];
+        recv(client, req_buf, sizeof(req_buf), 0);
+
+        const std::string headers =
+            "HTTP/1.1 200 OK\r\n"
+            "Content-Type: text/event-stream\r\n"
+            "Transfer-Encoding: chunked\r\n"
+            "Connection: close\r\n\r\n";
+        send(client, headers.data(), static_cast<int>(headers.size()), 0);
+
+        const std::string body = "data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n";
+        char hex[32];
+        std::snprintf(hex, sizeof(hex), "%zx\r\n", body.size());
+        const std::string frame = std::string(hex) + body + "\r\n";
+        send(client, frame.data(), static_cast<int>(frame.size()), 0);
+        std::this_thread::sleep_for(std::chrono::milliseconds(40));
+
+        // Force abrupt TCP RST without sending chunked terminator or [DONE]
+        linger lg{1, 0};
+        setsockopt(client, SOL_SOCKET, SO_LINGER, reinterpret_cast<const char*>(&lg), sizeof(lg));
+        closesocket(client);
+    });
+
+    int received = 0;
+    auto cancel = std::make_shared<StreamCancelToken>();
+    const auto res = HttpClient::stream_sse_post(
+        "127.0.0.1", port, "/v1/chat/completions", "{\"stream\":true}", cancel,
+        [&](const std::string&) { ++received; });
+
+    server_thread.join();
+    closesocket(listen_sock);
+    WSACleanup();
+
+    CHECK(received == 1);
+    CHECK(!res.ok);
+    CHECK(!res.cancelled);
+    CHECK(!res.error.empty());
+}
+
 } // namespace
 
 int main() {
@@ -376,6 +448,7 @@ int main() {
     test_sse_buffer_parsing();
     test_streaming_process_and_ring_buffer();
     test_sse_streaming_low_latency();
+    test_sse_stream_interrupted_reports_error();
 
     if (g_failures == 0) {
         std::cout << "All FastFlowLM GUI core tests PASSED." << std::endl;

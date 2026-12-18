@@ -132,7 +132,7 @@ CommandSpec CommandBuilder::build_check(std::string_view tag, bool modelscope) {
     return succeed(std::move(args));
 }
 
-CommandSpec CommandBuilder::build_serve(const ServerConfig& config) {
+CommandSpec CommandBuilder::build_serve(const ServerConfig& config, bool modelscope) {
     const std::string host = config.host.empty() ? "127.0.0.1" : config.host;
     if (!is_valid_host(host)) {
         return fail("bad-host", "Invalid host address.");
@@ -239,6 +239,10 @@ CommandSpec CommandBuilder::build_serve(const ServerConfig& config) {
     if (config.npu_queue_len > 0) {
         args.push_back("--q-len");
         args.push_back(std::to_string(config.npu_queue_len));
+    }
+    if (modelscope) {
+        args.push_back("--modelscope");
+        args.push_back("1");
     }
 
     return succeed(std::move(args));

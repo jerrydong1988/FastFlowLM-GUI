@@ -69,14 +69,18 @@ private:
     bool system_dark_ = false;
 
     // Server runtime state
+    std::mutex serve_lifecycle_mutex_;
     ManagedProcess serve_proc_;
+    std::atomic<bool> serve_stop_requested_{false};
     std::string serve_mode_ = "stopped"; // "stopped", "starting", "running", "external"
     std::string serve_command_;
+    std::string last_serve_error_;
     ServerConfig active_serve_cfg_;
     nlohmann::json last_ps_ = nullptr;
     nlohmann::json last_devices_ = nullptr;
 
     // Pull runtime state
+    std::mutex pull_lifecycle_mutex_;
     ManagedProcess pull_proc_;
     std::string pull_tag_;
     std::string pull_command_;

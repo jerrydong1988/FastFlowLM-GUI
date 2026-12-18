@@ -72,6 +72,10 @@
       'models.pullDoneFail': '模型 {tag} 下载未完成（退出码 {code}），请查看实时日志。',
       'models.removed': '已移除模型 {tag}',
       'models.verifying': '正在校验文件哈希…',
+      'models.roleAsr': '纯语音识别模型 — 通过服务配置中的“语音识别模型 (--asr)”加载，开放 /v1/audio/transcriptions 接口。',
+      'models.roleEmbed': '向量嵌入模型 — 可直接设为“默认初始模型”单独运行，也可在伴生“向量嵌入模型 (--embed)”中与对话模型同时加载。',
+      'models.roleRerank': '重排模型 — 设为“默认初始模型”即可提供 POST /v1/rerank 重排接口。',
+      'models.roleDecision': '决策模型 — 通过服务配置中的“决策模型 (--decision)”加载，开放 POST /v1/systemone 接口。',
       'server.runtimeStatus': '运行状态',
       'server.start': '启动服务',
       'server.restart': '应用并重启',
@@ -80,11 +84,15 @@
       'server.starting': '正在启动服务…',
       'server.running': '服务运行中',
       'server.external': '外部服务运行中',
+      'server.viewLogs': '查看日志',
+      'server.unexpectedExit': '推理服务异常退出：{error}',
+      'server.quickRoutedAsr': '已自动配置为语音识别服务 (--asr {tag})',
+      'server.quickRoutedDecision': '已自动配置为决策模型服务 (--decision {tag})',
       'server.modelAndPerf': '模型与 NPU 性能',
       'server.useLocalDir': '加载本地模型目录 (--model-dir)',
       'server.initialModel': '默认初始模型',
-      'server.initialModelAuto': '（按需自动加载 / On-demand）',
-      'server.initialModelHelp': '留空为按需自动加载模式，外部客户端请求任意模型时自动切换。',
+      'server.initialModelAuto': '（留空：按需自动加载 / On-demand）',
+      'server.initialModelHelp': '可选对话、多模态、向量嵌入或重排模型；留空为按需自动加载模式。纯语音识别模型（如 whisper-v3:turbo）请在右侧“高级选项 → 语音识别模型”中配置。',
       'server.localDirPath': '本地模型目录',
       'server.localFamily': '模型家族 (--family)',
       'server.xclbinFolder': 'XCLBIN 目录 (可选)',
@@ -98,12 +106,16 @@
       'server.preemption': '允许高优先级任务抢占 NPU (--preemption 1)',
       'server.networkAndAdvanced': '网络与伴生引擎',
       'server.host': '监听地址 (--host)',
+      'server.hostLocal': '127.0.0.1 (仅本机)',
+      'server.hostLan': '0.0.0.0 (局域网可访问)',
       'server.port': '端口 (--port)',
       'server.cors': '启用 CORS 跨域头',
       'server.corsOrigins': '额外允许的来源 (--cors-origins，可选)',
       'server.companionAndCache': '高级选项：伴生模型与 Prefix Cache',
+      'server.companionHelp': '伴生模型会与左侧“默认初始模型”同时加载在同一端口上并行服务；若想单独运行语音识别或决策服务，请将“默认初始模型”留空并仅启用对应伴生模型。',
       'server.asrModel': '语音识别模型 (--asr)',
       'server.embedModel': '向量嵌入模型 (--embed)',
+      'server.decisionModel': '决策模型 (--decision，可选)',
       'server.none': '不启用',
       'server.prefixSlots': 'Prefix Cache 槽位 (-1 默认)',
       'server.prefixMb': 'Prefix Cache 内存 MiB (-1 默认)',
@@ -121,12 +133,15 @@
       'chat.clear': '清空对话',
       'chat.sysPlaceholder': '输入可选的 System Prompt，例如：你是一个严谨的本地 AI 助手…',
       'chat.serverOffline': '本地推理服务尚未启动，启动后即可直接对话测试。',
+      'chat.serverStarting': '正在启动推理服务并加载模型，请稍候…',
+      'chat.startServerFirst': '请先启动本地推理服务后再发送消息。',
       'chat.startNow': '立即启动服务',
       'chat.welcomeTitle': 'FastFlowLM 本地对话测试台',
       'chat.welcomeSub': '直连本机 NPU / iGPU 推理服务，实时查看思考过程、首字延迟与生成速度。',
       'chat.inputPlaceholder': '输入消息… (Enter 发送，Shift+Enter 换行)',
       'chat.send': '发送',
       'chat.stop': '停止生成',
+      'chat.stopped': '已停止',
       'chat.thinking': '思考过程',
       'chat.noModelSelected': '请先选择或下载一个对话模型。',
       'logs.all': '全部',
@@ -238,6 +253,10 @@
       'models.pullDoneFail': 'Download for {tag} exited with code {code}. See Live Logs.',
       'models.removed': 'Removed model {tag}',
       'models.verifying': 'Verifying file integrity…',
+      'models.roleAsr': 'Dedicated ASR model — configure via Server → Companion ASR (--asr) to serve /v1/audio/transcriptions.',
+      'models.roleEmbed': 'Embedding model — run standalone as Initial Model or alongside a chat model via Companion Embedding (--embed).',
+      'models.roleRerank': 'Reranking model — set as Initial Model to serve POST /v1/rerank.',
+      'models.roleDecision': 'Decision model — configure via Server → Companion Decision (--decision) to serve POST /v1/systemone.',
       'server.runtimeStatus': 'Runtime Status',
       'server.start': 'Start Server',
       'server.restart': 'Apply & Restart',
@@ -246,11 +265,15 @@
       'server.starting': 'Starting Server…',
       'server.running': 'Server Running',
       'server.external': 'External Server Running',
+      'server.viewLogs': 'View Logs',
+      'server.unexpectedExit': 'Server exited unexpectedly: {error}',
+      'server.quickRoutedAsr': 'Configured as standalone ASR service (--asr {tag})',
+      'server.quickRoutedDecision': 'Configured as standalone Decision service (--decision {tag})',
       'server.modelAndPerf': 'Model & NPU Performance',
       'server.useLocalDir': 'Load local model folder (--model-dir)',
       'server.initialModel': 'Initial Model',
-      'server.initialModelAuto': '(On-demand automatic loading)',
-      'server.initialModelHelp': 'Leave blank to load models automatically when an API client requests them.',
+      'server.initialModelAuto': '(Blank: On-demand automatic loading)',
+      'server.initialModelHelp': 'Supports chat, multimodal, embedding, or rerank models; leave blank for on-demand loading. Configure pure ASR models (e.g. whisper-v3:turbo) under Companion ASR (--asr).',
       'server.localDirPath': 'Local Model Folder',
       'server.localFamily': 'Model Family (--family)',
       'server.xclbinFolder': 'XCLBIN Folder (optional)',
@@ -264,12 +287,16 @@
       'server.preemption': 'Allow high-priority preemption (--preemption 1)',
       'server.networkAndAdvanced': 'Network & Companion Engines',
       'server.host': 'Bind Host (--host)',
+      'server.hostLocal': '127.0.0.1 (Localhost only)',
+      'server.hostLan': '0.0.0.0 (LAN accessible)',
       'server.port': 'Port (--port)',
       'server.cors': 'Enable CORS headers',
       'server.corsOrigins': 'Additional CORS origins (--cors-origins, optional)',
       'server.companionAndCache': 'Advanced: Companion Models & Prefix Cache',
+      'server.companionHelp': 'Companion models load simultaneously alongside the Initial Model on the same port. To serve ASR or Decision standalone, leave Initial Model blank and enable only the companion model.',
       'server.asrModel': 'ASR Model (--asr)',
       'server.embedModel': 'Embedding Model (--embed)',
+      'server.decisionModel': 'Decision Model (--decision, optional)',
       'server.none': 'Disabled',
       'server.prefixSlots': 'Prefix Cache Slots (-1 default)',
       'server.prefixMb': 'Prefix Cache Memory MiB (-1 default)',
@@ -287,12 +314,15 @@
       'chat.clear': 'Clear',
       'chat.sysPlaceholder': 'Optional system prompt, e.g. You are a concise local AI assistant…',
       'chat.serverOffline': 'The local inference server is stopped. Start it to begin chatting.',
+      'chat.serverStarting': 'Starting inference server and loading model…',
+      'chat.startServerFirst': 'Please start the local inference server before sending messages.',
       'chat.startNow': 'Start Server Now',
       'chat.welcomeTitle': 'FastFlowLM Local Playground',
       'chat.welcomeSub': 'Direct streaming chat with your local Ryzen AI NPU / iGPU server, with reasoning & speed metrics.',
       'chat.inputPlaceholder': 'Type a message… (Enter to send, Shift+Enter for newline)',
       'chat.send': 'Send',
       'chat.stop': 'Stop',
+      'chat.stopped': 'Stopped',
       'chat.thinking': 'Reasoning',
       'chat.noModelSelected': 'Please select or download a chat model first.',
       'logs.all': 'All',
@@ -348,9 +378,12 @@
     version: '',
     models: [],
     modelFilter: 'installed',
+    modelFilterTouched: false,
     modelCap: 'all',
     modelSearch: '',
     selectedTag: null,
+    pendingServerSelects: { modelTag: null, asrTag: null, embedTag: null, decisionTag: null },
+    serverBusy: false,
     server: { mode: 'stopped', running: false, starting: false, port: 52625, host: '127.0.0.1', baseUrl: 'http://127.0.0.1:52625' },
     pull: { active: false, tag: '', progress: {} },
     lastValidate: null,
@@ -446,17 +479,28 @@
 
   function showConfirmModal(title, message) {
     return new Promise((resolve) => {
+      const backdrop = $('modalBackdrop');
       $('modalTitle').textContent = title;
       $('modalMessage').textContent = message;
-      $('modalBackdrop').classList.remove('hidden');
+      backdrop.classList.remove('hidden');
+      const onKeyDown = (ev) => {
+        if (ev.key === 'Escape') cleanup(false);
+      };
+      const onBackdropClick = (ev) => {
+        if (ev.target === backdrop) cleanup(false);
+      };
       const cleanup = (ans) => {
-        $('modalBackdrop').classList.add('hidden');
+        backdrop.classList.add('hidden');
         $('modalConfirmBtn').onclick = null;
         $('modalCancelBtn').onclick = null;
+        backdrop.removeEventListener('click', onBackdropClick);
+        document.removeEventListener('keydown', onKeyDown);
         resolve(ans);
       };
       $('modalConfirmBtn').onclick = () => cleanup(true);
       $('modalCancelBtn').onclick = () => cleanup(false);
+      backdrop.addEventListener('click', onBackdropClick);
+      document.addEventListener('keydown', onKeyDown);
     });
   }
 
@@ -559,18 +603,23 @@
     $('navServerDot').className = `status-dot ${dotClass}`;
     $('railStatusDot').className = `status-dot ${dotClass}`;
     $('railServerState').textContent = statusText;
-    const modelLabel = s.modelTag ? ` · ${s.modelTag}` : '';
+    const loadedFirst = Array.isArray(s.ps?.models)
+      ? s.ps.models.map((m) => m.name || m.model).find((n) => n && n !== 'model-faker')
+      : '';
+    const activeLabel = s.modelTag || loadedFirst || (s.asrTag ? `ASR: ${s.asrTag}` : '') ||
+      (s.embedTag ? `Embed: ${s.embedTag}` : '') || (s.decisionTag ? `Decision: ${s.decisionTag}` : '');
+    const modelLabel = activeLabel ? ` · ${activeLabel}` : '';
     $('railServerMeta').textContent = `:${s.port || 52625}${modelLabel}`;
 
     const railBtn = $('railQuickToggle');
     if (running || starting) {
       railBtn.textContent = t('server.stop');
       railBtn.className = 'btn btn-sm btn-danger flex-1';
-      railBtn.disabled = mode === 'external';
+      railBtn.disabled = mode === 'external' || state.serverBusy;
     } else {
       railBtn.textContent = t('server.start');
       railBtn.className = 'btn btn-sm btn-primary flex-1';
-      railBtn.disabled = false;
+      railBtn.disabled = state.serverBusy;
     }
 
     // Topbar endpoint
@@ -582,7 +631,9 @@
     $('dashServerStatus').textContent = statusText;
     $('dashModeBadge').classList.toggle('hidden', mode !== 'external');
     $('dashStartBtn').classList.toggle('hidden', running || starting);
+    $('dashStartBtn').disabled = state.serverBusy;
     $('dashStopBtn').classList.toggle('hidden', !(running || starting) || mode === 'external');
+    $('dashStopBtn').disabled = state.serverBusy;
     $('dashVersion').textContent = state.version ? `v${state.version}` : '—';
     $('dashEndpoint').textContent = endpoint;
     $('dashPowerMode').textContent = s.powerMode || state.settings?.server?.powerMode || 'performance';
@@ -593,29 +644,56 @@
     $('srvStatusDot').className = `status-dot lg ${dotClass}`;
     $('srvStatusHeading').textContent = statusText;
     $('srvStartBtn').classList.toggle('hidden', running || starting);
+    $('srvStartBtn').disabled = state.serverBusy;
     $('srvRestartBtn').classList.toggle('hidden', !(running || starting) || mode === 'external');
+    $('srvRestartBtn').disabled = state.serverBusy;
     $('srvStopBtn').classList.toggle('hidden', !(running || starting) || mode === 'external');
+    $('srvStopBtn').disabled = state.serverBusy;
 
-    // Endpoints chips
+    // Server Error Banner
+    const showSrvErr = Boolean(!running && !starting && s.lastError);
+    $('srvErrorBanner').classList.toggle('hidden', !showSrvErr);
+    if (showSrvErr) $('srvErrorText').textContent = s.lastError;
+
+    renderEndpointChips();
+
+    // Chat Offline / Starting Banner
+    $('chatOfflineBanner').classList.toggle('hidden', running);
+    if (!running) {
+      $('chatOfflineSpinner').classList.toggle('hidden', !starting);
+      $('chatOfflineText').textContent = starting ? t('chat.serverStarting') : t('chat.serverOffline');
+      $('chatQuickStartBtn').classList.toggle('hidden', starting);
+      $('chatQuickStartBtn').disabled = state.serverBusy;
+    }
+
+    renderTelemetry();
+    renderLoadedModels();
+  }
+
+  function renderEndpointChips() {
+    const s = state.server || {};
     const base = s.baseUrl || `http://127.0.0.1:${s.port || 52625}`;
+    const formAsr = $('srvAsrTag')?.value || s.asrTag || '';
+    const formEmbed = $('srvEmbedTag')?.value || s.embedTag || '';
+    const formDecision = $('srvDecisionTag')?.value || s.decisionTag || '';
+    const formMain = $('srvModelSelect')?.value || s.modelTag || '';
+    const formMainObj = state.models.find((m) => m.name === formMain);
     const eps = [
       `${base}/v1/chat/completions`,
       `${base}/api/chat`,
       `${base}/v1/messages`,
       `${base}/v1/models`,
-      `${base}/v1/flm/devices`,
-      `${base}/health`,
     ];
+    if (formAsr) eps.push(`${base}/v1/audio/transcriptions`);
+    if (formEmbed || (formMainObj && isEmbedModel(formMainObj))) eps.push(`${base}/v1/embeddings`);
+    if (formMainObj && isRerankModel(formMainObj)) eps.push(`${base}/v1/rerank`);
+    if (formDecision) eps.push(`${base}/v1/systemone`);
+    eps.push(`${base}/v1/flm/devices`, `${base}/health`);
+
     $('srvEndpointChips').innerHTML = eps.map((u) => `<span class="endpoint-chip" data-copy="${escapeHtml(u)}">${escapeHtml(u)}</span>`).join('');
     $('srvEndpointChips').querySelectorAll('.endpoint-chip').forEach((el) => {
       el.onclick = () => copyText(el.dataset.copy);
     });
-
-    // Chat Offline Banner
-    $('chatOfflineBanner').classList.toggle('hidden', running);
-
-    renderTelemetry();
-    renderLoadedModels();
   }
 
   function renderTelemetry() {
@@ -724,7 +802,20 @@
 
   function isPureAsrModel(m) {
     const labels = Array.isArray(m.label) ? m.label : [];
-    return labels.includes('transcription');
+    const family = (m.details?.family || '').toLowerCase();
+    return labels.includes('transcription') ||
+      family.startsWith('whisper') ||
+      family === 'r2t2' ||
+      family.startsWith('cohere-transcribe') ||
+      family.startsWith('parakeet-tdt');
+  }
+
+  function isMainSlotModel(m) {
+    return !isPureAsrModel(m) && !isDecisionModel(m);
+  }
+
+  function isChatModel(m) {
+    return modelCaps(m).includes('chat');
   }
 
   function modelCaps(m) {
@@ -745,9 +836,31 @@
     return caps;
   }
 
+  function updatePullRowProgress(tag, percent) {
+    if (!tag) return;
+    const rows = $('modelListContainer')?.querySelectorAll('.model-row') || [];
+    for (const row of rows) {
+      if (row.dataset.tag === tag) {
+        const right = row.querySelector('.model-row-right');
+        if (right) {
+          right.innerHTML = `<span class="pill pill-accent mono">${Math.max(0, Math.min(100, Number(percent) || 0)).toFixed(0)}%</span>`;
+        }
+        break;
+      }
+    }
+  }
+
   function renderModels() {
     const installed = state.models.filter((m) => m.installed);
     $('navInstalledBadge').textContent = String(installed.length);
+
+    // On first load with 0 installed models, automatically show All catalog models instead of an empty screen.
+    if (!state.modelFilterTouched && state.models.length > 0 && installed.length === 0 && state.modelFilter === 'installed') {
+      state.modelFilter = 'all';
+      $('modelFilterGroup').querySelectorAll('.seg-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.filter === 'all');
+      });
+    }
 
     // Dashboard Quick Installed
     const quickBox = $('dashInstalledList');
@@ -762,7 +875,7 @@
           </div>
           <div class="btn-row">
             <button class="btn btn-xs btn-secondary" data-quick-serve="${escapeHtml(m.name)}">${escapeHtml(t('models.serveThis'))}</button>
-            <button class="btn btn-xs btn-primary" data-quick-chat="${escapeHtml(m.name)}">${escapeHtml(t('models.chatThis'))}</button>
+            ${isChatModel(m) ? `<button class="btn btn-xs btn-primary" data-quick-chat="${escapeHtml(m.name)}">${escapeHtml(t('models.chatThis'))}</button>` : ''}
           </div>
         </div>
       `).join('');
@@ -796,9 +909,13 @@
         const pullingThis = state.pull.active && state.pull.tag === m.name;
         const pills = [];
         if (m.vlm) pills.push('<span class="pill pill-accent">Vision</span>');
-        if (m.asr || (Array.isArray(m.label) && m.label.includes('audio'))) pills.push('<span class="pill pill-warning">Audio</span>');
+        if (isPureAsrModel(m)) {
+          pills.push('<span class="pill pill-warning">ASR</span>');
+        } else if (m.asr || (Array.isArray(m.label) && m.label.includes('audio'))) {
+          pills.push('<span class="pill pill-warning">Audio</span>');
+        }
         if (isEmbedModel(m)) pills.push('<span class="pill pill-success">Embed</span>');
-        if (isRerankModel(m)) pills.push('<span class="pill pill-muted">Rerank</span>');
+        if (isRerankModel(m)) pills.push('<span class="pill pill-accent">Rerank</span>');
         if (isDecisionModel(m)) pills.push('<span class="pill pill-muted">Decision</span>');
         if (m.details?.think) pills.push('<span class="pill pill-ryzen">Think</span>');
         if (m.backend && m.backend.includes('oga')) pills.push('<span class="pill pill-muted">iGPU</span>');
@@ -854,13 +971,37 @@
     pill.className = `pill ${model.installed ? 'pill-success' : 'pill-muted'}`;
 
     const badges = [];
-    if (model.vlm) badges.push('<span class="pill pill-accent">Vision</span>');
-    if (model.asr) badges.push('<span class="pill pill-warning">ASR / Audio</span>');
-    if (model.details?.think) badges.push('<span class="pill pill-ryzen">Reasoning</span>');
+    const covered = new Set();
+    if (model.vlm) { badges.push('<span class="pill pill-accent">Vision</span>'); covered.add('vision'); }
+    if (isPureAsrModel(model)) {
+      badges.push('<span class="pill pill-warning">ASR</span>');
+      covered.add('audio');
+      covered.add('transcription');
+    } else if (model.asr) {
+      badges.push('<span class="pill pill-warning">Audio</span>');
+      covered.add('audio');
+    }
+    if (isEmbedModel(model)) { badges.push('<span class="pill pill-success">Embed</span>'); covered.add('embeddings'); covered.add('embedding'); }
+    if (isRerankModel(model)) { badges.push('<span class="pill pill-accent">Rerank</span>'); covered.add('reranking'); covered.add('rerank'); }
+    if (isDecisionModel(model)) { badges.push('<span class="pill pill-muted">Decision</span>'); covered.add('decision'); }
+    if (model.details?.think) { badges.push('<span class="pill pill-ryzen">Reasoning</span>'); covered.add('reasoning'); }
     if (Array.isArray(model.label)) {
-      model.label.forEach((lbl) => badges.push(`<span class="pill pill-muted">${escapeHtml(lbl)}</span>`));
+      model.label.forEach((lbl) => {
+        if (!covered.has(String(lbl).toLowerCase())) {
+          badges.push(`<span class="pill pill-muted">${escapeHtml(lbl)}</span>`);
+        }
+      });
     }
     $('inspBadges').innerHTML = badges.join('');
+
+    const roleHintEl = $('inspRoleHint');
+    let roleHint = '';
+    if (isPureAsrModel(model)) roleHint = t('models.roleAsr');
+    else if (isEmbedModel(model)) roleHint = t('models.roleEmbed');
+    else if (isRerankModel(model)) roleHint = t('models.roleRerank');
+    else if (isDecisionModel(model)) roleHint = t('models.roleDecision');
+    roleHintEl.textContent = roleHint;
+    roleHintEl.classList.toggle('hidden', !roleHint);
 
     $('inspFamily').textContent = model.details?.family || '—';
     $('inspParams').textContent = model.details?.parameter_size || '—';
@@ -873,46 +1014,70 @@
     $('inspDownloadBtn').classList.toggle('hidden', pullingThis);
     $('inspDownloadBtn').textContent = model.installed ? t('models.redownload') : t('models.download');
     $('inspCancelBtn').classList.toggle('hidden', !pullingThis);
+    $('inspChatBtn').classList.toggle('hidden', !isChatModel(model));
     $('inspRemoveBtn').classList.toggle('hidden', !model.installed);
   }
 
   function populateModelSelects() {
+    const hasModels = state.models.length > 0;
     const srvSel = $('srvModelSelect');
-    const prevSrv = srvSel.value || state.settings?.server?.modelTag || '';
-    const installed = state.models.filter((m) => m.installed);
-    const allChat = state.models.filter((m) => modelCaps(m).includes('chat'));
+    const prevSrv = state.pendingServerSelects.modelTag !== null
+      ? state.pendingServerSelects.modelTag
+      : srvSel.value;
+
+    const mainCandidates = state.models.filter((m) => isMainSlotModel(m));
+    const orderedMain = [
+      ...mainCandidates.filter((m) => m.installed),
+      ...mainCandidates.filter((m) => !m.installed),
+    ];
 
     const srvOptions = [`<option value="">${escapeHtml(t('server.initialModelAuto'))}</option>`];
-    const ordered = [...installed, ...allChat.filter((m) => !m.installed)];
     const seen = new Set();
-    for (const m of ordered) {
+    for (const m of orderedMain) {
       if (seen.has(m.name)) continue;
       seen.add(m.name);
       const mark = m.installed ? '✓ ' : '';
-      srvOptions.push(`<option value="${escapeHtml(m.name)}">${mark}${escapeHtml(m.name)}</option>`);
+      const suffix = isEmbedModel(m) ? ' [Embed]' : isRerankModel(m) ? ' [Rerank]' : '';
+      srvOptions.push(`<option value="${escapeHtml(m.name)}">${mark}${escapeHtml(m.name)}${suffix}</option>`);
     }
     srvSel.innerHTML = srvOptions.join('');
     srvSel.value = seen.has(prevSrv) ? prevSrv : '';
+    if (hasModels) state.pendingServerSelects.modelTag = null;
 
-    // ASR & Embed companion selects
-    const asrModels = state.models.filter((m) => isPureAsrModel(m));
-    const embedModels = state.models.filter((m) => isEmbedModel(m));
+    // ASR, Embed & Decision companion selects (installed first, preserve active form value)
+    const sortInstalledFirst = (list) => [...list.filter((m) => m.installed), ...list.filter((m) => !m.installed)];
+    const asrModels = sortInstalledFirst(state.models.filter((m) => isPureAsrModel(m)));
+    const embedModels = sortInstalledFirst(state.models.filter((m) => isEmbedModel(m)));
+    const decisionModels = sortInstalledFirst(state.models.filter((m) => isDecisionModel(m)));
 
-    const fillOptional = (el, list, current) => {
+    const fillOptional = (el, list, pendingKey) => {
+      if (!el) return;
+      const current = state.pendingServerSelects[pendingKey] !== null
+        ? state.pendingServerSelects[pendingKey]
+        : el.value;
       const opts = [`<option value="">${escapeHtml(t('server.none'))}</option>`];
+      const allowed = new Set();
       for (const m of list) {
+        allowed.add(m.name);
         opts.push(`<option value="${escapeHtml(m.name)}">${m.installed ? '✓ ' : ''}${escapeHtml(m.name)}</option>`);
       }
       el.innerHTML = opts.join('');
-      el.value = current || '';
+      el.value = allowed.has(current) ? current : '';
+      if (hasModels) state.pendingServerSelects[pendingKey] = null;
     };
-    fillOptional($('srvAsrTag'), asrModels, state.settings?.server?.asrTag);
-    fillOptional($('srvEmbedTag'), embedModels, state.settings?.server?.embedTag);
+    fillOptional($('srvAsrTag'), asrModels, 'asrTag');
+    fillOptional($('srvEmbedTag'), embedModels, 'embedTag');
+    fillOptional($('srvDecisionTag'), decisionModels, 'decisionTag');
+    if (hasModels) {
+      renderEndpointChips();
+      updateServeCmdPreview();
+    }
 
     // Chat model selector
     const chatSel = $('chatModelSelect');
     const prevChat = chatSel.value || state.server?.modelTag || '';
-    const chatCandidates = [...installed.filter((m) => modelCaps(m).includes('chat')), ...allChat.filter((m) => !m.installed)];
+    const allChat = state.models.filter((m) => isChatModel(m));
+    const chatCandidates = [...allChat.filter((m) => m.installed), ...allChat.filter((m) => !m.installed)];
     const chatOpts = chatCandidates.map((m) => `<option value="${escapeHtml(m.name)}">${m.installed ? '✓ ' : ''}${escapeHtml(m.name)}</option>`);
     chatSel.innerHTML = chatOpts.join('');
     if (prevChat && chatCandidates.some((m) => m.name === prevChat)) {
@@ -950,8 +1115,19 @@
   }
 
   // ---- Server Form Helpers ----
+  function parseIntOr(raw, fallback) {
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
   function loadServerForm(cfg) {
     if (!cfg) return;
+    state.pendingServerSelects = {
+      modelTag: cfg.modelTag || '',
+      asrTag: cfg.asrTag || '',
+      embedTag: cfg.embedTag || '',
+      decisionTag: cfg.decisionTag || '',
+    };
     $('srvUseLocalDir').checked = Boolean(cfg.useLocalDir);
     $('srvCatalogModelBlock').classList.toggle('hidden', Boolean(cfg.useLocalDir));
     $('srvLocalDirBlock').classList.toggle('hidden', !cfg.useLocalDir);
@@ -984,11 +1160,23 @@
     $('srvCorsOrigins').value = cfg.corsOrigins || '';
     $('srvAsrTag').value = cfg.asrTag || '';
     $('srvEmbedTag').value = cfg.embedTag || '';
+    $('srvDecisionTag').value = cfg.decisionTag || '';
     $('srvPrefixSlots').value = String(cfg.prefixSlots ?? -1);
     $('srvPrefixMb').value = String(cfg.prefixCacheMb ?? -1);
     $('srvSocket').value = String(cfg.socketConnections || 0);
     $('srvQueue').value = String(cfg.npuQueueLen || 0);
 
+    const hasAdvanced = Boolean(
+      cfg.asrTag || cfg.embedTag || cfg.decisionTag ||
+      (cfg.prefixSlots != null && cfg.prefixSlots >= 0) ||
+      (cfg.prefixCacheMb != null && cfg.prefixCacheMb >= 0) ||
+      cfg.socketConnections > 0 || cfg.npuQueueLen > 0
+    );
+    if (hasAdvanced) $('srvAdvancedBox').open = true;
+
+    if (state.models.length > 0) {
+      state.pendingServerSelects = { modelTag: null, asrTag: null, embedTag: null, decisionTag: null };
+    }
     updateServeCmdPreview();
   }
 
@@ -996,8 +1184,8 @@
     const activePmode = $('srvPmodeGroup').querySelector('.seg-btn.active')?.dataset.pmode || 'performance';
     const ctxPreset = $('srvCtxLenPreset').value;
     const ctxLen = ctxPreset === 'custom'
-      ? Math.max(0, parseInt($('srvCtxLenCustom').value, 10) || 0)
-      : parseInt(ctxPreset, 10) || 0;
+      ? Math.max(0, parseIntOr($('srvCtxLenCustom').value, 0))
+      : parseIntOr(ctxPreset, 0);
 
     return {
       modelTag: $('srvModelSelect').value || '',
@@ -1006,25 +1194,26 @@
       family: $('srvFamily').value.trim(),
       xclbinFolder: $('srvXclbin').value.trim(),
       host: $('srvHostPreset').value || '127.0.0.1',
-      port: parseInt($('srvPort').value, 10) || 52625,
+      port: parseIntOr($('srvPort').value, 52625),
       powerMode: activePmode,
       ctxLen,
-      maxLoadedModels: parseInt($('srvMaxLoaded').value, 10) || 1,
+      maxLoadedModels: parseIntOr($('srvMaxLoaded').value, 1),
       cors: $('srvCors').checked,
       corsOrigins: $('srvCorsOrigins').value.trim(),
       preemption: $('srvPreemption').checked,
       asrTag: $('srvAsrTag').value || '',
       embedTag: $('srvEmbedTag').value || '',
-      decisionTag: state.settings?.server?.decisionTag || '',
-      prefixSlots: parseInt($('srvPrefixSlots').value, 10),
-      prefixCacheMb: parseInt($('srvPrefixMb').value, 10),
-      socketConnections: parseInt($('srvSocket').value, 10) || 0,
-      npuQueueLen: parseInt($('srvQueue').value, 10) || 0,
+      decisionTag: $('srvDecisionTag').value || '',
+      prefixSlots: parseIntOr($('srvPrefixSlots').value, -1),
+      prefixCacheMb: parseIntOr($('srvPrefixMb').value, -1),
+      socketConnections: Math.max(0, parseIntOr($('srvSocket').value, 0)),
+      npuQueueLen: Math.max(0, parseIntOr($('srvQueue').value, 0)),
     };
   }
 
   async function updateServeCmdPreview() {
     const cfg = readServerForm();
+    renderEndpointChips();
     try {
       const res = await rpc('preview_serve_cmd', cfg);
       $('srvCmdPreview').textContent = res.command;
@@ -1034,13 +1223,17 @@
   }
 
   // ---- Logs ----
-  function renderLogs() {
+  function getFilteredLogs() {
     const q = state.logSearch.trim().toLowerCase();
-    const filtered = state.logs.filter((entry) => {
+    return state.logs.filter((entry) => {
       if (state.logFilter !== 'all' && entry.source !== state.logFilter) return false;
       if (q && !entry.text.toLowerCase().includes(q)) return false;
       return true;
     });
+  }
+
+  function renderLogs() {
+    const filtered = getFilteredLogs();
     const term = $('logTerminal');
     term.innerHTML = filtered.slice(-1500).map((entry) => `
       <div class="log-line"><span class="log-tag ${escapeHtml(entry.source)}">[${escapeHtml(entry.source)}]</span>${escapeHtml(entry.text)}</div>
@@ -1051,8 +1244,9 @@
   function appendLogEntry(entry) {
     state.logs.push(entry);
     if (state.logs.length > 5000) state.logs.shift();
+    const q = state.logSearch.trim().toLowerCase();
     if (state.logFilter !== 'all' && entry.source !== state.logFilter) return;
-    if (state.logSearch && !entry.text.toLowerCase().includes(state.logSearch.toLowerCase())) return;
+    if (q && !entry.text.toLowerCase().includes(q)) return;
     const term = $('logTerminal');
     const div = document.createElement('div');
     div.className = 'log-line';
@@ -1106,16 +1300,37 @@
 
   // ---- Safe Markdown Renderer for Playground ----
   function formatInlineMarkdown(line) {
-    let s = line.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    const inlineCodes = [];
+    let s = line.replace(/`([^`\n]+)`/g, (_, code) => {
+      const idx = inlineCodes.length;
+      inlineCodes.push(`<code>${code}</code>`);
+      return `@@ICODE_${idx}@@`;
+    });
     s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
     s = s.replace(/(^|[^\w*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+    inlineCodes.forEach((html, idx) => {
+      s = s.replace(`@@ICODE_${idx}@@`, html);
+    });
     return s;
+  }
+
+  function parseTableRow(line) {
+    let s = line.trim();
+    if (s.startsWith('|')) s = s.slice(1);
+    if (s.endsWith('|')) s = s.slice(0, -1);
+    return s.split('|').map((c) => c.trim());
+  }
+
+  function isTableSeparator(line) {
+    const trimmed = line.trim();
+    if (!trimmed.includes('|') || !trimmed.includes('-')) return false;
+    return /^\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?$/.test(trimmed);
   }
 
   function renderMarkdown(raw) {
     const escaped = escapeHtml(raw || '');
     const codeBlocks = [];
-    const text = escaped.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const makeCodeBlock = (lang, code) => {
       const idx = codeBlocks.length;
       const label = lang || 'text';
       codeBlocks.push(`
@@ -1128,7 +1343,11 @@
         </div>
       `);
       return `@@CODEBLOCK_${idx}@@`;
-    });
+    };
+
+    let text = escaped.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\n([\s\S]*?)```/g, (_, lang, code) => makeCodeBlock(lang, code));
+    // Handle an unclosed trailing code fence gracefully during live streaming
+    text = text.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\n([\s\S]*)$/, (_, lang, code) => makeCodeBlock(lang, code));
 
     const lines = text.split('\n');
     const html = [];
@@ -1140,17 +1359,33 @@
       }
     };
 
-    for (const line of lines) {
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
       const trimmed = line.trim();
       if (trimmed.startsWith('@@CODEBLOCK_')) {
         closeList();
         html.push(trimmed);
+      } else if (trimmed.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+        closeList();
+        const headers = parseTableRow(line);
+        i += 2;
+        const bodyRows = [];
+        while (i < lines.length && lines[i].trim() !== '' && lines[i].includes('|') && !lines[i].trim().startsWith('@@CODEBLOCK_')) {
+          bodyRows.push(parseTableRow(lines[i]));
+          i++;
+        }
+        i--;
+        const headHtml = headers.map((h) => `<th>${formatInlineMarkdown(h)}</th>`).join('');
+        const bodyHtml = bodyRows.map((cells) =>
+          `<tr>${headers.map((_, ci) => `<td>${formatInlineMarkdown(cells[ci] ?? '')}</td>`).join('')}</tr>`
+        ).join('');
+        html.push(`<div class="md-table-wrap"><table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`);
       } else if (/^[-*_]{3,}$/.test(trimmed)) {
         closeList();
         html.push('<hr>');
-      } else if (/^###\s+/.test(trimmed)) {
+      } else if (/^#{3,6}\s+/.test(trimmed)) {
         closeList();
-        html.push(`<h4>${formatInlineMarkdown(trimmed.replace(/^###\s+/, ''))}</h4>`);
+        html.push(`<h4>${formatInlineMarkdown(trimmed.replace(/^#{3,6}\s+/, ''))}</h4>`);
       } else if (/^#{1,2}\s+/.test(trimmed)) {
         closeList();
         html.push(`<h3>${formatInlineMarkdown(trimmed.replace(/^#{1,2}\s+/, ''))}</h3>`);
@@ -1202,11 +1437,32 @@
     return `${thinkHtml}${bodyHtml}`;
   }
 
-  function wireCopyCodeButtons(rootEl) {
+  function buildAssistantMetaHtml(m, idx) {
+    if (m.streaming) return '';
+    const { visible } = extractThinkTags(m.content, m.reasoning);
+    const hasCopy = Boolean(visible && !m.error);
+    if (!m.meta && !hasCopy) return '';
+    const metaSpan = m.meta ? `<span>${escapeHtml(m.meta)}</span>` : '';
+    const copyBtn = hasCopy
+      ? `<button class="msg-copy-btn" data-copy-msg="${idx}">${escapeHtml(t('common.copy'))}</button>`
+      : '';
+    return `<div class="msg-meta">${metaSpan}${copyBtn}</div>`;
+  }
+
+  function wireCopyButtons(rootEl) {
     rootEl.querySelectorAll('.copy-code-btn').forEach((btn) => {
       btn.onclick = () => {
         const pre = btn.closest('.code-block-wrap')?.querySelector('pre code');
         if (pre) copyText(pre.textContent || '');
+      };
+    });
+    rootEl.querySelectorAll('.msg-copy-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const msg = state.chatHistory[Number(btn.dataset.copyMsg)];
+        if (msg) {
+          const { visible } = extractThinkTags(msg.content, msg.reasoning);
+          copyText(visible || msg.content || '');
+        }
       };
     });
   }
@@ -1237,17 +1493,14 @@
       const existingThink = bubble.querySelector('.think-box');
       const preserveOpen = existingThink ? existingThink.open : null;
       bubble.innerHTML = buildAssistantBubbleHtml(m, preserveOpen);
-      wireCopyCodeButtons(bubble);
     }
-    let metaEl = row.querySelector('.msg-meta');
-    if (m.meta) {
-      if (!metaEl) {
-        metaEl = document.createElement('div');
-        metaEl.className = 'msg-meta';
-        row.appendChild(metaEl);
-      }
-      metaEl.textContent = m.meta;
+    const existingMeta = row.querySelector('.msg-meta');
+    if (existingMeta) existingMeta.remove();
+    const metaHtml = buildAssistantMetaHtml(m, idx);
+    if (metaHtml) {
+      row.insertAdjacentHTML('beforeend', metaHtml);
     }
+    wireCopyButtons(row);
     if (nearBottom) {
       box.scrollTop = box.scrollHeight;
     }
@@ -1277,20 +1530,60 @@
           </div>
         `;
       }
-      const meta = m.meta ? `<div class="msg-meta">${escapeHtml(m.meta)}</div>` : '';
       return `
         <div class="msg-row assistant" data-msg-idx="${idx}">
           <div class="msg-bubble">${buildAssistantBubbleHtml(m)}</div>
-          ${meta}
+          ${buildAssistantMetaHtml(m, idx)}
         </div>
       `;
     }).join('');
 
-    wireCopyCodeButtons(box);
+    wireCopyButtons(box);
     box.scrollTop = box.scrollHeight;
   }
 
   // ---- Actions ----
+  function applyServerResult(res) {
+    if (!res) return;
+    if (res.savedServer && state.settings) {
+      state.settings.server = res.savedServer;
+    }
+    state.server = res;
+    renderServerChrome();
+  }
+
+  async function startServeWithLock(cfg) {
+    if (state.serverBusy) return false;
+    state.serverBusy = true;
+    renderServerChrome();
+    try {
+      const res = await rpc('start_serve', cfg);
+      applyServerResult(res);
+      return true;
+    } catch (e) {
+      toast(e.message, 'error');
+      return false;
+    } finally {
+      state.serverBusy = false;
+      renderServerChrome();
+    }
+  }
+
+  async function stopServeWithLock() {
+    if (state.serverBusy) return;
+    state.serverBusy = true;
+    renderServerChrome();
+    try {
+      const res = await rpc('stop_serve');
+      applyServerResult(res);
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      state.serverBusy = false;
+      renderServerChrome();
+    }
+  }
+
   async function refreshModels() {
     try {
       const res = await rpc('refresh_models');
@@ -1302,36 +1595,51 @@
   }
 
   async function quickServeModel(tag) {
-    const cfg = { ...readServerForm(), useLocalDir: false, modelTag: tag };
+    const model = state.models.find((m) => m.name === tag);
+    const baseCfg = readServerForm();
+    let cfg = { ...baseCfg, useLocalDir: false, modelTag: tag };
+    let notice = '';
+
+    if (model && isPureAsrModel(model)) {
+      cfg = { ...baseCfg, useLocalDir: false, modelTag: '', asrTag: tag };
+      notice = t('server.quickRoutedAsr', { tag });
+    } else if (model && isDecisionModel(model)) {
+      cfg = { ...baseCfg, useLocalDir: false, modelTag: '', decisionTag: tag };
+      notice = t('server.quickRoutedDecision', { tag });
+    } else if (model && isEmbedModel(model)) {
+      cfg = {
+        ...baseCfg,
+        useLocalDir: false,
+        modelTag: tag,
+        embedTag: baseCfg.embedTag === tag ? '' : baseCfg.embedTag,
+      };
+    }
+
     loadServerForm(cfg);
     switchView('server');
-    try {
-      const res = await rpc('start_serve', cfg);
-      state.server = res;
-      renderServerChrome();
-    } catch (e) {
-      toast(e.message, 'error');
-    }
+    const ok = await startServeWithLock(cfg);
+    if (ok && notice) toast(notice, 'info');
   }
 
   async function quickChatModel(tag) {
+    const model = state.models.find((m) => m.name === tag);
+    if (model && !isChatModel(model)) return;
     $('chatModelSelect').value = tag;
     switchView('chat');
     if (!state.server.running && !state.server.starting) {
       const cfg = { ...readServerForm(), useLocalDir: false, modelTag: tag };
       loadServerForm(cfg);
-      try {
-        state.server = await rpc('start_serve', cfg);
-        renderServerChrome();
-      } catch (e) {
-        toast(e.message, 'error');
-      }
+      await startServeWithLock(cfg);
     }
   }
 
   async function sendChatMessage() {
     const text = $('chatInput').value.trim();
     if (!text || state.chatStreaming) return;
+    if (!state.server.running) {
+      toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
+      return;
+    }
     const model = $('chatModelSelect').value;
     if (!model) {
       toast(t('chat.noModelSelected'), 'error');
@@ -1340,7 +1648,7 @@
 
     $('chatInput').value = '';
     state.chatHistory.push({ role: 'user', content: text });
-    const assistantMsg = { role: 'assistant', content: '', reasoning: '', streaming: true, meta: '' };
+    const assistantMsg = { role: 'assistant', content: '', reasoning: '', streaming: true, error: false, meta: '' };
     state.chatHistory.push(assistantMsg);
     state.chatStreaming = true;
     $('chatSendBtn').classList.add('hidden');
@@ -1351,20 +1659,31 @@
     const sys = $('chatSysPromptInput').value.trim();
     if (sys) apiMessages.push({ role: 'system', content: sys });
     for (const m of state.chatHistory.slice(0, -1)) {
-      apiMessages.push({ role: m.role, content: m.content });
+      if (m.error) continue;
+      if (m.role === 'assistant') {
+        const clean = extractThinkTags(m.content, m.reasoning).visible.trim();
+        if (!clean) continue;
+        apiMessages.push({ role: 'assistant', content: clean });
+      } else if (m.content) {
+        apiMessages.push({ role: m.role, content: m.content });
+      }
     }
+
+    const tempVal = parseFloat($('chatTemp').value);
+    const maxTokVal = parseInt($('chatMaxTokens').value, 10);
 
     try {
       const res = await rpc('chat_send', {
         model,
         messages: apiMessages,
-        temperature: parseFloat($('chatTemp').value) || 0.7,
-        maxTokens: parseInt($('chatMaxTokens').value, 10) || 2048,
+        temperature: Number.isFinite(tempVal) ? tempVal : 0.7,
+        maxTokens: Number.isFinite(maxTokVal) && maxTokVal > 0 ? maxTokVal : 2048,
       });
       state.activeStreamId = res.streamId;
     } catch (e) {
       assistantMsg.streaming = false;
-      assistantMsg.content = `Error: ${e.message}`;
+      assistantMsg.error = true;
+      assistantMsg.content = `⚠️ ${e.message}`;
       state.chatStreaming = false;
       $('chatSendBtn').classList.remove('hidden');
       $('chatStopBtn').classList.add('hidden');
@@ -1378,6 +1697,12 @@
       case 'server_state':
         state.server = data;
         renderServerChrome();
+        break;
+
+      case 'server_exited':
+        if (data?.unexpected) {
+          toast(t('server.unexpectedExit', { error: data.error || `code ${data.exitCode}` }), 'error');
+        }
         break;
 
       case 'telemetry':
@@ -1415,7 +1740,9 @@
         state.pull.tag = data.tag;
         state.pull.progress = data.progress;
         renderPullBanner();
-        if (state.view === 'models') renderModels();
+        if (state.view === 'models') {
+          updatePullRowProgress(data.tag, data.progress?.percent);
+        }
         break;
 
       case 'pull_done':
@@ -1451,13 +1778,14 @@
         if (last && last.role === 'assistant') {
           last.streaming = false;
           if (!data.ok && data.error) {
+            last.error = !last.content;
             last.content += (last.content ? '\n\n' : '') + `⚠️ ${data.error}`;
           } else {
             const parts = [];
             if (data.tps > 0) parts.push(`${data.tps.toFixed(1)} tok/s`);
             if (data.ttftMs > 0) parts.push(`TTFT ${Math.round(data.ttftMs)} ms`);
             if (data.tokens > 0) parts.push(`${data.tokens} tok`);
-            if (data.cancelled) parts.push('Stopped');
+            if (data.cancelled) parts.push(t('chat.stopped'));
             last.meta = parts.join(' · ');
           }
         }
@@ -1509,28 +1837,16 @@
     // Rail quick actions
     $('railQuickToggle').onclick = async () => {
       if (state.server.running || state.server.starting) {
-        state.server = await rpc('stop_serve');
-        renderServerChrome();
+        await stopServeWithLock();
       } else {
-        try {
-          state.server = await rpc('start_serve', readServerForm());
-          renderServerChrome();
-        } catch (e) { toast(e.message, 'error'); }
+        await startServeWithLock(readServerForm());
       }
     };
     $('railOpenTerminal').onclick = () => rpc('open_terminal');
 
     // Dashboard actions
-    $('dashStartBtn').onclick = async () => {
-      try {
-        state.server = await rpc('start_serve', readServerForm());
-        renderServerChrome();
-      } catch (e) { toast(e.message, 'error'); }
-    };
-    $('dashStopBtn').onclick = async () => {
-      state.server = await rpc('stop_serve');
-      renderServerChrome();
-    };
+    $('dashStartBtn').onclick = () => startServeWithLock(readServerForm());
+    $('dashStopBtn').onclick = () => stopServeWithLock();
     $('dashOpenChatBtn').onclick = () => switchView('chat');
     $('dashManageModelsBtn').onclick = () => switchView('models');
     $('dashValidateBtn').onclick = async () => {
@@ -1552,6 +1868,7 @@
     // Models filters & search
     $('modelFilterGroup').querySelectorAll('.seg-btn').forEach((btn) => {
       btn.onclick = () => {
+        state.modelFilterTouched = true;
         state.modelFilter = btn.dataset.filter;
         $('modelFilterGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
         renderModels();
@@ -1631,10 +1948,20 @@
       'srvUseLocalDir', 'srvModelSelect', 'srvModelDir', 'srvFamily', 'srvXclbin',
       'srvCtxLenPreset', 'srvCtxLenCustom', 'srvMaxLoaded', 'srvPreemption',
       'srvHostPreset', 'srvPort', 'srvCors', 'srvCorsOrigins',
-      'srvAsrTag', 'srvEmbedTag', 'srvPrefixSlots', 'srvPrefixMb', 'srvSocket', 'srvQueue',
+      'srvAsrTag', 'srvEmbedTag', 'srvDecisionTag', 'srvPrefixSlots', 'srvPrefixMb', 'srvSocket', 'srvQueue',
     ];
+    const textNumberInputs = new Set([
+      'srvModelDir', 'srvFamily', 'srvXclbin', 'srvCtxLenCustom',
+      'srvPort', 'srvCorsOrigins', 'srvPrefixSlots', 'srvPrefixMb', 'srvSocket', 'srvQueue',
+    ]);
     serverInputs.forEach((id) => {
-      $(id).addEventListener('change', () => {
+      const el = $(id);
+      if (!el) return;
+      const onChange = () => {
+        if (id === 'srvModelSelect') state.pendingServerSelects.modelTag = null;
+        if (id === 'srvAsrTag') state.pendingServerSelects.asrTag = null;
+        if (id === 'srvEmbedTag') state.pendingServerSelects.embedTag = null;
+        if (id === 'srvDecisionTag') state.pendingServerSelects.decisionTag = null;
         if (id === 'srvUseLocalDir') {
           const local = $('srvUseLocalDir').checked;
           $('srvCatalogModelBlock').classList.toggle('hidden', local);
@@ -1644,8 +1971,13 @@
           $('srvCtxLenCustom').classList.toggle('hidden', $('srvCtxLenPreset').value !== 'custom');
         }
         updateServeCmdPreview();
-      });
+      };
+      el.addEventListener('change', onChange);
+      if (textNumberInputs.has(id)) {
+        el.addEventListener('input', onChange);
+      }
     });
+    $('srvErrorLogsBtn').onclick = () => switchView('logs');
     $('srvPmodeGroup').querySelectorAll('.seg-btn').forEach((btn) => {
       btn.onclick = () => {
         $('srvPmodeGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
@@ -1661,33 +1993,36 @@
     };
     $('srvCopyCmdBtn').onclick = () => copyText($('srvCmdPreview').textContent);
 
-    const startOrRestart = async () => {
-      try {
-        state.server = await rpc('start_serve', readServerForm());
-        renderServerChrome();
-      } catch (e) { toast(e.message, 'error'); }
-    };
+    const startOrRestart = () => startServeWithLock(readServerForm());
     $('srvStartBtn').onclick = startOrRestart;
     $('srvRestartBtn').onclick = startOrRestart;
-    $('srvStopBtn').onclick = async () => {
-      state.server = await rpc('stop_serve');
-      renderServerChrome();
-    };
+    $('srvStopBtn').onclick = () => stopServeWithLock();
 
     // Chat controls
     $('chatSysPromptToggle').onclick = () => $('chatSysPromptDrawer').classList.toggle('hidden');
-    const persistChatSettings = () => savePartialSettings({
-      chat: {
-        systemPrompt: $('chatSysPromptInput').value,
-        temperature: parseFloat($('chatTemp').value) || 0.7,
-        maxTokens: parseInt($('chatMaxTokens').value, 10) || 2048,
-      },
-    });
+    const persistChatSettings = () => {
+      const tempVal = parseFloat($('chatTemp').value);
+      const maxTokVal = parseInt($('chatMaxTokens').value, 10);
+      savePartialSettings({
+        chat: {
+          systemPrompt: $('chatSysPromptInput').value,
+          temperature: Number.isFinite(tempVal) ? tempVal : 0.7,
+          maxTokens: Number.isFinite(maxTokVal) && maxTokVal > 0 ? maxTokVal : 2048,
+        },
+      });
+    };
     $('chatTemp').oninput = () => { $('chatTempVal').textContent = $('chatTemp').value; };
     $('chatTemp').onchange = persistChatSettings;
     $('chatMaxTokens').onchange = persistChatSettings;
     $('chatSysPromptInput').onchange = persistChatSettings;
     $('chatClearBtn').onclick = () => {
+      if (state.chatStreaming) {
+        state.activeStreamId += 1;
+        state.chatStreaming = false;
+        $('chatSendBtn').classList.remove('hidden');
+        $('chatStopBtn').classList.add('hidden');
+        rpc('chat_stop').catch(() => {});
+      }
       state.chatHistory = [];
       renderChatMessages();
     };
@@ -1695,10 +2030,7 @@
       const model = $('chatModelSelect').value;
       const cfg = { ...readServerForm(), useLocalDir: false, modelTag: model };
       loadServerForm(cfg);
-      try {
-        state.server = await rpc('start_serve', cfg);
-        renderServerChrome();
-      } catch (e) { toast(e.message, 'error'); }
+      await startServeWithLock(cfg);
     };
     $('chatSendBtn').onclick = () => sendChatMessage();
     $('chatStopBtn').onclick = () => rpc('chat_stop');
@@ -1722,7 +2054,7 @@
       renderLogs();
     };
     $('logCopyBtn').onclick = () => {
-      const txt = state.logs.map((l) => `[${l.source}] ${l.text}`).join('\n');
+      const txt = getFilteredLogs().map((l) => `[${l.source}] ${l.text}`).join('\n');
       copyText(txt);
     };
     $('logExportBtn').onclick = async () => {
@@ -1740,10 +2072,11 @@
     // Settings controls
     $('setCloseToTray').onchange = () => savePartialSettings({ closeToTray: $('setCloseToTray').checked });
     $('setAutoStartServer').onchange = () => savePartialSettings({ autoStartServer: $('setAutoStartServer').checked });
-    $('setPreferModelscope').onchange = () => {
+    $('setPreferModelscope').onchange = async () => {
       const v = $('setPreferModelscope').checked;
       $('inspModelscope').checked = v;
-      savePartialSettings({ preferModelscope: v });
+      await savePartialSettings({ preferModelscope: v });
+      updateServeCmdPreview();
     };
     $('setAutoStartWin').onchange = async () => {
       try {
@@ -1764,9 +2097,16 @@
       try {
         const res = await rpc('update_env', {
           modelPath: $('setModelPath').value.trim(),
-          defaultPort: parseInt($('setDefaultPort').value, 10) || 52625,
+          defaultPort: parseIntOr($('setDefaultPort').value, 52625),
         });
         state.env = res.env;
+        if (res.settings) {
+          state.settings = res.settings;
+          if (!state.server.running && !state.server.starting && res.settings.server) {
+            $('srvPort').value = String(res.settings.server.port || 52625);
+            updateServeCmdPreview();
+          }
+        }
         if (res.models) state.models = res.models;
         renderAll();
         toast(t('settings.envSaved'), 'success');
@@ -1801,10 +2141,8 @@
       state.systemDark = Boolean(data.systemDark);
 
       applyTheme(data.settings?.theme || 'system', data.effectiveDark);
-      applyLanguage(data.effectiveLanguage || 'zh');
-      populateModelSelects();
       loadServerForm(data.settings?.server);
-      renderAll();
+      applyLanguage(data.effectiveLanguage || 'zh');
 
       if (state.models.length === 0 && state.env?.flmExePath) {
         refreshModels();

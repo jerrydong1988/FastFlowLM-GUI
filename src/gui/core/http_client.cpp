@@ -64,6 +64,21 @@ void HttpClient::consume_sse_buffer(
 
 namespace {
 
+std::string format_winhttp_error(DWORD code, const char* fallback_prefix) {
+    switch (code) {
+        case ERROR_WINHTTP_CANNOT_CONNECT:
+            return "Unable to connect to FastFlowLM server (server may be stopped or still starting).";
+        case ERROR_WINHTTP_TIMEOUT:
+            return "Request to FastFlowLM server timed out.";
+        case ERROR_WINHTTP_CONNECTION_ERROR:
+            return "Connection to FastFlowLM server was interrupted.";
+        case ERROR_WINHTTP_NAME_NOT_RESOLVED:
+            return "Could not resolve server host address.";
+        default:
+            return std::string(fallback_prefix) + " (code " + std::to_string(code) + ")";
+    }
+}
+
 HttpResponse perform_simple_request(const wchar_t* method,
                                     const std::string& host,
                                     int port,
@@ -227,7 +242,7 @@ SseStreamResult HttpClient::stream_sse_post(
             res.cancelled = true;
             res.ok = true;
         } else {
-            res.error = "Failed to reach server (code " + std::to_string(GetLastError()) + ")";
+            res.error = format_winhttp_error(GetLastError(), "Failed to reach server");
         }
         close_request();
         WinHttpCloseHandle(connect);
@@ -244,6 +259,8 @@ SseStreamResult HttpClient::stream_sse_post(
     std::string raw_error_body;
     std::string sse_buf;
     char chunk[4096];
+    bool saw_done = false;
+    DWORD stream_err = 0;
 
     for (;;) {
         if (cancel_token && cancel_token->cancelled.load()) {
@@ -254,6 +271,8 @@ SseStreamResult HttpClient::stream_sse_post(
         if (!WinHttpQueryDataAvailable(request, &avail)) {
             if (cancel_token && cancel_token->cancelled.load()) {
                 res.cancelled = true;
+            } else {
+                stream_err = GetLastError();
             }
             break;
         }
@@ -264,6 +283,8 @@ SseStreamResult HttpClient::stream_sse_post(
         if (!WinHttpReadData(request, chunk, to_read, &read)) {
             if (cancel_token && cancel_token->cancelled.load()) {
                 res.cancelled = true;
+            } else {
+                stream_err = GetLastError();
             }
             break;
         }
@@ -272,7 +293,9 @@ SseStreamResult HttpClient::stream_sse_post(
         if (res.status_code >= 200 && res.status_code < 300) {
             sse_buf.append(chunk, read);
             consume_sse_buffer(sse_buf, [&](const std::string& payload) {
-                if (!got_first && payload != "[DONE]") {
+                if (payload == "[DONE]") {
+                    saw_done = true;
+                } else if (!got_first) {
                     got_first = true;
                     res.ttft_ms = std::chrono::duration<double, std::milli>(
                         std::chrono::steady_clock::now() - t0).count();
@@ -289,7 +312,10 @@ SseStreamResult HttpClient::stream_sse_post(
     // Flush trailing line if stream closed without final newline
     if (!sse_buf.empty() && res.status_code >= 200 && res.status_code < 300) {
         sse_buf.push_back('\n');
-        consume_sse_buffer(sse_buf, on_data);
+        consume_sse_buffer(sse_buf, [&](const std::string& payload) {
+            if (payload == "[DONE]") saw_done = true;
+            if (on_data) on_data(payload);
+        });
     }
 
     res.total_ms = std::chrono::duration<double, std::milli>(
@@ -298,7 +324,12 @@ SseStreamResult HttpClient::stream_sse_post(
     if (res.cancelled) {
         res.ok = true;
     } else if (res.status_code >= 200 && res.status_code < 300) {
-        res.ok = true;
+        if (stream_err != 0 && !saw_done) {
+            res.ok = false;
+            res.error = format_winhttp_error(stream_err, "Stream interrupted");
+        } else {
+            res.ok = true;
+        }
     } else {
         res.ok = false;
         res.error = raw_error_body.empty()

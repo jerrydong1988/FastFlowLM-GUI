@@ -2,6 +2,7 @@
 #include "../core/utf8_win.hpp"
 #include "../resource.h"
 
+#include <algorithm>
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <shobjidl.h>
@@ -59,11 +60,13 @@ bool MainWindow::detect_system_dark_mode() {
 bool MainWindow::create(HINSTANCE instance,
                         bool start_minimized,
                         bool initial_dark,
+                        const std::string& initial_language,
                         bool close_to_tray,
                         bool tray_hint_shown,
                         WindowCallbacks callbacks) {
     instance_ = instance;
     is_dark_ = initial_dark;
+    tray_state_.language = (initial_language == "en") ? "en" : "zh";
     close_to_tray_ = close_to_tray;
     tray_hint_shown_ = tray_hint_shown;
     callbacks_ = std::move(callbacks);
@@ -81,28 +84,37 @@ bool MainWindow::create(HINSTANCE instance,
     wc.hIcon = icon_;
     wc.hIconSm = icon_;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = CreateSolidBrush(initial_dark ? RGB(11, 15, 23) : RGB(244, 246, 250));
+    wc.hbrBackground = nullptr;
     wc.lpszClassName = kWindowClassName;
     RegisterClassExW(&wc);
 
-    // Compute DPI-aware centered initial bounds (1240x800 at 96 DPI)
+    // Compute DPI-aware centered initial bounds clamped to the primary work area
     const HDC screen_dc = GetDC(nullptr);
     const int dpi = screen_dc ? GetDeviceCaps(screen_dc, LOGPIXELSX) : 96;
     if (screen_dc) ReleaseDC(nullptr, screen_dc);
-    const int width = MulDiv(1240, dpi, 96);
-    const int height = MulDiv(800, dpi, 96);
-    const int screen_w = GetSystemMetrics(SM_CXSCREEN);
-    const int screen_h = GetSystemMetrics(SM_CYSCREEN);
-    const int x = (screen_w - width) / 2;
-    const int y = (screen_h - height) / 2;
+    RECT work{};
+    if (!SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0)) {
+        work.left = 0;
+        work.top = 0;
+        work.right = GetSystemMetrics(SM_CXSCREEN);
+        work.bottom = GetSystemMetrics(SM_CYSCREEN);
+    }
+    const int work_w = std::max(640, static_cast<int>(work.right - work.left));
+    const int work_h = std::max(480, static_cast<int>(work.bottom - work.top));
+    const int desired_w = MulDiv(1240, dpi, 96);
+    const int desired_h = MulDiv(800, dpi, 96);
+    const int width = std::min(desired_w, std::max(640, work_w - 40));
+    const int height = std::min(desired_h, std::max(480, work_h - 40));
+    const int x = work.left + std::max(0, (work_w - width) / 2);
+    const int y = work.top + std::max(0, (work_h - height) / 2);
 
     hwnd_ = CreateWindowExW(
         0,
         kWindowClassName,
         L"FastFlowLM",
         WS_OVERLAPPEDWINDOW,
-        x > 0 ? x : CW_USEDEFAULT,
-        y > 0 ? y : CW_USEDEFAULT,
+        x,
+        y,
         width,
         height,
         nullptr,
@@ -472,11 +484,43 @@ LRESULT MainWindow::handle_message(UINT msg, WPARAM wparam, LPARAM lparam) {
             return 0;
         }
 
+        case WM_ERASEBKGND: {
+            HDC hdc = reinterpret_cast<HDC>(wparam);
+            RECT rc{};
+            GetClientRect(hwnd_, &rc);
+            HBRUSH br = CreateSolidBrush(is_dark_ ? RGB(11, 15, 23) : RGB(244, 246, 250));
+            FillRect(hdc, &rc, br);
+            DeleteObject(br);
+            return 1;
+        }
+
+        case WM_DPICHANGED: {
+            if (lparam) {
+                const auto* suggested = reinterpret_cast<const RECT*>(lparam);
+                SetWindowPos(hwnd_, nullptr,
+                             suggested->left, suggested->top,
+                             suggested->right - suggested->left,
+                             suggested->bottom - suggested->top,
+                             SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            return 0;
+        }
+
         case WM_GETMINMAXINFO: {
             auto* mmi = reinterpret_cast<MINMAXINFO*>(lparam);
-            const UINT dpi = GetDpiForWindow(hwnd_);
-            mmi->ptMinTrackSize.x = MulDiv(940, static_cast<int>(dpi ? dpi : 96), 96);
-            mmi->ptMinTrackSize.y = MulDiv(620, static_cast<int>(dpi ? dpi : 96), 96);
+            const UINT dpi = hwnd_ ? GetDpiForWindow(hwnd_) : 96;
+            const int scale_dpi = static_cast<int>(dpi ? dpi : 96);
+            int min_w = MulDiv(920, scale_dpi, 96);
+            int min_h = MulDiv(600, scale_dpi, 96);
+            RECT work{};
+            if (SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0)) {
+                const int work_w = static_cast<int>(work.right - work.left);
+                const int work_h = static_cast<int>(work.bottom - work.top);
+                if (work_w > 640) min_w = std::min(min_w, work_w - 40);
+                if (work_h > 480) min_h = std::min(min_h, work_h - 40);
+            }
+            mmi->ptMinTrackSize.x = min_w;
+            mmi->ptMinTrackSize.y = min_h;
             return 0;
         }
 

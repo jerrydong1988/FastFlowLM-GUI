@@ -33,7 +33,7 @@ public:
     static CommandSpec build_pull(std::string_view tag, bool force, bool modelscope, bool dry_run = false);
     static CommandSpec build_remove(std::string_view tag);
     static CommandSpec build_check(std::string_view tag, bool modelscope = false);
-    static CommandSpec build_serve(const ServerConfig& config);
+    static CommandSpec build_serve(const ServerConfig& config, bool modelscope = false);
 };
 
 } // namespace flm_gui
