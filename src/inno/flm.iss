@@ -1,159 +1,78 @@
 [Setup]
-
-; Basic installer configuration for flm
-
-AppName=flm
-
+; Unified Windows installer for FastFlowLM (CLI + Native Desktop GUI)
+AppId={{8D6B5E2E-7C91-4E53-A1C9-6E93E8A44B21}
+AppName=FastFlowLM
 AppVersion=1.0.17
-
 AppPublisher=FastFlowLM
-
-AppPublisherURL=www.fastflowlm.com
-
-; DefaultDirName={localappdata}\flm
-; PrivilegesRequired=lowest
-; PrivilegesRequiredOverridesAllowed=dialog
-
-DefaultDirName={pf64}\flm
-
-DefaultGroupName=flm
-
+AppPublisherURL=https://www.fastflowlm.com
+AppSupportURL=https://github.com/ROCm/FastFlowLM
+DefaultDirName={commonpf64}\flm
+DefaultGroupName=FastFlowLM
 DisableProgramGroupPage=no
-
-OutputBaseFilename=flm-setup
-
-Compression=lzma
-
+UsedUserAreasWarning=no
+OutputDir=output
+OutputBaseFilename=FastFlowLM-Setup
+Compression=lzma2/normal
 SolidCompression=yes
-
 LicenseFile=terms.txt
-
 ChangesEnvironment=yes
-
-; Icon configuration to preserve original background
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+CloseApplications=force
+CloseApplicationsFilter=FastFlowLM.exe,flm.exe,*.dll
 SetupIconFile=logo.ico
+UninstallDisplayIcon={app}\FastFlowLM.exe
+UninstallDisplayName=FastFlowLM
 
-UninstallDisplayIcon={app}\logo.ico
-
-; Force icon usage without transparency effects
-; UsePreviousAppDir=no
-
-; SignTool=FLM_INC
-
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
-
-; Main executable
-
-Source: "flm.exe"; DestDir: "{app}"; Flags: ignoreversion
-
-; Required DLL
-
-Source: "libcurl.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "llama_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "gemma_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "gemma_text_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "gemma_embedding.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "embedding_gemma2_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "d3_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "gpt_oss_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "lfm2_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "lfm3_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "phi4_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen2_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen2vl_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen3_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen3_rerank_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen3vl_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen3vl_flash.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen3_5vl_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "minicpm_v_4_7_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "minicpm_ocr_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "minicpm_v_4_7_moe_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "minicpm_v_4_7_bf16_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "minicpm_v_4_7_q80_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen3_5_omni_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen3_6_moe_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen3_8mtp_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen3_asr_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "cohere_asr_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "parakeet_tdt_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "nanbeige_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "gemma4e_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "gemma4e_flash.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "gemma4e_dflash.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "gemma4e_dflash_flash.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "gemma4_12b_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "hunyuan_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "hy_mem_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "inkling2_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "minicpm5_moe_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "qwen4_moe_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "lm_head.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "dequant.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "whisper_npu.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "gemm.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "msvcp140.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "q4_npu_eXpress.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "mha.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "vcruntime140.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "vcruntime140_1.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "abseil_dll.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "libprotobuf-lite.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "libprotobuf.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "libprotoc.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "zlib1.dll"; DestDir: "{app}"; Flags: ignoreversion
-
-; Application icon (used for shortcuts)
-
+; Staged runtime directory (populated by build_installer.ps1 or get_files.bat from src\out)
+Source: "stage\FastFlowLM.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "stage\flm.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "stage\*.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "stage\model_list.json"; DestDir: "{app}"; Flags: ignoreversion
+Source: "stage\model_info.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "logo.ico"; DestDir: "{app}"; Flags: ignoreversion
-
-Source: "model_list.json"; DestDir: "{app}"; Flags: ignoreversion
-Source: "model_info.json"; DestDir: "{app}"; Flags: ignoreversion
-
-; License texts and third-party license notices
-Source: "THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "LICENSE_RUNTIME.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "LICENSE_BINARY.txt"; DestDir: "{app}"; Flags: ignoreversion
-
-; xclbins directory - recursively include all files
+Source: "..\..\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\LICENSE_RUNTIME.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\LICENSE_BINARY.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\xclbins\*"; DestDir: "{app}\xclbins"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-
 [Icons]
+Name: "{group}\FastFlowLM"; \
+    Filename: "{app}\FastFlowLM.exe"; \
+    WorkingDir: "{app}"; \
+    IconFilename: "{app}\logo.ico"; \
+    IconIndex: 0; \
+    Comment: "Launch FastFlowLM Desktop"
 
-Name: "{group}\flm"; \
-    Filename: "{app}\flm.exe"; \
+Name: "{group}\FastFlowLM Terminal (CLI)"; \
+    Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; \
+    Parameters: "-NoExit -Command ""Write-Host 'FastFlowLM CLI Ready — run flm --help' -ForegroundColor Cyan"""; \
     WorkingDir: "{app}"; \
     IconFilename: "{app}\logo.ico"; \
     IconIndex: 0; \
-    Comment: "Launch flm"
+    Comment: "Open PowerShell ready for flm CLI"
 
-; Desktop shortcut (conditional based on user choice)
-Name: "{commondesktop}\flm run"; \
-    Filename: "{sys}\cmd.exe"; \
-    Parameters: "/K ""{app}\flm.exe"" run llama3.2:1b"; \
+Name: "{commondesktop}\FastFlowLM"; \
+    Filename: "{app}\FastFlowLM.exe"; \
     WorkingDir: "{app}"; \
     IconFilename: "{app}\logo.ico"; \
     IconIndex: 0; \
-    Comment: "Launch flm with llama3.2:1b model"; \
-    Tasks: desktopicon
-    
-    
-; Desktop shortcut (conditional based on user choice)
-Name: "{commondesktop}\flm serve"; \
-    Filename: "{sys}\cmd.exe"; \
-    Parameters: "/K ""{app}\flm.exe"" serve"; \
-    WorkingDir: "{app}"; \
-    IconFilename: "{app}\logo.ico"; \
-    IconIndex: 0; \
-    Comment: "Launch flm in serve mode"; \
+    Comment: "Launch FastFlowLM Desktop"; \
     Tasks: desktopicon
 
 [Tasks]
-; Optional desktop icon task
+Name: "desktopicon"; Description: "Create a desktop shortcut for FastFlowLM"; GroupDescription: "Additional options:"
+Name: "autostart"; Description: "Launch FastFlowLM minimized to system tray at Windows startup"; GroupDescription: "Additional options:"; Flags: unchecked
 
-Name: "desktopicon"; Description: "Create a desktop icon"; GroupDescription: "Additional icons:"; Flags: unchecked
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "FastFlowLM"; ValueData: """{app}\FastFlowLM.exe"" --minimized"; Flags: uninsdeletevalue; Tasks: autostart
+
+[Run]
+Filename: "{app}\FastFlowLM.exe"; Description: "Launch FastFlowLM now"; Flags: nowait postinstall skipifsilent
 
 [Code]
 var
@@ -168,7 +87,7 @@ var
   Entry: string;
 begin
   Result := False;
-  Path := Path + ';'; 
+  Path := Path + ';';
 
   if (Length(Dir) > 0) and (Dir[Length(Dir)] = '\') then
     Dir := Copy(Dir, 1, Length(Dir) - 1);
@@ -186,7 +105,6 @@ begin
       begin
         if (Length(Entry) > 0) and (Entry[Length(Entry)] = '\') then
           Entry := Copy(Entry, 1, Length(Entry) - 1);
-        
         if Uppercase(Entry) = Dir then
         begin
           Result := True;
@@ -198,16 +116,16 @@ begin
       Path := '';
   end;
 end;
-  
+
 procedure RemoveDirFromPath(var Path: string; Dir: string);
 var
   NewPath: string;
   I: Integer;
   Entry: string;
-  CompareEntry: string; 
+  CompareEntry: string;
 begin
   NewPath := '';
-  Path := Path + ';'; 
+  Path := Path + ';';
 
   if (Length(Dir) > 0) and (Dir[Length(Dir)] = '\') then
     Dir := Copy(Dir, 1, Length(Dir) - 1);
@@ -226,7 +144,6 @@ begin
         CompareEntry := Entry;
         if (Length(CompareEntry) > 0) and (CompareEntry[Length(CompareEntry)] = '\') then
           CompareEntry := Copy(CompareEntry, 1, Length(CompareEntry) - 1);
-        
         if Uppercase(CompareEntry) <> Dir then
         begin
           if NewPath <> '' then
@@ -239,71 +156,87 @@ begin
       Path := '';
   end;
   Path := NewPath;
-end;  
-  
+end;
+
 function GetExistingModelPath: string;
 var
   ExistingPath: string;
 begin
-  // Check if FLM_MODEL_PATH environment variable already exists
-  if RegQueryStringValue(HKEY_LOCAL_MACHINE,
-    'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
-    'FLM_MODEL_PATH', ExistingPath)
-  then begin
-    // FLM_MODEL_PATH exists, use it as default
-    Result := ExistingPath;
-  end
-  else begin
-    // FLM_MODEL_PATH doesn't exist, use default userdocs location
+  if RegQueryStringValue(HKEY_CURRENT_USER, 'Environment', 'FLM_MODEL_PATH', ExistingPath) and (Trim(ExistingPath) <> '') then
+    Result := ExistingPath
+  else if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment', 'FLM_MODEL_PATH', ExistingPath) and (Trim(ExistingPath) <> '') then
+    Result := ExistingPath
+  else
     Result := GetEnv('USERPROFILE') + '\.flm';
-  end;
 end;
 
 function GetExistingPort: string;
 var
   ExistingPort: string;
 begin
-  // Check if FLM_SERVE_PORT environment variable already exists
-  if RegQueryStringValue(HKEY_LOCAL_MACHINE,
-    'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
-    'FLM_SERVE_PORT', ExistingPort)
-  then begin
-    // FLM_SERVE_PORT exists, use it as default
-    Result := ExistingPort;
-  end
-  else begin
-    // FLM_SERVE_PORT doesn't exist, use default port
+  if RegQueryStringValue(HKEY_CURRENT_USER, 'Environment', 'FLM_SERVE_PORT', ExistingPort) and (Trim(ExistingPort) <> '') then
+    Result := ExistingPort
+  else if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment', 'FLM_SERVE_PORT', ExistingPort) and (Trim(ExistingPort) <> '') then
+    Result := ExistingPort
+  else
     Result := '52625';
-  end;
-  end;
+end;
+
+procedure StopRunningProcesses;
+var
+  ResultCode: Integer;
+begin
+  Exec('taskkill.exe', '/F /IM FastFlowLM.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Exec('taskkill.exe', '/F /IM flm.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopRunningProcesses;
+  Result := '';
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  StopRunningProcesses;
+  Result := True;
+end;
 
 procedure InitializeWizard;
 begin
   ModelPathPage := CreateInputDirPage(wpSelectDir,
-    'Model Storage Location', 'Where should FLM store downloaded models?',
-    'Select the folder where FLM will store downloaded models, then click Next.' + #13#10 + #13#10 + 
-    'Existing FLM users -- restart PC after path change, then move flm/model/.',
+    'Model Storage Location', 'Where should FastFlowLM store downloaded models?',
+    'Select the folder where FastFlowLM will store downloaded models, then click Next.' + #13#10 + #13#10 +
+    'You can also change this anytime inside FastFlowLM Settings.',
     True, '');
   ModelPathPage.Add('Model storage location:');
   ModelPathPage.Values[0] := GetExistingModelPath;
-  
-  PortPage := CreateInputQueryPage(wpSelectDir,
-    'Server Port Configuration', 'What port should FLM use for the server?',
-    'Enter the port number for FLM server (default: 52625).' + #13#10 + #13#10 +
-    'Existing FLM users -- the current port will be used as default.');
+
+  PortPage := CreateInputQueryPage(ModelPathPage.ID,
+    'Server Port Configuration', 'What port should FastFlowLM use for its local API server?',
+    'Enter the default port number for the OpenAI / Ollama compatible server (default: 52625).');
   PortPage.Add('Server port:', False);
   PortPage.Values[0] := GetExistingPort;
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  PortNum: Integer;
 begin
   if CurPageID = ModelPathPage.ID then
   begin
-    CustomModelPath := ModelPathPage.Values[0];
+    CustomModelPath := Trim(ModelPathPage.Values[0]);
   end
   else if CurPageID = PortPage.ID then
   begin
-    CustomPort := PortPage.Values[0];
+    CustomPort := Trim(PortPage.Values[0]);
+    PortNum := StrToIntDef(CustomPort, -1);
+    if (PortNum < 1) or (PortNum > 65535) then
+    begin
+      MsgBox('Please enter a valid port number between 1 and 65535.', mbError, MB_OK);
+      Result := False;
+      Exit;
+    end;
   end;
   Result := True;
 end;
@@ -331,24 +264,25 @@ begin
         OldPath := OldPath + AppPath
       else
         OldPath := OldPath + ';' + AppPath;
-      
+
       RegWriteStringValue(HKEY_LOCAL_MACHINE,
         'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
         'Path', OldPath);
     end;
-    // Always set the FLM_MODEL_PATH environment variable to user's choice
-    RegWriteStringValue(HKEY_LOCAL_MACHINE,
-      'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
-      'FLM_MODEL_PATH', CustomModelPath);
-      
-    // Always set the FLM_SERVE_PORT environment variable to user's choice
+
+    if CustomModelPath = '' then
+      CustomModelPath := GetExistingModelPath;
+    if CustomPort = '' then
+      CustomPort := GetExistingPort;
+
+    // Store FLM_MODEL_PATH per-user (HKCU) so user profile paths resolve cleanly
+    RegWriteStringValue(HKEY_CURRENT_USER, 'Environment', 'FLM_MODEL_PATH', CustomModelPath);
     RegWriteStringValue(HKEY_LOCAL_MACHINE,
       'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
       'FLM_SERVE_PORT', CustomPort);
   end;
 end;
 
-// --- Uninstall ---
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   OldPath: string;
@@ -356,7 +290,6 @@ var
 begin
   if CurUninstallStep = usPostUninstall then
   begin
-    // --- remove from PATH  ---
     if RegQueryStringValue(HKEY_LOCAL_MACHINE,
       'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
       'Path', OldPath)
@@ -366,22 +299,14 @@ begin
       if DirInPath(OldPath, AppPath) then
       begin
         RemoveDirFromPath(OldPath, AppPath);
-        
         RegWriteStringValue(HKEY_LOCAL_MACHINE,
           'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
           'Path', OldPath);
       end;
     end;
 
-    // --- Delete FLM_MODEL_PATH ---
-    RegDeleteValue(HKEY_LOCAL_MACHINE,
-      'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
-      'FLM_MODEL_PATH');
-      
-    // --- Delete FLM_SERVE_PORT ---
     RegDeleteValue(HKEY_LOCAL_MACHINE,
       'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
       'FLM_SERVE_PORT');
   end;
 end;
-

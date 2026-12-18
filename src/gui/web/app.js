@@ -1,0 +1,1703 @@
+(() => {
+  'use strict';
+
+  // ---- Bilingual Dictionary (zh-CN / en-US) ----
+  const I18N = {
+    zh: {
+      'nav.dashboard': '总览',
+      'nav.models': '模型库',
+      'nav.server': '服务配置',
+      'nav.chat': '对话测试',
+      'nav.logs': '实时日志',
+      'nav.settings': '设置',
+      'common.refresh': '刷新',
+      'common.copy': '复制',
+      'common.copied': '已复制到剪贴板',
+      'common.browse': '浏览…',
+      'common.cancel': '取消',
+      'common.confirm': '确定',
+      'common.flmMissing': '未找到 flm.exe，请先完成安装或在设置中检查安装目录。',
+      'dash.engineTitle': '本地推理服务',
+      'dash.goChat': '对话测试',
+      'dash.version': '引擎版本',
+      'dash.endpoint': 'API 端点 (OpenAI / Ollama)',
+      'dash.powerMode': '功耗模式',
+      'dash.modelDir': '模型目录',
+      'dash.npuTitle': 'NPU 运行栈检测',
+      'dash.npuUnchecked': '尚未检测',
+      'dash.npuReady': 'NPU 运行栈就绪',
+      'dash.npuNotReady': 'NPU 未就绪或未检测到',
+      'dash.npuChecking': '正在运行 flm validate…',
+      'dash.checkNpu': '检测 NPU',
+      'dash.npuHint': '点击“检测 NPU”将运行 flm validate --json 检查驱动与硬件就绪状态。',
+      'dash.npuLoad': 'NPU 实时利用率',
+      'dash.gpuLoad': 'iGPU 实时利用率',
+      'dash.memory': '系统可用内存 / 队列',
+      'dash.npuShared': 'NPU 共享内存',
+      'dash.diskFree': '模型盘可用空间',
+      'dash.loadedModels': '当前已加载模型 (/api/ps)',
+      'dash.quickInstalled': '本机已安装模型',
+      'dash.manageAll': '管理全部 →',
+      'dash.noLoaded': '当前没有常驻显存/内存中的模型（服务启动并收到请求后显示）。',
+      'dash.noInstalled': '尚未下载任何模型，请前往“模型库”挑选并下载。',
+      'dash.idleTelemetry': '启动推理服务后自动采集实时负载',
+      'dash.activeQueued': '进行中 {active} · 排队 {queued}',
+      'models.installed': '已安装',
+      'models.all': '全部',
+      'models.notInstalled': '未安装',
+      'models.capAll': '全部',
+      'models.searchPlaceholder': '搜索模型名称、家族或能力…',
+      'models.selectHint': '在左侧选择一个模型查看详情与操作',
+      'models.family': '模型家族',
+      'models.params': '参数规模',
+      'models.quant': '量化精度',
+      'models.ctx': '默认上下文',
+      'models.size': '磁盘大小',
+      'models.backend': '执行后端',
+      'models.useModelscope': '使用 ModelScope 镜像下载 (--modelscope)',
+      'models.forceRedownload': '强制重新下载 (--force)',
+      'models.download': '下载模型',
+      'models.redownload': '重新下载 / 校验更新',
+      'models.cancelDownload': '取消下载',
+      'models.serveThis': '启动服务',
+      'models.chatThis': '立即对话',
+      'models.dryRun': '预览下载',
+      'models.check': '校验文件',
+      'models.remove': '移除本地模型',
+      'models.noMatch': '当前筛选条件下没有匹配的模型。',
+      'models.confirmRemoveTitle': '移除本地模型',
+      'models.confirmRemoveMsg': '确定从本机模型目录删除 {tag} 吗？删除后如需使用需要重新下载。',
+      'models.pullStarted': '已开始下载 {tag}',
+      'models.pullDoneOk': '模型 {tag} 下载完成！',
+      'models.pullDoneFail': '模型 {tag} 下载未完成（退出码 {code}），请查看实时日志。',
+      'models.removed': '已移除模型 {tag}',
+      'models.verifying': '正在校验文件哈希…',
+      'server.runtimeStatus': '运行状态',
+      'server.start': '启动服务',
+      'server.restart': '应用并重启',
+      'server.stop': '停止服务',
+      'server.stopped': '服务已停止',
+      'server.starting': '正在启动服务…',
+      'server.running': '服务运行中',
+      'server.external': '外部服务运行中',
+      'server.modelAndPerf': '模型与 NPU 性能',
+      'server.useLocalDir': '加载本地模型目录 (--model-dir)',
+      'server.initialModel': '默认初始模型',
+      'server.initialModelAuto': '（按需自动加载 / On-demand）',
+      'server.initialModelHelp': '留空为按需自动加载模式，外部客户端请求任意模型时自动切换。',
+      'server.localDirPath': '本地模型目录',
+      'server.localFamily': '模型家族 (--family)',
+      'server.xclbinFolder': 'XCLBIN 目录 (可选)',
+      'server.powerMode': 'NPU 功耗模式 (--pmode)',
+      'server.ctxLen': '上下文长度 (--ctx-len)',
+      'server.ctxAuto': '模型默认',
+      'server.custom': '自定义…',
+      'server.maxLoaded': '最大常驻模型数',
+      'server.maxLoaded1': '1 (单模型)',
+      'server.maxLoaded2': '2 (NPU + iGPU 并行)',
+      'server.preemption': '允许高优先级任务抢占 NPU (--preemption 1)',
+      'server.networkAndAdvanced': '网络与伴生引擎',
+      'server.host': '监听地址 (--host)',
+      'server.port': '端口 (--port)',
+      'server.cors': '启用 CORS 跨域头',
+      'server.corsOrigins': '额外允许的来源 (--cors-origins，可选)',
+      'server.companionAndCache': '高级选项：伴生模型与 Prefix Cache',
+      'server.asrModel': '语音识别模型 (--asr)',
+      'server.embedModel': '向量嵌入模型 (--embed)',
+      'server.none': '不启用',
+      'server.prefixSlots': 'Prefix Cache 槽位 (-1 默认)',
+      'server.prefixMb': 'Prefix Cache 内存 MiB (-1 默认)',
+      'server.socketConn': '最大连接数 (0 默认)',
+      'server.npuQueue': 'NPU 请求队列上限 (0 默认)',
+      'server.endpoints': '兼容接口地址（点击复制）',
+      'pmode.powersaver': '节能',
+      'pmode.balanced': '平衡',
+      'pmode.performance': '性能',
+      'pmode.turbo': '极速',
+      'chat.model': '模型',
+      'chat.systemPrompt': '系统提示词',
+      'chat.temp': '温度',
+      'chat.maxTokens': '最大长度',
+      'chat.clear': '清空对话',
+      'chat.sysPlaceholder': '输入可选的 System Prompt，例如：你是一个严谨的本地 AI 助手…',
+      'chat.serverOffline': '本地推理服务尚未启动，启动后即可直接对话测试。',
+      'chat.startNow': '立即启动服务',
+      'chat.welcomeTitle': 'FastFlowLM 本地对话测试台',
+      'chat.welcomeSub': '直连本机 NPU / iGPU 推理服务，实时查看思考过程、首字延迟与生成速度。',
+      'chat.inputPlaceholder': '输入消息… (Enter 发送，Shift+Enter 换行)',
+      'chat.send': '发送',
+      'chat.stop': '停止生成',
+      'chat.thinking': '思考过程',
+      'chat.noModelSelected': '请先选择或下载一个对话模型。',
+      'logs.all': '全部',
+      'logs.serve': '服务',
+      'logs.pull': '下载',
+      'logs.system': '系统',
+      'logs.searchPlaceholder': '过滤日志关键字…',
+      'logs.autoScroll': '自动滚动',
+      'logs.export': '导出 .log',
+      'logs.clear': '清空',
+      'logs.exported': '日志已导出到 {path}',
+      'settings.appearanceAndApp': '外观与桌面行为',
+      'settings.theme': '界面主题',
+      'settings.themeSystem': '跟随系统',
+      'settings.themeLight': '浅色',
+      'settings.themeDark': '深色',
+      'settings.language': '界面语言',
+      'settings.closeToTray': '关闭窗口时最小化到系统托盘',
+      'settings.closeToTraySub': '保持 FastFlowLM 服务在后台持续运行，不中断外部客户端连接。',
+      'settings.autoStartWin': '开机自动启动 FastFlowLM（最小化到托盘）',
+      'settings.autoStartWinSub': '写入当前用户 Windows 启动项，登录桌面后静默驻留托盘。',
+      'settings.autoStartServer': '启动桌面端时自动拉起本地服务',
+      'settings.autoStartServerSub': '使用已保存的服务配置自动运行 flm serve。',
+      'settings.preferModelscope': '默认优先使用 ModelScope 镜像下载',
+      'settings.preferModelscopeSub': '适合国内网络环境，加速模型权重拉取。',
+      'settings.flmEnv': 'FastFlowLM 系统环境',
+      'settings.flmExe': 'flm.exe 路径',
+      'settings.pathStatus': '命令行 PATH 状态',
+      'settings.inPath': '已加入 PATH',
+      'settings.notInPath': '未在 PATH 中',
+      'settings.addToPath': '加入 PATH',
+      'settings.addedToPath': '已将 FastFlowLM 目录加入用户 PATH（新开终端生效）',
+      'settings.modelPath': '模型存储目录 (FLM_MODEL_PATH)',
+      'settings.openFolder': '打开',
+      'settings.defaultPort': '默认服务端口 (FLM_SERVE_PORT)',
+      'settings.saveEnv': '保存环境配置',
+      'settings.envSaved': '环境配置已保存，并已同步到系统环境变量。',
+      'settings.openTerminal': '打开 flm 命令行终端',
+      'settings.docs': '官方文档',
+      'settings.quitApp': '完全退出 FastFlowLM',
+      'settings.diskFmt': '所在磁盘可用 {free} / 共 {total}',
+    },
+    en: {
+      'nav.dashboard': 'Dashboard',
+      'nav.models': 'Models',
+      'nav.server': 'Server',
+      'nav.chat': 'Playground',
+      'nav.logs': 'Live Logs',
+      'nav.settings': 'Settings',
+      'common.refresh': 'Refresh',
+      'common.copy': 'Copy',
+      'common.copied': 'Copied to clipboard',
+      'common.browse': 'Browse…',
+      'common.cancel': 'Cancel',
+      'common.confirm': 'Confirm',
+      'common.flmMissing': 'flm.exe was not found. Please install FastFlowLM or check Settings.',
+      'dash.engineTitle': 'Local Inference Server',
+      'dash.goChat': 'Playground',
+      'dash.version': 'Engine Version',
+      'dash.endpoint': 'API Endpoint (OpenAI / Ollama)',
+      'dash.powerMode': 'Power Mode',
+      'dash.modelDir': 'Model Directory',
+      'dash.npuTitle': 'NPU Stack Health',
+      'dash.npuUnchecked': 'Not Checked Yet',
+      'dash.npuReady': 'NPU Stack Ready',
+      'dash.npuNotReady': 'NPU Not Ready / Not Found',
+      'dash.npuChecking': 'Running flm validate…',
+      'dash.checkNpu': 'Check NPU',
+      'dash.npuHint': 'Click Check NPU to run flm validate --json and verify driver & hardware readiness.',
+      'dash.npuLoad': 'NPU Utilization',
+      'dash.gpuLoad': 'iGPU Utilization',
+      'dash.memory': 'Available RAM / Queue',
+      'dash.npuShared': 'NPU Shared Memory',
+      'dash.diskFree': 'Model Disk Free',
+      'dash.loadedModels': 'Loaded Models (/api/ps)',
+      'dash.quickInstalled': 'Installed Models',
+      'dash.manageAll': 'Manage all →',
+      'dash.noLoaded': 'No model currently resident in memory (populates once a request runs).',
+      'dash.noInstalled': 'No models downloaded yet. Open Models to browse and pull.',
+      'dash.idleTelemetry': 'Live telemetry activates while server is running',
+      'dash.activeQueued': 'Active {active} · Queued {queued}',
+      'models.installed': 'Installed',
+      'models.all': 'All',
+      'models.notInstalled': 'Not installed',
+      'models.capAll': 'All',
+      'models.searchPlaceholder': 'Search by tag, family, or capability…',
+      'models.selectHint': 'Select a model on the left to inspect or manage it',
+      'models.family': 'Family',
+      'models.params': 'Parameters',
+      'models.quant': 'Quantization',
+      'models.ctx': 'Default Context',
+      'models.size': 'Disk Size',
+      'models.backend': 'Backend',
+      'models.useModelscope': 'Download from ModelScope mirror (--modelscope)',
+      'models.forceRedownload': 'Force re-download (--force)',
+      'models.download': 'Download Model',
+      'models.redownload': 'Re-download / Update',
+      'models.cancelDownload': 'Cancel Download',
+      'models.serveThis': 'Serve Model',
+      'models.chatThis': 'Chat Now',
+      'models.dryRun': 'Preview Pull',
+      'models.check': 'Verify Files',
+      'models.remove': 'Remove Local Model',
+      'models.noMatch': 'No models match the current filter.',
+      'models.confirmRemoveTitle': 'Remove Local Model',
+      'models.confirmRemoveMsg': 'Remove {tag} from local model storage? You will need to download it again to use it.',
+      'models.pullStarted': 'Started downloading {tag}',
+      'models.pullDoneOk': 'Model {tag} downloaded successfully!',
+      'models.pullDoneFail': 'Download for {tag} exited with code {code}. See Live Logs.',
+      'models.removed': 'Removed model {tag}',
+      'models.verifying': 'Verifying file integrity…',
+      'server.runtimeStatus': 'Runtime Status',
+      'server.start': 'Start Server',
+      'server.restart': 'Apply & Restart',
+      'server.stop': 'Stop Server',
+      'server.stopped': 'Server Stopped',
+      'server.starting': 'Starting Server…',
+      'server.running': 'Server Running',
+      'server.external': 'External Server Running',
+      'server.modelAndPerf': 'Model & NPU Performance',
+      'server.useLocalDir': 'Load local model folder (--model-dir)',
+      'server.initialModel': 'Initial Model',
+      'server.initialModelAuto': '(On-demand automatic loading)',
+      'server.initialModelHelp': 'Leave blank to load models automatically when an API client requests them.',
+      'server.localDirPath': 'Local Model Folder',
+      'server.localFamily': 'Model Family (--family)',
+      'server.xclbinFolder': 'XCLBIN Folder (optional)',
+      'server.powerMode': 'NPU Power Mode (--pmode)',
+      'server.ctxLen': 'Context Length (--ctx-len)',
+      'server.ctxAuto': 'Model Default',
+      'server.custom': 'Custom…',
+      'server.maxLoaded': 'Max Loaded Models',
+      'server.maxLoaded1': '1 (Single model)',
+      'server.maxLoaded2': '2 (NPU + iGPU concurrent)',
+      'server.preemption': 'Allow high-priority preemption (--preemption 1)',
+      'server.networkAndAdvanced': 'Network & Companion Engines',
+      'server.host': 'Bind Host (--host)',
+      'server.port': 'Port (--port)',
+      'server.cors': 'Enable CORS headers',
+      'server.corsOrigins': 'Additional CORS origins (--cors-origins, optional)',
+      'server.companionAndCache': 'Advanced: Companion Models & Prefix Cache',
+      'server.asrModel': 'ASR Model (--asr)',
+      'server.embedModel': 'Embedding Model (--embed)',
+      'server.none': 'Disabled',
+      'server.prefixSlots': 'Prefix Cache Slots (-1 default)',
+      'server.prefixMb': 'Prefix Cache Memory MiB (-1 default)',
+      'server.socketConn': 'Max Connections (0 default)',
+      'server.npuQueue': 'NPU Queue Length (0 default)',
+      'server.endpoints': 'Compatible Endpoints (click to copy)',
+      'pmode.powersaver': 'Power Saver',
+      'pmode.balanced': 'Balanced',
+      'pmode.performance': 'Performance',
+      'pmode.turbo': 'Turbo',
+      'chat.model': 'Model',
+      'chat.systemPrompt': 'System Prompt',
+      'chat.temp': 'Temp',
+      'chat.maxTokens': 'Max Tokens',
+      'chat.clear': 'Clear',
+      'chat.sysPlaceholder': 'Optional system prompt, e.g. You are a concise local AI assistant…',
+      'chat.serverOffline': 'The local inference server is stopped. Start it to begin chatting.',
+      'chat.startNow': 'Start Server Now',
+      'chat.welcomeTitle': 'FastFlowLM Local Playground',
+      'chat.welcomeSub': 'Direct streaming chat with your local Ryzen AI NPU / iGPU server, with reasoning & speed metrics.',
+      'chat.inputPlaceholder': 'Type a message… (Enter to send, Shift+Enter for newline)',
+      'chat.send': 'Send',
+      'chat.stop': 'Stop',
+      'chat.thinking': 'Reasoning',
+      'chat.noModelSelected': 'Please select or download a chat model first.',
+      'logs.all': 'All',
+      'logs.serve': 'Server',
+      'logs.pull': 'Downloads',
+      'logs.system': 'System',
+      'logs.searchPlaceholder': 'Filter log lines…',
+      'logs.autoScroll': 'Auto-scroll',
+      'logs.export': 'Export .log',
+      'logs.clear': 'Clear',
+      'logs.exported': 'Logs exported to {path}',
+      'settings.appearanceAndApp': 'Appearance & Desktop Behavior',
+      'settings.theme': 'Theme',
+      'settings.themeSystem': 'System',
+      'settings.themeLight': 'Light',
+      'settings.themeDark': 'Dark',
+      'settings.language': 'Language',
+      'settings.closeToTray': 'Minimize to system tray when closing window',
+      'settings.closeToTraySub': 'Keep FastFlowLM running in the background without disconnecting API clients.',
+      'settings.autoStartWin': 'Launch FastFlowLM at Windows startup (minimized)',
+      'settings.autoStartWinSub': 'Adds a per-user startup entry to start silently in the system tray.',
+      'settings.autoStartServer': 'Auto-start local server on app launch',
+      'settings.autoStartServerSub': 'Automatically launches flm serve using your saved server settings.',
+      'settings.preferModelscope': 'Prefer ModelScope mirror by default',
+      'settings.preferModelscopeSub': 'Recommended for faster model downloads in China.',
+      'settings.flmEnv': 'FastFlowLM System Environment',
+      'settings.flmExe': 'flm.exe Path',
+      'settings.pathStatus': 'CLI PATH Status',
+      'settings.inPath': 'In PATH',
+      'settings.notInPath': 'Not in PATH',
+      'settings.addToPath': 'Add to PATH',
+      'settings.addedToPath': 'Added FastFlowLM folder to user PATH (open a new terminal to use flm)',
+      'settings.modelPath': 'Model Storage Directory (FLM_MODEL_PATH)',
+      'settings.openFolder': 'Open',
+      'settings.defaultPort': 'Default Server Port (FLM_SERVE_PORT)',
+      'settings.saveEnv': 'Save Environment',
+      'settings.envSaved': 'Environment variables saved and broadcast to Windows.',
+      'settings.openTerminal': 'Open flm Terminal',
+      'settings.docs': 'Documentation',
+      'settings.quitApp': 'Quit FastFlowLM Completely',
+      'settings.diskFmt': '{free} free of {total}',
+    },
+  };
+
+  // ---- Application State ----
+  const state = {
+    view: 'dashboard',
+    lang: 'zh',
+    theme: 'system',
+    systemDark: false,
+    settings: null,
+    env: null,
+    version: '',
+    models: [],
+    modelFilter: 'installed',
+    modelCap: 'all',
+    modelSearch: '',
+    selectedTag: null,
+    server: { mode: 'stopped', running: false, starting: false, port: 52625, host: '127.0.0.1', baseUrl: 'http://127.0.0.1:52625' },
+    pull: { active: false, tag: '', progress: {} },
+    lastValidate: null,
+    logs: [],
+    logFilter: 'all',
+    logSearch: '',
+    npuHistory: [],
+    gpuHistory: [],
+    chatHistory: [],
+    chatStreaming: false,
+    activeStreamId: 0,
+  };
+
+  // ---- WebView2 JSON-RPC Bridge ----
+  let rpcSeq = 1;
+  const pendingRpc = new Map();
+
+  function rpc(action, payload = {}) {
+    return new Promise((resolve, reject) => {
+      if (!window.chrome || !window.chrome.webview) {
+        reject(new Error('WebView2 bridge unavailable'));
+        return;
+      }
+      const id = rpcSeq++;
+      pendingRpc.set(id, { resolve, reject });
+      window.chrome.webview.postMessage({ id, action, payload });
+    });
+  }
+
+  if (window.chrome && window.chrome.webview) {
+    window.chrome.webview.addEventListener('message', (ev) => {
+      const msg = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if (!msg) return;
+      if (msg.type === 'response') {
+        const entry = pendingRpc.get(msg.id);
+        if (entry) {
+          pendingRpc.delete(msg.id);
+          if (msg.ok) entry.resolve(msg.data);
+          else entry.reject(new Error(msg.error?.message || 'Operation failed'));
+        }
+      } else if (msg.type === 'event') {
+        handleBackendEvent(msg.event, msg.data);
+      }
+    });
+  }
+
+  // ---- Helpers ----
+  const $ = (id) => document.getElementById(id);
+
+  function t(key, vars = null) {
+    const dict = I18N[state.lang] || I18N.en;
+    let str = dict[key] ?? I18N.en[key] ?? key;
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        str = str.replaceAll(`{${k}}`, String(v));
+      }
+    }
+    return str;
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+    let i = 0;
+    let val = bytes;
+    while (val >= 1024 && i < units.length - 1) {
+      val /= 1024;
+      i++;
+    }
+    return `${val >= 100 || i === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[i]}`;
+  }
+
+  function toast(message, kind = 'info') {
+    const el = document.createElement('div');
+    el.className = `toast ${kind}`;
+    el.textContent = message;
+    $('toastStack').appendChild(el);
+    setTimeout(() => el.remove(), 3400);
+  }
+
+  function copyText(text) {
+    if (!text) return;
+    navigator.clipboard?.writeText(text).then(() => toast(t('common.copied'), 'success')).catch(() => {});
+  }
+
+  function showConfirmModal(title, message) {
+    return new Promise((resolve) => {
+      $('modalTitle').textContent = title;
+      $('modalMessage').textContent = message;
+      $('modalBackdrop').classList.remove('hidden');
+      const cleanup = (ans) => {
+        $('modalBackdrop').classList.add('hidden');
+        $('modalConfirmBtn').onclick = null;
+        $('modalCancelBtn').onclick = null;
+        resolve(ans);
+      };
+      $('modalConfirmBtn').onclick = () => cleanup(true);
+      $('modalCancelBtn').onclick = () => cleanup(false);
+    });
+  }
+
+  // ---- Theme & Language ----
+  function applyTheme(themeChoice, effectiveDark) {
+    state.theme = themeChoice;
+    const isDark = typeof effectiveDark === 'boolean'
+      ? effectiveDark
+      : (themeChoice === 'dark' || (themeChoice === 'system' && state.systemDark));
+    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+
+    document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.themeChoice === themeChoice);
+    });
+  }
+
+  function applyLanguage(lang) {
+    state.lang = lang === 'en' ? 'en' : 'zh';
+    document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      el.placeholder = t(el.dataset.i18nPlaceholder);
+    });
+    document.querySelectorAll('[data-lang-choice]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.langChoice === state.lang);
+    });
+    updatePageTitle();
+    renderAll();
+  }
+
+  async function savePartialSettings(patch) {
+    try {
+      const res = await rpc('save_settings', patch);
+      state.settings = res.settings;
+      applyTheme(res.settings.theme, res.effectiveDark);
+      if (patch.language) applyLanguage(res.effectiveLanguage);
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  // ---- Navigation ----
+  function switchView(view) {
+    state.view = view;
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.view === view);
+    });
+    document.querySelectorAll('.view').forEach((sec) => {
+      sec.classList.toggle('active', sec.id === `view-${view}`);
+    });
+    updatePageTitle();
+    if (view === 'logs') scrollLogsToBottom();
+    if (view === 'models' && state.models.length === 0) refreshModels();
+  }
+
+  function updatePageTitle() {
+    $('pageTitle').textContent = t(`nav.${state.view}`);
+  }
+
+  // ---- Sparklines ----
+  function renderSparkline(svgEl, samples, strokeVar) {
+    const w = 240, h = 48;
+    const pts = samples.length > 0 ? samples : [0];
+    const maxPoints = 30;
+    const padded = pts.length < maxPoints ? Array(maxPoints - pts.length).fill(0).concat(pts) : pts.slice(-maxPoints);
+    const coords = padded.map((v, i) => {
+      const x = (i / (maxPoints - 1)) * w;
+      const clamped = Math.max(0, Math.min(100, Number(v) || 0));
+      const y = h - 4 - (clamped / 100) * (h - 8);
+      return [x, y];
+    });
+    const linePath = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+    const areaPath = `${linePath} L${w},${h} L0,${h} Z`;
+    svgEl.innerHTML = `
+      <path d="${areaPath}" fill="var(${strokeVar})" fill-opacity="0.14" />
+      <path d="${linePath}" fill="none" stroke="var(${strokeVar})" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    `;
+  }
+
+  // ---- Rendering: Dashboard & Server Chrome ----
+  function renderServerChrome() {
+    const s = state.server || {};
+    const mode = s.mode || 'stopped';
+    const running = mode === 'running' || mode === 'external';
+    const starting = mode === 'starting';
+
+    const statusText = mode === 'running'
+      ? t('server.running')
+      : mode === 'external'
+        ? t('server.external')
+        : starting
+          ? t('server.starting')
+          : t('server.stopped');
+
+    const dotClass = mode === 'running' ? 'running' : mode === 'external' ? 'external' : starting ? 'starting' : '';
+
+    // Rail
+    $('navServerDot').className = `status-dot ${dotClass}`;
+    $('railStatusDot').className = `status-dot ${dotClass}`;
+    $('railServerState').textContent = statusText;
+    const modelLabel = s.modelTag ? ` · ${s.modelTag}` : '';
+    $('railServerMeta').textContent = `:${s.port || 52625}${modelLabel}`;
+
+    const railBtn = $('railQuickToggle');
+    if (running || starting) {
+      railBtn.textContent = t('server.stop');
+      railBtn.className = 'btn btn-sm btn-danger flex-1';
+      railBtn.disabled = mode === 'external';
+    } else {
+      railBtn.textContent = t('server.start');
+      railBtn.className = 'btn btn-sm btn-primary flex-1';
+      railBtn.disabled = false;
+    }
+
+    // Topbar endpoint
+    const endpoint = `${s.baseUrl || `http://127.0.0.1:${s.port || 52625}`}/v1`;
+    $('topbarEndpoint').textContent = endpoint;
+
+    // Dashboard Hero
+    $('dashServerDot').className = `status-dot lg ${dotClass}`;
+    $('dashServerStatus').textContent = statusText;
+    $('dashModeBadge').classList.toggle('hidden', mode !== 'external');
+    $('dashStartBtn').classList.toggle('hidden', running || starting);
+    $('dashStopBtn').classList.toggle('hidden', !(running || starting) || mode === 'external');
+    $('dashVersion').textContent = state.version ? `v${state.version}` : '—';
+    $('dashEndpoint').textContent = endpoint;
+    $('dashPowerMode').textContent = s.powerMode || state.settings?.server?.powerMode || 'performance';
+    $('dashModelDir').textContent = state.env?.modelPath || '—';
+    $('railVersion').textContent = state.version ? `v${state.version} · Ryzen AI` : 'Ryzen AI';
+
+    // Server View Hero
+    $('srvStatusDot').className = `status-dot lg ${dotClass}`;
+    $('srvStatusHeading').textContent = statusText;
+    $('srvStartBtn').classList.toggle('hidden', running || starting);
+    $('srvRestartBtn').classList.toggle('hidden', !(running || starting) || mode === 'external');
+    $('srvStopBtn').classList.toggle('hidden', !(running || starting) || mode === 'external');
+
+    // Endpoints chips
+    const base = s.baseUrl || `http://127.0.0.1:${s.port || 52625}`;
+    const eps = [
+      `${base}/v1/chat/completions`,
+      `${base}/api/chat`,
+      `${base}/v1/messages`,
+      `${base}/v1/models`,
+      `${base}/v1/flm/devices`,
+      `${base}/health`,
+    ];
+    $('srvEndpointChips').innerHTML = eps.map((u) => `<span class="endpoint-chip" data-copy="${escapeHtml(u)}">${escapeHtml(u)}</span>`).join('');
+    $('srvEndpointChips').querySelectorAll('.endpoint-chip').forEach((el) => {
+      el.onclick = () => copyText(el.dataset.copy);
+    });
+
+    // Chat Offline Banner
+    $('chatOfflineBanner').classList.toggle('hidden', running);
+
+    renderTelemetry();
+    renderLoadedModels();
+  }
+
+  function renderTelemetry() {
+    const dev = state.server?.devices;
+    if (dev && Array.isArray(dev.devices)) {
+      const npu = dev.devices.find((d) => d.device === 'npu');
+      const gpu = dev.devices.find((d) => d.device === 'gpu');
+      const npuPct = npu && npu.utilization_percent != null ? Number(npu.utilization_percent) : null;
+      const gpuPct = gpu && gpu.utilization_percent != null ? Number(gpu.utilization_percent) : null;
+
+      $('metricNpuPct').textContent = npuPct !== null ? `${npuPct.toFixed(1)}%` : '—';
+      $('metricNpuName').textContent = npu?.name || 'AMD Ryzen AI NPU';
+      $('metricGpuPct').textContent = gpuPct !== null ? `${gpuPct.toFixed(1)}%` : '—';
+      $('metricGpuName').textContent = gpu?.name || 'AMD Radeon iGPU';
+      $('metricNpuMem').textContent = npu?.memory_shared_bytes != null ? formatBytes(npu.memory_shared_bytes) : '—';
+      $('metricAvailRam').textContent = dev.system_memory_available_bytes != null ? formatBytes(dev.system_memory_available_bytes) : '—';
+      const active = dev.server?.accelerator_busy ? 1 : 0;
+      const queued = dev.server?.queued_requests ?? 0;
+      $('metricQueueInfo').textContent = t('dash.activeQueued', { active, queued });
+    } else {
+      $('metricNpuPct').textContent = '—';
+      $('metricNpuName').textContent = t('dash.idleTelemetry');
+      $('metricGpuPct').textContent = '—';
+      $('metricGpuName').textContent = t('dash.idleTelemetry');
+      $('metricNpuMem').textContent = '—';
+      $('metricAvailRam').textContent = '—';
+      $('metricQueueInfo').textContent = t('dash.idleTelemetry');
+    }
+
+    if (state.env?.modelDiskFreeBytes) {
+      $('metricDiskFree').textContent = formatBytes(state.env.modelDiskFreeBytes);
+    }
+
+    renderSparkline($('sparkNpu'), state.npuHistory, '--ryzen');
+    renderSparkline($('sparkGpu'), state.gpuHistory, '--accent');
+  }
+
+  function renderLoadedModels() {
+    const ps = state.server?.ps;
+    const rawList = ps && Array.isArray(ps.models) ? ps.models : [];
+    const list = rawList.filter((m) => (m.name || m.model) !== 'model-faker');
+    $('dashLoadedCount').textContent = String(list.length);
+    const box = $('dashLoadedList');
+    if (list.length === 0) {
+      box.className = 'empty-block';
+      box.textContent = t('dash.noLoaded');
+      return;
+    }
+    box.className = 'quick-model-list';
+    box.innerHTML = list.map((m) => `
+      <div class="quick-model-row">
+        <div>
+          <div class="mono" style="font-weight:600">${escapeHtml(m.name || m.model || 'unknown')}</div>
+          <div class="muted" style="font-size:11.5px">${escapeHtml(m.details?.family || '')} ${m.details?.parameter_size ? '· ' + escapeHtml(m.details.parameter_size) : ''}</div>
+        </div>
+        <span class="pill pill-success">${m.size ? formatBytes(m.size) : 'Loaded'}</span>
+      </div>
+    `).join('');
+  }
+
+  function renderValidateCard() {
+    const v = state.lastValidate;
+    const chips = $('dashNpuChips');
+    if (!v) {
+      $('dashNpuHeadline').textContent = t('dash.npuUnchecked');
+      chips.innerHTML = '';
+      return;
+    }
+    const p = v.parsed || {};
+    const ready = Boolean(v.ok && p.ready !== false);
+    $('dashNpuHeadline').textContent = ready ? t('dash.npuReady') : t('dash.npuNotReady');
+
+    const items = [];
+    if (p.npu_platform) items.push(`<span class="pill pill-accent mono">${escapeHtml(p.npu_platform)}</span>`);
+    if (typeof p.amd_device_found === 'boolean') {
+      items.push(`<span class="pill ${p.amd_device_found ? 'pill-success' : 'pill-danger'}">NPU: ${p.amd_device_found ? 'Found' : 'Missing'}</span>`);
+    }
+    if (typeof p.npu_driver_ok === 'boolean') {
+      items.push(`<span class="pill ${p.npu_driver_ok ? 'pill-success' : 'pill-danger'}">Driver: ${p.npu_driver_ok ? 'OK' : 'Update Required'}</span>`);
+    }
+    chips.innerHTML = items.join('');
+    $('dashNpuHint').textContent = (v.raw || '').trim().slice(0, 260) || t('dash.npuHint');
+  }
+
+  // ---- Rendering: Models ----
+  function modelCaps(m) {
+    const caps = [];
+    if (m.vlm) caps.push('vlm');
+    if (m.asr || (Array.isArray(m.label) && m.label.includes('audio'))) caps.push('audio');
+    if (Array.isArray(m.label) && m.label.includes('embedding')) caps.push('embed');
+    if (Array.isArray(m.label) && m.label.includes('rerank')) caps.push('rerank');
+    if (m.details?.think) caps.push('think');
+    if (!caps.includes('audio') && !caps.includes('embed') && !caps.includes('rerank')) caps.push('chat');
+    return caps;
+  }
+
+  function renderModels() {
+    const installed = state.models.filter((m) => m.installed);
+    $('navInstalledBadge').textContent = String(installed.length);
+
+    // Dashboard Quick Installed
+    const quickBox = $('dashInstalledList');
+    if (installed.length === 0) {
+      quickBox.innerHTML = `<div class="empty-block">${escapeHtml(t('dash.noInstalled'))}</div>`;
+    } else {
+      quickBox.innerHTML = installed.slice(0, 6).map((m) => `
+        <div class="quick-model-row">
+          <div style="min-width:0">
+            <div class="mono truncate" style="font-weight:600">${escapeHtml(m.name)}</div>
+            <div class="muted" style="font-size:11.5px">${escapeHtml(m.details?.parameter_size || '')} · ${m.size ? formatBytes(m.size) : ''}</div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-xs btn-secondary" data-quick-serve="${escapeHtml(m.name)}">${escapeHtml(t('models.serveThis'))}</button>
+            <button class="btn btn-xs btn-primary" data-quick-chat="${escapeHtml(m.name)}">${escapeHtml(t('models.chatThis'))}</button>
+          </div>
+        </div>
+      `).join('');
+      quickBox.querySelectorAll('[data-quick-serve]').forEach((b) => {
+        b.onclick = () => quickServeModel(b.dataset.quickServe);
+      });
+      quickBox.querySelectorAll('[data-quick-chat]').forEach((b) => {
+        b.onclick = () => quickChatModel(b.dataset.quickChat);
+      });
+    }
+
+    // Filter list
+    const q = state.modelSearch.trim().toLowerCase();
+    const filtered = state.models.filter((m) => {
+      if (state.modelFilter === 'installed' && !m.installed) return false;
+      if (state.modelFilter === 'not-installed' && m.installed) return false;
+      if (state.modelCap !== 'all' && !modelCaps(m).includes(state.modelCap)) return false;
+      if (q) {
+        const hay = `${m.name} ${m.details?.family || ''} ${m.backend || ''} ${(m.label || []).join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const container = $('modelListContainer');
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="empty-block">${escapeHtml(t('models.noMatch'))}</div>`;
+    } else {
+      container.innerHTML = filtered.map((m) => {
+        const selected = m.name === state.selectedTag;
+        const pullingThis = state.pull.active && state.pull.tag === m.name;
+        const pills = [];
+        if (m.vlm) pills.push('<span class="pill pill-accent">Vision</span>');
+        if (m.asr) pills.push('<span class="pill pill-warning">Audio</span>');
+        if (m.details?.think) pills.push('<span class="pill pill-ryzen">Think</span>');
+        if (m.backend && m.backend.includes('oga')) pills.push('<span class="pill pill-muted">iGPU</span>');
+        return `
+          <div class="model-row ${selected ? 'selected' : ''}" data-tag="${escapeHtml(m.name)}">
+            <div class="model-row-main">
+              <div class="model-row-name mono">${escapeHtml(m.name)}</div>
+              <div class="model-row-sub">
+                <span>${escapeHtml(m.details?.parameter_size || '—')}</span>
+                <span>·</span>
+                <span>${escapeHtml(m.details?.quantization_level || '—')}</span>
+                <span>·</span>
+                <span class="mono">${m.size ? formatBytes(m.size) : '—'}</span>
+                ${pills.join('')}
+              </div>
+            </div>
+            <div class="model-row-right">
+              ${pullingThis
+                ? `<span class="pill pill-accent mono">${(state.pull.progress?.percent || 0).toFixed(0)}%</span>`
+                : m.installed
+                  ? `<span class="pill pill-success">${escapeHtml(t('models.installed'))}</span>`
+                  : `<span class="pill pill-muted">${escapeHtml(t('models.notInstalled'))}</span>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+      container.querySelectorAll('.model-row').forEach((row) => {
+        row.onclick = () => {
+          state.selectedTag = row.dataset.tag;
+          $('inspOutput').classList.add('hidden');
+          renderModels();
+        };
+      });
+    }
+
+    renderModelInspector();
+    populateModelSelects();
+  }
+
+  function renderModelInspector() {
+    const model = state.models.find((m) => m.name === state.selectedTag);
+    if (!model) {
+      $('inspectorEmpty').classList.remove('hidden');
+      $('inspectorBody').classList.add('hidden');
+      return;
+    }
+    $('inspectorEmpty').classList.add('hidden');
+    $('inspectorBody').classList.remove('hidden');
+
+    $('inspTag').textContent = model.name;
+    const pill = $('inspStatusPill');
+    pill.textContent = model.installed ? t('models.installed') : t('models.notInstalled');
+    pill.className = `pill ${model.installed ? 'pill-success' : 'pill-muted'}`;
+
+    const badges = [];
+    if (model.vlm) badges.push('<span class="pill pill-accent">Vision</span>');
+    if (model.asr) badges.push('<span class="pill pill-warning">ASR / Audio</span>');
+    if (model.details?.think) badges.push('<span class="pill pill-ryzen">Reasoning</span>');
+    if (Array.isArray(model.label)) {
+      model.label.forEach((lbl) => badges.push(`<span class="pill pill-muted">${escapeHtml(lbl)}</span>`));
+    }
+    $('inspBadges').innerHTML = badges.join('');
+
+    $('inspFamily').textContent = model.details?.family || '—';
+    $('inspParams').textContent = model.details?.parameter_size || '—';
+    $('inspQuant').textContent = model.details?.quantization_level || '—';
+    $('inspCtx').textContent = model.default_context_length ? Number(model.default_context_length).toLocaleString() : '—';
+    $('inspSize').textContent = model.size ? formatBytes(model.size) : '—';
+    $('inspBackend').textContent = model.backend || 'flm';
+
+    const pullingThis = state.pull.active && state.pull.tag === model.name;
+    $('inspDownloadBtn').classList.toggle('hidden', pullingThis);
+    $('inspDownloadBtn').textContent = model.installed ? t('models.redownload') : t('models.download');
+    $('inspCancelBtn').classList.toggle('hidden', !pullingThis);
+    $('inspRemoveBtn').classList.toggle('hidden', !model.installed);
+  }
+
+  function populateModelSelects() {
+    const srvSel = $('srvModelSelect');
+    const prevSrv = srvSel.value || state.settings?.server?.modelTag || '';
+    const installed = state.models.filter((m) => m.installed);
+    const allChat = state.models.filter((m) => modelCaps(m).includes('chat'));
+
+    const srvOptions = [`<option value="">${escapeHtml(t('server.initialModelAuto'))}</option>`];
+    const ordered = [...installed, ...allChat.filter((m) => !m.installed)];
+    const seen = new Set();
+    for (const m of ordered) {
+      if (seen.has(m.name)) continue;
+      seen.add(m.name);
+      const mark = m.installed ? '✓ ' : '';
+      srvOptions.push(`<option value="${escapeHtml(m.name)}">${mark}${escapeHtml(m.name)}</option>`);
+    }
+    srvSel.innerHTML = srvOptions.join('');
+    srvSel.value = seen.has(prevSrv) ? prevSrv : '';
+
+    // ASR & Embed companion selects
+    const asrModels = state.models.filter((m) => m.asr || (m.label || []).includes('audio'));
+    const embedModels = state.models.filter((m) => (m.label || []).includes('embedding'));
+
+    const fillOptional = (el, list, current) => {
+      const opts = [`<option value="">${escapeHtml(t('server.none'))}</option>`];
+      for (const m of list) {
+        opts.push(`<option value="${escapeHtml(m.name)}">${m.installed ? '✓ ' : ''}${escapeHtml(m.name)}</option>`);
+      }
+      el.innerHTML = opts.join('');
+      el.value = current || '';
+    };
+    fillOptional($('srvAsrTag'), asrModels, state.settings?.server?.asrTag);
+    fillOptional($('srvEmbedTag'), embedModels, state.settings?.server?.embedTag);
+
+    // Chat model selector
+    const chatSel = $('chatModelSelect');
+    const prevChat = chatSel.value || state.server?.modelTag || '';
+    const chatCandidates = [...installed.filter((m) => modelCaps(m).includes('chat')), ...allChat.filter((m) => !m.installed)];
+    const chatOpts = chatCandidates.map((m) => `<option value="${escapeHtml(m.name)}">${m.installed ? '✓ ' : ''}${escapeHtml(m.name)}</option>`);
+    chatSel.innerHTML = chatOpts.join('');
+    if (prevChat && chatCandidates.some((m) => m.name === prevChat)) {
+      chatSel.value = prevChat;
+    } else if (chatCandidates.length > 0) {
+      chatSel.value = chatCandidates[0].name;
+    }
+  }
+
+  // ---- Pull Banner ----
+  function renderPullBanner() {
+    const banner = $('globalPullBanner');
+    if (!state.pull.active) {
+      banner.classList.add('hidden');
+      return;
+    }
+    banner.classList.remove('hidden');
+    const p = state.pull.progress || {};
+    $('pullBannerTag').textContent = state.pull.tag || '';
+    if (p.event === 'verifying') {
+      $('pullBannerFile').textContent = `${t('models.verifying')} (${p.file || ''})`;
+    } else if (p.file) {
+      const idx = p.totalFiles ? `[${p.index}/${p.totalFiles}] ` : '';
+      $('pullBannerFile').textContent = `${idx}${p.file}`;
+    } else {
+      $('pullBannerFile').textContent = 'Connecting…';
+    }
+    const pct = Math.max(0, Math.min(100, Number(p.percent) || 0));
+    $('pullBannerPct').textContent = `${pct.toFixed(1)}%`;
+    $('pullBannerFill').style.width = `${pct.toFixed(1)}%`;
+    $('pullBannerBytes').textContent = p.overallBytesTotal
+      ? `${formatBytes(p.overallBytesDone || 0)} / ${formatBytes(p.overallBytesTotal)}`
+      : `${formatBytes(p.fileBytesDone || 0)} / ${formatBytes(p.fileBytesTotal || 0)}`;
+    $('pullBannerSpeed').textContent = p.speedBps > 0 ? `${formatBytes(p.speedBps)}/s` : '—';
+  }
+
+  // ---- Server Form Helpers ----
+  function loadServerForm(cfg) {
+    if (!cfg) return;
+    $('srvUseLocalDir').checked = Boolean(cfg.useLocalDir);
+    $('srvCatalogModelBlock').classList.toggle('hidden', Boolean(cfg.useLocalDir));
+    $('srvLocalDirBlock').classList.toggle('hidden', !cfg.useLocalDir);
+    $('srvModelDir').value = cfg.modelDir || '';
+    $('srvFamily').value = cfg.family || '';
+    $('srvXclbin').value = cfg.xclbinFolder || '';
+    $('srvModelSelect').value = cfg.modelTag || '';
+
+    const pmode = cfg.powerMode || 'performance';
+    $('srvPmodeGroup').querySelectorAll('.seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.pmode === pmode);
+    });
+
+    const presets = ['0', '4096', '8192', '16384', '32768', '65536', '131072'];
+    const ctxStr = String(cfg.ctxLen || 0);
+    if (presets.includes(ctxStr)) {
+      $('srvCtxLenPreset').value = ctxStr;
+      $('srvCtxLenCustom').classList.add('hidden');
+    } else {
+      $('srvCtxLenPreset').value = 'custom';
+      $('srvCtxLenCustom').value = ctxStr;
+      $('srvCtxLenCustom').classList.remove('hidden');
+    }
+
+    $('srvMaxLoaded').value = String(cfg.maxLoadedModels || 1);
+    $('srvPreemption').checked = Boolean(cfg.preemption);
+    $('srvHostPreset').value = cfg.host === '0.0.0.0' ? '0.0.0.0' : '127.0.0.1';
+    $('srvPort').value = String(cfg.port || 52625);
+    $('srvCors').checked = cfg.cors !== false;
+    $('srvCorsOrigins').value = cfg.corsOrigins || '';
+    $('srvAsrTag').value = cfg.asrTag || '';
+    $('srvEmbedTag').value = cfg.embedTag || '';
+    $('srvPrefixSlots').value = String(cfg.prefixSlots ?? -1);
+    $('srvPrefixMb').value = String(cfg.prefixCacheMb ?? -1);
+    $('srvSocket').value = String(cfg.socketConnections || 0);
+    $('srvQueue').value = String(cfg.npuQueueLen || 0);
+
+    updateServeCmdPreview();
+  }
+
+  function readServerForm() {
+    const activePmode = $('srvPmodeGroup').querySelector('.seg-btn.active')?.dataset.pmode || 'performance';
+    const ctxPreset = $('srvCtxLenPreset').value;
+    const ctxLen = ctxPreset === 'custom'
+      ? Math.max(0, parseInt($('srvCtxLenCustom').value, 10) || 0)
+      : parseInt(ctxPreset, 10) || 0;
+
+    return {
+      modelTag: $('srvModelSelect').value || '',
+      useLocalDir: $('srvUseLocalDir').checked,
+      modelDir: $('srvModelDir').value.trim(),
+      family: $('srvFamily').value.trim(),
+      xclbinFolder: $('srvXclbin').value.trim(),
+      host: $('srvHostPreset').value || '127.0.0.1',
+      port: parseInt($('srvPort').value, 10) || 52625,
+      powerMode: activePmode,
+      ctxLen,
+      maxLoadedModels: parseInt($('srvMaxLoaded').value, 10) || 1,
+      cors: $('srvCors').checked,
+      corsOrigins: $('srvCorsOrigins').value.trim(),
+      preemption: $('srvPreemption').checked,
+      asrTag: $('srvAsrTag').value || '',
+      embedTag: $('srvEmbedTag').value || '',
+      decisionTag: state.settings?.server?.decisionTag || '',
+      prefixSlots: parseInt($('srvPrefixSlots').value, 10),
+      prefixCacheMb: parseInt($('srvPrefixMb').value, 10),
+      socketConnections: parseInt($('srvSocket').value, 10) || 0,
+      npuQueueLen: parseInt($('srvQueue').value, 10) || 0,
+    };
+  }
+
+  async function updateServeCmdPreview() {
+    const cfg = readServerForm();
+    try {
+      const res = await rpc('preview_serve_cmd', cfg);
+      $('srvCmdPreview').textContent = res.command;
+    } catch (e) {
+      $('srvCmdPreview').textContent = `⚠ ${e.message}`;
+    }
+  }
+
+  // ---- Logs ----
+  function renderLogs() {
+    const q = state.logSearch.trim().toLowerCase();
+    const filtered = state.logs.filter((entry) => {
+      if (state.logFilter !== 'all' && entry.source !== state.logFilter) return false;
+      if (q && !entry.text.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const term = $('logTerminal');
+    term.innerHTML = filtered.slice(-1500).map((entry) => `
+      <div class="log-line"><span class="log-tag ${escapeHtml(entry.source)}">[${escapeHtml(entry.source)}]</span>${escapeHtml(entry.text)}</div>
+    `).join('');
+    scrollLogsToBottom();
+  }
+
+  function appendLogEntry(entry) {
+    state.logs.push(entry);
+    if (state.logs.length > 5000) state.logs.shift();
+    if (state.logFilter !== 'all' && entry.source !== state.logFilter) return;
+    if (state.logSearch && !entry.text.toLowerCase().includes(state.logSearch.toLowerCase())) return;
+    const term = $('logTerminal');
+    const div = document.createElement('div');
+    div.className = 'log-line';
+    div.innerHTML = `<span class="log-tag ${escapeHtml(entry.source)}">[${escapeHtml(entry.source)}]</span>${escapeHtml(entry.text)}`;
+    term.appendChild(div);
+    while (term.childElementCount > 1500) term.firstElementChild.remove();
+    scrollLogsToBottom();
+  }
+
+  function scrollLogsToBottom() {
+    if ($('logAutoScroll').checked) {
+      const term = $('logTerminal');
+      term.scrollTop = term.scrollHeight;
+    }
+  }
+
+  // ---- Settings View ----
+  function renderSettings() {
+    const s = state.settings;
+    const e = state.env;
+    if (s) {
+      $('setCloseToTray').checked = s.closeToTray !== false;
+      $('setAutoStartServer').checked = Boolean(s.autoStartServer);
+      $('setPreferModelscope').checked = Boolean(s.preferModelscope);
+      $('inspModelscope').checked = Boolean(s.preferModelscope);
+      $('chatSysPromptInput').value = s.chat?.systemPrompt || '';
+      $('chatTemp').value = String(s.chat?.temperature ?? 0.7);
+      $('chatTempVal').textContent = String(s.chat?.temperature ?? 0.7);
+      $('chatMaxTokens').value = String(s.chat?.maxTokens ?? 2048);
+    }
+    if (e) {
+      $('setAutoStartWin').checked = Boolean(e.autoStartEnabled);
+      $('setFlmPath').textContent = e.flmExePath || '—';
+      $('missingFlmBanner').classList.toggle('hidden', Boolean(e.flmExePath));
+
+      const pathBadge = $('setPathBadge');
+      pathBadge.textContent = e.inPath ? t('settings.inPath') : t('settings.notInPath');
+      pathBadge.className = `pill ${e.inPath ? 'pill-success' : 'pill-warning'}`;
+      $('setAddPathBtn').classList.toggle('hidden', Boolean(e.inPath || !e.flmExePath));
+
+      $('setModelPath').value = e.modelPath || '';
+      $('setDefaultPort').value = String(e.defaultPort || 52625);
+      if (e.modelDiskTotalBytes > 0) {
+        $('setDiskInfo').textContent = t('settings.diskFmt', {
+          free: formatBytes(e.modelDiskFreeBytes),
+          total: formatBytes(e.modelDiskTotalBytes),
+        });
+      }
+    }
+  }
+
+  // ---- Safe Markdown Renderer for Playground ----
+  function renderMarkdown(raw) {
+    const escaped = escapeHtml(raw || '');
+    const codeBlocks = [];
+    let text = escaped.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+      const idx = codeBlocks.length;
+      const label = lang || 'text';
+      codeBlocks.push(`
+        <div class="code-block-wrap">
+          <div class="code-block-head">
+            <span>${label}</span>
+            <button class="btn btn-xs btn-ghost copy-code-btn" data-code-idx="${idx}">${escapeHtml(t('common.copy'))}</button>
+          </div>
+          <pre><code>${code}</code></pre>
+        </div>
+      `);
+      return `@@CODEBLOCK_${idx}@@`;
+    });
+
+    text = text.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    text = text.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    text = text.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+
+    const lines = text.split('\n');
+    const html = [];
+    let inList = false;
+    for (const line of lines) {
+      if (line.startsWith('@@CODEBLOCK_')) {
+        if (inList) { html.push('</ul>'); inList = false; }
+        html.push(line);
+      } else if (/^###\s+/.test(line)) {
+        if (inList) { html.push('</ul>'); inList = false; }
+        html.push(`<h4>${line.replace(/^###\s+/, '')}</h4>`);
+      } else if (/^##\s+/.test(line)) {
+        if (inList) { html.push('</ul>'); inList = false; }
+        html.push(`<h3>${line.replace(/^##\s+/, '')}</h3>`);
+      } else if (/^[-*]\s+/.test(line)) {
+        if (!inList) { html.push('<ul>'); inList = true; }
+        html.push(`<li>${line.replace(/^[-*]\s+/, '')}</li>`);
+      } else if (line.trim() === '') {
+        if (inList) { html.push('</ul>'); inList = false; }
+      } else {
+        if (inList) { html.push('</ul>'); inList = false; }
+        html.push(`<p>${line}</p>`);
+      }
+    }
+    if (inList) html.push('</ul>');
+
+    let finalHtml = html.join('');
+    codeBlocks.forEach((blk, idx) => {
+      finalHtml = finalHtml.replace(`@@CODEBLOCK_${idx}@@`, blk);
+    });
+    return finalHtml;
+  }
+
+  function extractThinkTags(content, explicitReasoning) {
+    let reasoning = explicitReasoning || '';
+    let visible = content || '';
+    const match = visible.match(/<think>([\s\S]*?)(?:<\/think>|$)/);
+    if (match) {
+      reasoning = (reasoning ? reasoning + '\n' : '') + match[1].trim();
+      visible = visible.replace(/<think>[\s\S]*?(?:<\/think>|$)/, '').trimStart();
+    }
+    return { reasoning, visible };
+  }
+
+  function renderChatMessages() {
+    const box = $('chatMessages');
+    if (state.chatHistory.length === 0) {
+      box.innerHTML = `
+        <div class="chat-empty">
+          <div class="chat-empty-title">${escapeHtml(t('chat.welcomeTitle'))}</div>
+          <div class="chat-empty-sub">${escapeHtml(t('chat.welcomeSub'))}</div>
+        </div>
+      `;
+      return;
+    }
+
+    box.innerHTML = state.chatHistory.map((m, idx) => {
+      if (m.role === 'user') {
+        return `
+          <div class="msg-row user">
+            <div class="msg-bubble">${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>
+          </div>
+        `;
+      }
+      const { reasoning, visible } = extractThinkTags(m.content, m.reasoning);
+      const thinkHtml = reasoning
+        ? `<details class="think-box" ${m.streaming && !visible ? 'open' : ''}><summary>${escapeHtml(t('chat.thinking'))}</summary><div class="think-content">${escapeHtml(reasoning)}</div></details>`
+        : '';
+      const bodyHtml = visible
+        ? `<div class="md-body">${renderMarkdown(visible)}</div>`
+        : (m.streaming ? '<span class="spinner"></span>' : '');
+      const meta = m.meta ? `<div class="msg-meta">${escapeHtml(m.meta)}</div>` : '';
+      return `
+        <div class="msg-row assistant" data-msg-idx="${idx}">
+          <div class="msg-bubble">${thinkHtml}${bodyHtml}</div>
+          ${meta}
+        </div>
+      `;
+    }).join('');
+
+    box.querySelectorAll('.copy-code-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const pre = btn.closest('.code-block-wrap')?.querySelector('pre code');
+        if (pre) copyText(pre.textContent || '');
+      };
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  // ---- Actions ----
+  async function refreshModels() {
+    try {
+      const res = await rpc('refresh_models');
+      state.models = res.models || [];
+      renderModels();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  async function quickServeModel(tag) {
+    const cfg = { ...readServerForm(), useLocalDir: false, modelTag: tag };
+    loadServerForm(cfg);
+    switchView('server');
+    try {
+      const res = await rpc('start_serve', cfg);
+      state.server = res;
+      renderServerChrome();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  async function quickChatModel(tag) {
+    $('chatModelSelect').value = tag;
+    switchView('chat');
+    if (!state.server.running && !state.server.starting) {
+      const cfg = { ...readServerForm(), useLocalDir: false, modelTag: tag };
+      loadServerForm(cfg);
+      try {
+        state.server = await rpc('start_serve', cfg);
+        renderServerChrome();
+      } catch (e) {
+        toast(e.message, 'error');
+      }
+    }
+  }
+
+  async function sendChatMessage() {
+    const text = $('chatInput').value.trim();
+    if (!text || state.chatStreaming) return;
+    const model = $('chatModelSelect').value;
+    if (!model) {
+      toast(t('chat.noModelSelected'), 'error');
+      return;
+    }
+
+    $('chatInput').value = '';
+    state.chatHistory.push({ role: 'user', content: text });
+    const assistantMsg = { role: 'assistant', content: '', reasoning: '', streaming: true, meta: '' };
+    state.chatHistory.push(assistantMsg);
+    state.chatStreaming = true;
+    $('chatSendBtn').classList.add('hidden');
+    $('chatStopBtn').classList.remove('hidden');
+    renderChatMessages();
+
+    const apiMessages = [];
+    const sys = $('chatSysPromptInput').value.trim();
+    if (sys) apiMessages.push({ role: 'system', content: sys });
+    for (const m of state.chatHistory.slice(0, -1)) {
+      apiMessages.push({ role: m.role, content: m.content });
+    }
+
+    try {
+      const res = await rpc('chat_send', {
+        model,
+        messages: apiMessages,
+        temperature: parseFloat($('chatTemp').value) || 0.7,
+        maxTokens: parseInt($('chatMaxTokens').value, 10) || 2048,
+      });
+      state.activeStreamId = res.streamId;
+    } catch (e) {
+      assistantMsg.streaming = false;
+      assistantMsg.content = `Error: ${e.message}`;
+      state.chatStreaming = false;
+      $('chatSendBtn').classList.remove('hidden');
+      $('chatStopBtn').classList.add('hidden');
+      renderChatMessages();
+    }
+  }
+
+  // ---- Backend Push Event Handler ----
+  function handleBackendEvent(event, data) {
+    switch (event) {
+      case 'server_state':
+        state.server = data;
+        renderServerChrome();
+        break;
+
+      case 'telemetry':
+        state.server.ps = data.ps;
+        state.server.devices = data.devices;
+        if (data.devices && Array.isArray(data.devices.devices)) {
+          const npu = data.devices.devices.find((d) => d.device === 'npu');
+          const gpu = data.devices.devices.find((d) => d.device === 'gpu');
+          if (npu && npu.utilization_percent != null) {
+            state.npuHistory.push(Number(npu.utilization_percent));
+            if (state.npuHistory.length > 30) state.npuHistory.shift();
+          }
+          if (gpu && gpu.utilization_percent != null) {
+            state.gpuHistory.push(Number(gpu.utilization_percent));
+            if (state.gpuHistory.length > 30) state.gpuHistory.shift();
+          }
+        }
+        renderTelemetry();
+        renderLoadedModels();
+        break;
+
+      case 'models_updated':
+        state.models = data.models || [];
+        renderModels();
+        break;
+
+      case 'pull_state':
+        state.pull = data;
+        renderPullBanner();
+        renderModels();
+        break;
+
+      case 'pull_progress':
+        state.pull.active = true;
+        state.pull.tag = data.tag;
+        state.pull.progress = data.progress;
+        renderPullBanner();
+        if (state.view === 'models') renderModels();
+        break;
+
+      case 'pull_done':
+        state.pull.active = false;
+        renderPullBanner();
+        renderModels();
+        if (data.ok) toast(t('models.pullDoneOk', { tag: data.tag }), 'success');
+        else toast(t('models.pullDoneFail', { tag: data.tag, code: data.exitCode }), 'error');
+        break;
+
+      case 'log':
+        appendLogEntry({ source: data.source || 'system', text: data.text || '' });
+        break;
+
+      case 'chat_delta': {
+        if (data.streamId !== state.activeStreamId) return;
+        const last = state.chatHistory[state.chatHistory.length - 1];
+        if (last && last.role === 'assistant') {
+          if (data.reasoning) last.reasoning += data.reasoning;
+          if (data.content) last.content += data.content;
+          renderChatMessages();
+        }
+        break;
+      }
+
+      case 'chat_done': {
+        if (data.streamId !== state.activeStreamId) return;
+        const last = state.chatHistory[state.chatHistory.length - 1];
+        if (last && last.role === 'assistant') {
+          last.streaming = false;
+          if (!data.ok && data.error) {
+            last.content += (last.content ? '\n\n' : '') + `⚠️ ${data.error}`;
+          } else {
+            const parts = [];
+            if (data.tps > 0) parts.push(`${data.tps.toFixed(1)} tok/s`);
+            if (data.ttftMs > 0) parts.push(`TTFT ${Math.round(data.ttftMs)} ms`);
+            if (data.tokens > 0) parts.push(`${data.tokens} tok`);
+            if (data.cancelled) parts.push('Stopped');
+            last.meta = parts.join(' · ');
+          }
+        }
+        state.chatStreaming = false;
+        $('chatSendBtn').classList.remove('hidden');
+        $('chatStopBtn').classList.add('hidden');
+        renderChatMessages();
+        break;
+      }
+
+      case 'system_theme':
+        state.systemDark = Boolean(data.systemDark);
+        applyTheme(state.theme, data.effectiveDark);
+        break;
+    }
+  }
+
+  function renderAll() {
+    renderServerChrome();
+    renderValidateCard();
+    renderPullBanner();
+    renderModels();
+    renderLogs();
+    renderSettings();
+    renderChatMessages();
+  }
+
+  // ---- Wire DOM Listeners ----
+  function wireEvents() {
+    // Nav
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.onclick = () => switchView(btn.dataset.view);
+    });
+
+    // Theme toggles (topbar + settings)
+    document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
+      btn.onclick = () => savePartialSettings({ theme: btn.dataset.themeChoice });
+    });
+
+    // Language toggles (topbar + settings)
+    document.querySelectorAll('[data-lang-choice]').forEach((btn) => {
+      btn.onclick = () => savePartialSettings({ language: btn.dataset.langChoice });
+    });
+
+    // Copy endpoint
+    $('topbarEndpoint').onclick = () => copyText($('topbarEndpoint').textContent);
+    $('dashEndpoint').onclick = () => copyText($('dashEndpoint').textContent);
+
+    // Rail quick actions
+    $('railQuickToggle').onclick = async () => {
+      if (state.server.running || state.server.starting) {
+        state.server = await rpc('stop_serve');
+        renderServerChrome();
+      } else {
+        try {
+          state.server = await rpc('start_serve', readServerForm());
+          renderServerChrome();
+        } catch (e) { toast(e.message, 'error'); }
+      }
+    };
+    $('railOpenTerminal').onclick = () => rpc('open_terminal');
+
+    // Dashboard actions
+    $('dashStartBtn').onclick = async () => {
+      try {
+        state.server = await rpc('start_serve', readServerForm());
+        renderServerChrome();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('dashStopBtn').onclick = async () => {
+      state.server = await rpc('stop_serve');
+      renderServerChrome();
+    };
+    $('dashOpenChatBtn').onclick = () => switchView('chat');
+    $('dashManageModelsBtn').onclick = () => switchView('models');
+    $('dashValidateBtn').onclick = async () => {
+      $('dashNpuHeadline').textContent = t('dash.npuChecking');
+      $('dashValidateBtn').disabled = true;
+      try {
+        state.lastValidate = await rpc('validate_npu');
+        renderValidateCard();
+      } catch (e) {
+        toast(e.message, 'error');
+      } finally {
+        $('dashValidateBtn').disabled = false;
+      }
+    };
+
+    // Global Pull Cancel
+    $('pullBannerCancel').onclick = () => rpc('cancel_pull');
+
+    // Models filters & search
+    $('modelFilterGroup').querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.onclick = () => {
+        state.modelFilter = btn.dataset.filter;
+        $('modelFilterGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderModels();
+      };
+    });
+    $('modelCapFilters').querySelectorAll('.chip-btn').forEach((btn) => {
+      btn.onclick = () => {
+        state.modelCap = btn.dataset.cap;
+        $('modelCapFilters').querySelectorAll('.chip-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderModels();
+      };
+    });
+    $('modelSearchInput').oninput = (e) => {
+      state.modelSearch = e.target.value;
+      renderModels();
+    };
+    $('modelsRefreshBtn').onclick = () => refreshModels();
+
+    // Model inspector actions
+    $('inspDownloadBtn').onclick = async () => {
+      if (!state.selectedTag) return;
+      try {
+        await rpc('start_pull', {
+          tag: state.selectedTag,
+          force: $('inspForce').checked,
+          modelscope: $('inspModelscope').checked,
+        });
+        toast(t('models.pullStarted', { tag: state.selectedTag }), 'info');
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('inspCancelBtn').onclick = () => rpc('cancel_pull');
+    $('inspServeBtn').onclick = () => state.selectedTag && quickServeModel(state.selectedTag);
+    $('inspChatBtn').onclick = () => state.selectedTag && quickChatModel(state.selectedTag);
+    $('inspPreviewBtn').onclick = async () => {
+      if (!state.selectedTag) return;
+      try {
+        const res = await rpc('preview_pull', {
+          tag: state.selectedTag,
+          force: $('inspForce').checked,
+          modelscope: $('inspModelscope').checked,
+        });
+        $('inspOutput').textContent = res.output || '(no output)';
+        $('inspOutput').classList.remove('hidden');
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('inspCheckBtn').onclick = async () => {
+      if (!state.selectedTag) return;
+      $('inspCheckBtn').disabled = true;
+      try {
+        const res = await rpc('check_model', {
+          tag: state.selectedTag,
+          modelscope: $('inspModelscope').checked,
+        });
+        $('inspOutput').textContent = res.output || (res.ok ? 'OK' : 'Failed');
+        $('inspOutput').classList.remove('hidden');
+      } catch (e) { toast(e.message, 'error'); }
+      finally { $('inspCheckBtn').disabled = false; }
+    };
+    $('inspRemoveBtn').onclick = async () => {
+      if (!state.selectedTag) return;
+      const tag = state.selectedTag;
+      const ok = await showConfirmModal(
+        t('models.confirmRemoveTitle'),
+        t('models.confirmRemoveMsg', { tag })
+      );
+      if (!ok) return;
+      try {
+        const res = await rpc('remove_model', { tag });
+        if (res.models) state.models = res.models;
+        renderModels();
+        toast(t('models.removed', { tag }), 'success');
+      } catch (e) { toast(e.message, 'error'); }
+    };
+
+    // Server form controls
+    const serverInputs = [
+      'srvUseLocalDir', 'srvModelSelect', 'srvModelDir', 'srvFamily', 'srvXclbin',
+      'srvCtxLenPreset', 'srvCtxLenCustom', 'srvMaxLoaded', 'srvPreemption',
+      'srvHostPreset', 'srvPort', 'srvCors', 'srvCorsOrigins',
+      'srvAsrTag', 'srvEmbedTag', 'srvPrefixSlots', 'srvPrefixMb', 'srvSocket', 'srvQueue',
+    ];
+    serverInputs.forEach((id) => {
+      $(id).addEventListener('change', () => {
+        if (id === 'srvUseLocalDir') {
+          const local = $('srvUseLocalDir').checked;
+          $('srvCatalogModelBlock').classList.toggle('hidden', local);
+          $('srvLocalDirBlock').classList.toggle('hidden', !local);
+        }
+        if (id === 'srvCtxLenPreset') {
+          $('srvCtxLenCustom').classList.toggle('hidden', $('srvCtxLenPreset').value !== 'custom');
+        }
+        updateServeCmdPreview();
+      });
+    });
+    $('srvPmodeGroup').querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.onclick = () => {
+        $('srvPmodeGroup').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        updateServeCmdPreview();
+      };
+    });
+    $('srvBrowseModelDir').onclick = async () => {
+      const res = await rpc('pick_folder', { title: t('server.localDirPath'), initialDir: $('srvModelDir').value });
+      if (res.path) {
+        $('srvModelDir').value = res.path;
+        updateServeCmdPreview();
+      }
+    };
+    $('srvCopyCmdBtn').onclick = () => copyText($('srvCmdPreview').textContent);
+
+    const startOrRestart = async () => {
+      try {
+        state.server = await rpc('start_serve', readServerForm());
+        renderServerChrome();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('srvStartBtn').onclick = startOrRestart;
+    $('srvRestartBtn').onclick = startOrRestart;
+    $('srvStopBtn').onclick = async () => {
+      state.server = await rpc('stop_serve');
+      renderServerChrome();
+    };
+
+    // Chat controls
+    $('chatSysPromptToggle').onclick = () => $('chatSysPromptDrawer').classList.toggle('hidden');
+    const persistChatSettings = () => savePartialSettings({
+      chat: {
+        systemPrompt: $('chatSysPromptInput').value,
+        temperature: parseFloat($('chatTemp').value) || 0.7,
+        maxTokens: parseInt($('chatMaxTokens').value, 10) || 2048,
+      },
+    });
+    $('chatTemp').oninput = () => { $('chatTempVal').textContent = $('chatTemp').value; };
+    $('chatTemp').onchange = persistChatSettings;
+    $('chatMaxTokens').onchange = persistChatSettings;
+    $('chatSysPromptInput').onchange = persistChatSettings;
+    $('chatClearBtn').onclick = () => {
+      state.chatHistory = [];
+      renderChatMessages();
+    };
+    $('chatQuickStartBtn').onclick = async () => {
+      const model = $('chatModelSelect').value;
+      const cfg = { ...readServerForm(), useLocalDir: false, modelTag: model };
+      loadServerForm(cfg);
+      try {
+        state.server = await rpc('start_serve', cfg);
+        renderServerChrome();
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('chatSendBtn').onclick = () => sendChatMessage();
+    $('chatStopBtn').onclick = () => rpc('chat_stop');
+    $('chatInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        sendChatMessage();
+      }
+    });
+
+    // Logs controls
+    $('logSourceFilter').querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.onclick = () => {
+        state.logFilter = btn.dataset.source;
+        $('logSourceFilter').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+        renderLogs();
+      };
+    });
+    $('logSearchInput').oninput = (e) => {
+      state.logSearch = e.target.value;
+      renderLogs();
+    };
+    $('logCopyBtn').onclick = () => {
+      const txt = state.logs.map((l) => `[${l.source}] ${l.text}`).join('\n');
+      copyText(txt);
+    };
+    $('logExportBtn').onclick = async () => {
+      try {
+        const res = await rpc('export_logs', { title: t('logs.export') });
+        if (res.saved) toast(t('logs.exported', { path: res.path }), 'success');
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('logClearBtn').onclick = async () => {
+      await rpc('clear_logs');
+      state.logs = [];
+      renderLogs();
+    };
+
+    // Settings controls
+    $('setCloseToTray').onchange = () => savePartialSettings({ closeToTray: $('setCloseToTray').checked });
+    $('setAutoStartServer').onchange = () => savePartialSettings({ autoStartServer: $('setAutoStartServer').checked });
+    $('setPreferModelscope').onchange = () => {
+      const v = $('setPreferModelscope').checked;
+      $('inspModelscope').checked = v;
+      savePartialSettings({ preferModelscope: v });
+    };
+    $('setAutoStartWin').onchange = async () => {
+      try {
+        const res = await rpc('update_env', { autoStart: $('setAutoStartWin').checked });
+        state.env = res.env;
+        renderSettings();
+      } catch (e) {
+        toast(e.message, 'error');
+        renderSettings();
+      }
+    };
+    $('setBrowseModelPath').onclick = async () => {
+      const res = await rpc('pick_folder', { title: t('settings.modelPath'), initialDir: $('setModelPath').value });
+      if (res.path) $('setModelPath').value = res.path;
+    };
+    $('setOpenModelPath').onclick = () => rpc('open_folder', { path: $('setModelPath').value });
+    $('setSaveEnvBtn').onclick = async () => {
+      try {
+        const res = await rpc('update_env', {
+          modelPath: $('setModelPath').value.trim(),
+          defaultPort: parseInt($('setDefaultPort').value, 10) || 52625,
+        });
+        state.env = res.env;
+        if (res.models) state.models = res.models;
+        renderAll();
+        toast(t('settings.envSaved'), 'success');
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('setAddPathBtn').onclick = async () => {
+      try {
+        const res = await rpc('add_to_path');
+        state.env = res.env;
+        renderSettings();
+        toast(t('settings.addedToPath'), 'success');
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('setOpenTerminalBtn').onclick = () => rpc('open_terminal');
+    $('setOpenDocsBtn').onclick = () => rpc('open_external_url', { url: 'https://fastflowlm.com/docs/' });
+    $('setQuitAppBtn').onclick = () => rpc('quit_app');
+  }
+
+  // ---- Bootstrap ----
+  async function boot() {
+    wireEvents();
+    try {
+      const data = await rpc('bootstrap');
+      state.settings = data.settings;
+      state.env = data.env;
+      state.version = data.version || '';
+      state.models = Array.isArray(data.models) ? data.models : [];
+      state.server = data.server || state.server;
+      state.pull = data.pull || state.pull;
+      state.lastValidate = data.lastValidate || null;
+      state.logs = Array.isArray(data.logs) ? data.logs : [];
+      state.systemDark = Boolean(data.systemDark);
+
+      applyTheme(data.settings?.theme || 'system', data.effectiveDark);
+      applyLanguage(data.effectiveLanguage || 'zh');
+      populateModelSelects();
+      loadServerForm(data.settings?.server);
+      renderAll();
+
+      if (state.models.length === 0 && state.env?.flmExePath) {
+        refreshModels();
+      }
+    } catch (e) {
+      toast(e.message || 'Bootstrap failed', 'error');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', boot);
+})();

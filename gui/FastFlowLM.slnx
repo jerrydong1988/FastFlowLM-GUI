@@ -1,6 +1,0 @@
-<Solution>
-  <Project Path="src/FastFlowLM.Core/FastFlowLM.Core.csproj" />
-  <Project Path="src/FastFlowLM.Core.Tests/FastFlowLM.Core.Tests.csproj" />
-  <Project Path="src/FastFlowLM.Manager/FastFlowLM.Manager.csproj" />
-  <Project Path="src/FastFlowLM.Setup/FastFlowLM.Setup.csproj" />
-</Solution>

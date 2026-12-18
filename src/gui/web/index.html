@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FastFlowLM</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Rail -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="28" height="28" fill="none">
+            <rect x="4" y="4" width="12" height="10" rx="3" stroke="currentColor" stroke-width="2.4"/>
+            <rect x="24" y="4" width="12" height="10" rx="3" stroke="var(--accent)" stroke-width="2.4"/>
+            <rect x="24" y="26" width="12" height="10" rx="3" stroke="currentColor" stroke-width="2.4"/>
+            <rect x="4" y="26" width="12" height="10" rx="3" stroke="var(--accent)" stroke-width="2.4"/>
+            <path d="M16 9H22.5M20.5 6.8L23 9L20.5 11.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M30 14V24.5M27.8 22.5L30 25L32.2 22.5" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M24 31H17.5M19.5 28.8L17 31L19.5 33.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M10 26V15.5M7.8 17.5L10 15L12.2 17.5" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">FastFlowLM</div>
+          <div class="brand-sub" id="railVersion">v1.0.17 · Ryzen AI</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Primary Navigation">
+        <button class="nav-item active" data-view="dashboard">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span data-i18n="nav.dashboard">总览</span>
+        </button>
+        <button class="nav-item" data-view="models">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+          <span data-i18n="nav.models">模型库</span>
+          <span class="nav-badge" id="navInstalledBadge">0</span>
+        </button>
+        <button class="nav-item" data-view="server">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>
+          <span data-i18n="nav.server">服务配置</span>
+          <span class="status-dot" id="navServerDot"></span>
+        </button>
+        <button class="nav-item" data-view="chat">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span data-i18n="nav.chat">对话测试</span>
+        </button>
+        <button class="nav-item" data-view="logs">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          <span data-i18n="nav.logs">实时日志</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+          <span data-i18n="nav.settings">设置</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="rail-server-card">
+          <div class="rail-server-row">
+            <span class="status-dot" id="railStatusDot"></span>
+            <span class="rail-server-label" id="railServerState">服务未启动</span>
+          </div>
+          <div class="rail-server-meta mono" id="railServerMeta">:52625</div>
+          <div class="rail-server-actions">
+            <button class="btn btn-sm btn-primary flex-1" id="railQuickToggle">启动服务</button>
+            <button class="btn btn-sm btn-ghost icon-only" id="railOpenTerminal" title="Terminal">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="page-title" id="pageTitle">总览</h1>
+          <span class="pill pill-muted mono" id="topbarEndpoint" title="Click to copy">http://127.0.0.1:52625/v1</span>
+        </div>
+        <div class="topbar-right">
+          <div class="seg-control" id="themeToggleGroup" role="group" aria-label="Theme">
+            <button class="seg-btn" data-theme-choice="system" title="System">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </button>
+            <button class="seg-btn" data-theme-choice="light" title="Light">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            </button>
+            <button class="seg-btn" data-theme-choice="dark" title="Dark">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+          </div>
+          <div class="seg-control" id="langToggleGroup" role="group" aria-label="Language">
+            <button class="seg-btn" data-lang-choice="zh">中文</button>
+            <button class="seg-btn" data-lang-choice="en">EN</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Global Real-Time Download Progress Banner -->
+      <div class="pull-banner hidden" id="globalPullBanner">
+        <div class="pull-banner-top">
+          <div class="pull-banner-info">
+            <span class="spinner"></span>
+            <strong class="mono" id="pullBannerTag">llama3.2:1b</strong>
+            <span class="muted" id="pullBannerFile">Preparing...</span>
+          </div>
+          <div class="pull-banner-stats mono">
+            <span id="pullBannerPct">0%</span>
+            <span class="sep">·</span>
+            <span id="pullBannerBytes">0 MB / 0 MB</span>
+            <span class="sep">·</span>
+            <span id="pullBannerSpeed">0 MB/s</span>
+            <button class="btn btn-xs btn-danger-ghost" id="pullBannerCancel" data-i18n="models.cancelDownload">取消下载</button>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="pullBannerFill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Missing flm.exe Warning Banner -->
+      <div class="alert-banner hidden" id="missingFlmBanner">
+        <div class="alert-text" data-i18n="common.flmMissing">未找到 flm.exe，请先完成安装或在设置中检查安装目录。</div>
+      </div>
+
+      <!-- Content Views -->
+      <main class="content">
+        <!-- 1. DASHBOARD VIEW -->
+        <section class="view active" id="view-dashboard">
+          <div class="grid-hero">
+            <div class="card hero-card">
+              <div class="card-head">
+                <div>
+                  <div class="eyebrow" data-i18n="dash.engineTitle">本地推理服务</div>
+                  <div class="hero-status-row">
+                    <span class="status-dot lg" id="dashServerDot"></span>
+                    <h2 id="dashServerStatus">服务已停止</h2>
+                    <span class="pill pill-accent mono hidden" id="dashModeBadge">External</span>
+                  </div>
+                </div>
+                <div class="btn-row">
+                  <button class="btn btn-primary" id="dashStartBtn" data-i18n="server.start">启动服务</button>
+                  <button class="btn btn-danger hidden" id="dashStopBtn" data-i18n="server.stop">停止服务</button>
+                  <button class="btn btn-secondary" id="dashOpenChatBtn" data-i18n="dash.goChat">对话测试</button>
+                </div>
+              </div>
+              <div class="kv-grid">
+                <div class="kv-item">
+                  <span class="kv-label" data-i18n="dash.version">引擎版本</span>
+                  <span class="kv-val mono" id="dashVersion">—</span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-label" data-i18n="dash.endpoint">API 端点 (OpenAI / Ollama)</span>
+                  <span class="kv-val mono copyable" id="dashEndpoint" title="Click to copy">http://127.0.0.1:52625/v1</span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-label" data-i18n="dash.powerMode">功耗模式</span>
+                  <span class="kv-val mono" id="dashPowerMode">performance</span>
+                </div>
+                <div class="kv-item">
+                  <span class="kv-label" data-i18n="dash.modelDir">模型目录</span>
+                  <span class="kv-val mono truncate" id="dashModelDir">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card npu-card">
+              <div class="card-head">
+                <div>
+                  <div class="eyebrow" data-i18n="dash.npuTitle">NPU 运行栈检测</div>
+                  <h3 id="dashNpuHeadline" data-i18n="dash.npuUnchecked">尚未检测</h3>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="dashValidateBtn" data-i18n="dash.checkNpu">检测 NPU</button>
+              </div>
+              <div class="chip-row" id="dashNpuChips"></div>
+              <p class="hint-text" id="dashNpuHint" data-i18n="dash.npuHint">点击“检测 NPU”将运行 flm validate --json 检查驱动与硬件就绪状态。</p>
+            </div>
+          </div>
+
+          <!-- Live Hardware Telemetry -->
+          <div class="grid-3">
+            <div class="card metric-card">
+              <div class="metric-head">
+                <span class="metric-label" data-i18n="dash.npuLoad">NPU 实时利用率</span>
+                <span class="metric-value mono" id="metricNpuPct">—</span>
+              </div>
+              <div class="metric-sub truncate" id="metricNpuName">—</div>
+              <svg class="sparkline" id="sparkNpu" viewBox="0 0 240 48" preserveAspectRatio="none"></svg>
+            </div>
+
+            <div class="card metric-card">
+              <div class="metric-head">
+                <span class="metric-label" data-i18n="dash.gpuLoad">iGPU 实时利用率</span>
+                <span class="metric-value mono" id="metricGpuPct">—</span>
+              </div>
+              <div class="metric-sub truncate" id="metricGpuName">—</div>
+              <svg class="sparkline" id="sparkGpu" viewBox="0 0 240 48" preserveAspectRatio="none"></svg>
+            </div>
+
+            <div class="card metric-card">
+              <div class="metric-head">
+                <span class="metric-label" data-i18n="dash.memory">系统可用内存 / 队列</span>
+                <span class="metric-value mono" id="metricAvailRam">—</span>
+              </div>
+              <div class="metric-sub" id="metricQueueInfo">—</div>
+              <div class="metric-bars">
+                <div class="mini-bar-row">
+                  <span data-i18n="dash.npuShared">NPU 共享内存</span>
+                  <span class="mono" id="metricNpuMem">—</span>
+                </div>
+                <div class="mini-bar-row">
+                  <span data-i18n="dash.diskFree">模型盘可用空间</span>
+                  <span class="mono" id="metricDiskFree">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Loaded Models & Installed Quick Launch -->
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <h3 data-i18n="dash.loadedModels">当前已加载模型 (/api/ps)</h3>
+                <span class="pill pill-muted mono" id="dashLoadedCount">0</span>
+              </div>
+              <div id="dashLoadedList" class="empty-block"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3 data-i18n="dash.quickInstalled">本机已安装模型</h3>
+                <button class="btn btn-ghost btn-sm" id="dashManageModelsBtn" data-i18n="dash.manageAll">管理全部 →</button>
+              </div>
+              <div id="dashInstalledList" class="quick-model-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. MODELS VIEW -->
+        <section class="view" id="view-models">
+          <div class="models-toolbar">
+            <div class="seg-control" id="modelFilterGroup">
+              <button class="seg-btn active" data-filter="installed" data-i18n="models.installed">已安装</button>
+              <button class="seg-btn" data-filter="all" data-i18n="models.all">全部</button>
+              <button class="seg-btn" data-filter="not-installed" data-i18n="models.notInstalled">未安装</button>
+            </div>
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="modelSearchInput" data-i18n-placeholder="models.searchPlaceholder" placeholder="搜索模型名称、家族或能力..." />
+            </div>
+            <div class="chip-filter-row" id="modelCapFilters">
+              <button class="chip-btn active" data-cap="all" data-i18n="models.capAll">全部</button>
+              <button class="chip-btn" data-cap="chat">Chat</button>
+              <button class="chip-btn" data-cap="vlm">Vision</button>
+              <button class="chip-btn" data-cap="audio">Audio</button>
+              <button class="chip-btn" data-cap="embed">Embed</button>
+              <button class="chip-btn" data-cap="think">Think</button>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="modelsRefreshBtn" data-i18n="common.refresh">刷新</button>
+          </div>
+
+          <div class="models-split">
+            <div class="card model-list-pane">
+              <div class="model-list" id="modelListContainer"></div>
+            </div>
+
+            <div class="card model-inspector" id="modelInspector">
+              <div class="inspector-empty" id="inspectorEmpty" data-i18n="models.selectHint">在左侧选择一个模型查看详情与操作</div>
+              <div class="inspector-body hidden" id="inspectorBody">
+                <div class="inspector-header">
+                  <div class="inspector-tag mono" id="inspTag"></div>
+                  <span class="pill" id="inspStatusPill"></span>
+                </div>
+                <div class="chip-row" id="inspBadges"></div>
+
+                <div class="kv-list">
+                  <div class="kv-row"><span data-i18n="models.family">模型家族</span><span class="mono" id="inspFamily">—</span></div>
+                  <div class="kv-row"><span data-i18n="models.params">参数规模</span><span class="mono" id="inspParams">—</span></div>
+                  <div class="kv-row"><span data-i18n="models.quant">量化精度</span><span class="mono" id="inspQuant">—</span></div>
+                  <div class="kv-row"><span data-i18n="models.ctx">默认上下文</span><span class="mono" id="inspCtx">—</span></div>
+                  <div class="kv-row"><span data-i18n="models.size">磁盘大小</span><span class="mono" id="inspSize">—</span></div>
+                  <div class="kv-row"><span data-i18n="models.backend">执行后端</span><span class="mono" id="inspBackend">—</span></div>
+                </div>
+
+                <div class="divider"></div>
+
+                <div class="inspector-section">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="inspModelscope" />
+                    <span data-i18n="models.useModelscope">使用 ModelScope 镜像下载 (--modelscope)</span>
+                  </label>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="inspForce" />
+                    <span data-i18n="models.forceRedownload">强制重新下载 (--force)</span>
+                  </label>
+                </div>
+
+                <div class="inspector-actions">
+                  <button class="btn btn-primary w-full" id="inspDownloadBtn" data-i18n="models.download">下载模型</button>
+                  <button class="btn btn-danger w-full hidden" id="inspCancelBtn" data-i18n="models.cancelDownload">取消下载</button>
+                  <div class="btn-row w-full">
+                    <button class="btn btn-secondary flex-1" id="inspServeBtn" data-i18n="models.serveThis">启动服务</button>
+                    <button class="btn btn-secondary flex-1" id="inspChatBtn" data-i18n="models.chatThis">立即对话</button>
+                  </div>
+                  <div class="btn-row w-full">
+                    <button class="btn btn-ghost btn-sm flex-1" id="inspPreviewBtn" data-i18n="models.dryRun">预览下载</button>
+                    <button class="btn btn-ghost btn-sm flex-1" id="inspCheckBtn" data-i18n="models.check">校验文件</button>
+                  </div>
+                  <button class="btn btn-danger-ghost w-full hidden" id="inspRemoveBtn" data-i18n="models.remove">移除本地模型</button>
+                </div>
+
+                <pre class="code-box hidden" id="inspOutput"></pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. SERVER VIEW -->
+        <section class="view" id="view-server">
+          <div class="card server-hero">
+            <div class="card-head">
+              <div>
+                <div class="eyebrow" data-i18n="server.runtimeStatus">运行状态</div>
+                <div class="hero-status-row">
+                  <span class="status-dot lg" id="srvStatusDot"></span>
+                  <h2 id="srvStatusHeading">服务未运行</h2>
+                </div>
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-primary" id="srvStartBtn" data-i18n="server.start">启动服务</button>
+                <button class="btn btn-secondary hidden" id="srvRestartBtn" data-i18n="server.restart">应用并重启</button>
+                <button class="btn btn-danger hidden" id="srvStopBtn" data-i18n="server.stop">停止服务</button>
+              </div>
+            </div>
+            <div class="cmd-preview-bar">
+              <span class="mono" id="srvCmdPreview">flm serve --host 127.0.0.1 --port 52625 --pmode performance</span>
+              <button class="btn btn-xs btn-ghost" id="srvCopyCmdBtn" data-i18n="common.copy">复制</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- Model & Hardware Form -->
+            <div class="card form-card">
+              <h3 data-i18n="server.modelAndPerf">模型与 NPU 性能</h3>
+
+              <div class="field">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="srvUseLocalDir" />
+                  <span data-i18n="server.useLocalDir">加载本地模型目录 (--model-dir)</span>
+                </label>
+              </div>
+
+              <div id="srvCatalogModelBlock" class="field">
+                <label for="srvModelSelect" data-i18n="server.initialModel">默认初始模型</label>
+                <select id="srvModelSelect"></select>
+                <span class="field-help" data-i18n="server.initialModelHelp">留空为按需自动加载模式，外部客户端请求任意模型时自动切换。</span>
+              </div>
+
+              <div id="srvLocalDirBlock" class="hidden">
+                <div class="field">
+                  <label for="srvModelDir" data-i18n="server.localDirPath">本地模型目录</label>
+                  <div class="input-with-btn">
+                    <input type="text" id="srvModelDir" placeholder="D:\Models\Qwen3.5-4B" />
+                    <button class="btn btn-secondary btn-sm" id="srvBrowseModelDir" data-i18n="common.browse">浏览…</button>
+                  </div>
+                </div>
+                <div class="field-row">
+                  <div class="field flex-1">
+                    <label for="srvFamily" data-i18n="server.localFamily">模型家族 (--family)</label>
+                    <input type="text" id="srvFamily" placeholder="qwen3.5" />
+                  </div>
+                  <div class="field flex-1">
+                    <label for="srvXclbin" data-i18n="server.xclbinFolder">XCLBIN 目录 (可选)</label>
+                    <input type="text" id="srvXclbin" placeholder="Qwen3-VL-4B-Instruct-NPU2" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="field">
+                <label data-i18n="server.powerMode">NPU 功耗模式 (--pmode)</label>
+                <div class="seg-control full" id="srvPmodeGroup">
+                  <button class="seg-btn" data-pmode="powersaver" data-i18n="pmode.powersaver">节能</button>
+                  <button class="seg-btn" data-pmode="balanced" data-i18n="pmode.balanced">平衡</button>
+                  <button class="seg-btn active" data-pmode="performance" data-i18n="pmode.performance">性能</button>
+                  <button class="seg-btn" data-pmode="turbo" data-i18n="pmode.turbo">极速</button>
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field flex-1">
+                  <label for="srvCtxLen" data-i18n="server.ctxLen">上下文长度 (--ctx-len)</label>
+                  <select id="srvCtxLenPreset">
+                    <option value="0" data-i18n="server.ctxAuto">模型默认</option>
+                    <option value="4096">4,096</option>
+                    <option value="8192">8,192</option>
+                    <option value="16384">16,384</option>
+                    <option value="32768">32,768</option>
+                    <option value="65536">65,536</option>
+                    <option value="131072">131,072</option>
+                    <option value="custom" data-i18n="server.custom">自定义…</option>
+                  </select>
+                  <input type="number" id="srvCtxLenCustom" class="hidden mt-6" min="512" max="1048576" placeholder="8192" />
+                </div>
+                <div class="field flex-1">
+                  <label for="srvMaxLoaded" data-i18n="server.maxLoaded">最大常驻模型数</label>
+                  <select id="srvMaxLoaded">
+                    <option value="1" data-i18n="server.maxLoaded1">1 (单模型)</option>
+                    <option value="2" data-i18n="server.maxLoaded2">2 (NPU + iGPU 并行)</option>
+                  </select>
+                </div>
+              </div>
+
+              <label class="checkbox-row">
+                <input type="checkbox" id="srvPreemption" />
+                <span data-i18n="server.preemption">允许高优先级任务抢占 NPU (--preemption 1)</span>
+              </label>
+            </div>
+
+            <!-- Network & Companion Engines -->
+            <div class="card form-card">
+              <h3 data-i18n="server.networkAndAdvanced">网络与伴生引擎</h3>
+
+              <div class="field-row">
+                <div class="field flex-1">
+                  <label for="srvHost" data-i18n="server.host">监听地址 (--host)</label>
+                  <select id="srvHostPreset">
+                    <option value="127.0.0.1">127.0.0.1 (仅本机 / Localhost)</option>
+                    <option value="0.0.0.0">0.0.0.0 (局域网可访问 / LAN)</option>
+                  </select>
+                </div>
+                <div class="field w-130">
+                  <label for="srvPort" data-i18n="server.port">端口 (--port)</label>
+                  <input type="number" id="srvPort" min="1" max="65535" value="52625" class="mono" />
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field flex-1">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="srvCors" checked />
+                    <span data-i18n="server.cors">启用 CORS 跨域头</span>
+                  </label>
+                </div>
+              </div>
+              <div class="field">
+                <label for="srvCorsOrigins" data-i18n="server.corsOrigins">额外允许的来源 (--cors-origins，可选)</label>
+                <input type="text" id="srvCorsOrigins" placeholder="http://nas:3000 或 *" class="mono" />
+              </div>
+
+              <details class="advanced-box">
+                <summary data-i18n="server.companionAndCache">高级选项：伴生模型与 Prefix Cache</summary>
+                <div class="advanced-inner">
+                  <div class="field-row">
+                    <div class="field flex-1">
+                      <label for="srvAsrTag" data-i18n="server.asrModel">语音识别模型 (--asr)</label>
+                      <select id="srvAsrTag"></select>
+                    </div>
+                    <div class="field flex-1">
+                      <label for="srvEmbedTag" data-i18n="server.embedModel">向量嵌入模型 (--embed)</label>
+                      <select id="srvEmbedTag"></select>
+                    </div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field flex-1">
+                      <label for="srvPrefixSlots" data-i18n="server.prefixSlots">Prefix Cache 槽位 (-1 默认)</label>
+                      <input type="number" id="srvPrefixSlots" min="-1" max="32" value="-1" class="mono" />
+                    </div>
+                    <div class="field flex-1">
+                      <label for="srvPrefixMb" data-i18n="server.prefixMb">Prefix Cache 内存 MiB (-1 默认)</label>
+                      <input type="number" id="srvPrefixMb" min="-1" max="65536" value="-1" class="mono" />
+                    </div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field flex-1">
+                      <label for="srvSocket" data-i18n="server.socketConn">最大连接数 (0 默认)</label>
+                      <input type="number" id="srvSocket" min="0" max="512" value="0" class="mono" />
+                    </div>
+                    <div class="field flex-1">
+                      <label for="srvQueue" data-i18n="server.npuQueue">NPU 请求队列上限 (0 默认)</label>
+                      <input type="number" id="srvQueue" min="0" max="256" value="0" class="mono" />
+                    </div>
+                  </div>
+                </div>
+              </details>
+
+              <div class="endpoints-box">
+                <div class="eyebrow" data-i18n="server.endpoints">兼容接口地址</div>
+                <div class="endpoint-chips" id="srvEndpointChips"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. CHAT PLAYGROUND VIEW -->
+        <section class="view" id="view-chat">
+          <div class="chat-layout">
+            <div class="chat-toolbar card">
+              <div class="chat-toolbar-left">
+                <label class="inline-label" for="chatModelSelect" data-i18n="chat.model">模型</label>
+                <select id="chatModelSelect" class="mono"></select>
+                <button class="btn btn-ghost btn-sm" id="chatSysPromptToggle" data-i18n="chat.systemPrompt">系统提示词</button>
+              </div>
+              <div class="chat-toolbar-right">
+                <label class="slider-pill">
+                  <span data-i18n="chat.temp">温度</span>
+                  <input type="range" id="chatTemp" min="0" max="2" step="0.1" value="0.7" />
+                  <span class="mono" id="chatTempVal">0.7</span>
+                </label>
+                <label class="slider-pill">
+                  <span data-i18n="chat.maxTokens">最大长度</span>
+                  <input type="number" id="chatMaxTokens" min="64" max="65536" value="2048" class="mono compact-num" />
+                </label>
+                <button class="btn btn-ghost btn-sm" id="chatClearBtn" data-i18n="chat.clear">清空对话</button>
+              </div>
+            </div>
+
+            <div class="card sys-prompt-drawer hidden" id="chatSysPromptDrawer">
+              <textarea id="chatSysPromptInput" rows="2" data-i18n-placeholder="chat.sysPlaceholder" placeholder="输入可选的 System Prompt，例如：你是一个严谨的本地 AI 助手..."></textarea>
+            </div>
+
+            <div class="chat-offline-banner hidden" id="chatOfflineBanner">
+              <span data-i18n="chat.serverOffline">本地推理服务尚未启动，启动后即可直接对话测试。</span>
+              <button class="btn btn-primary btn-sm" id="chatQuickStartBtn" data-i18n="chat.startNow">立即启动服务</button>
+            </div>
+
+            <div class="chat-messages card" id="chatMessages">
+              <div class="chat-empty" id="chatEmptyState">
+                <div class="chat-empty-title" data-i18n="chat.welcomeTitle">FastFlowLM 本地对话测试台</div>
+                <div class="chat-empty-sub" data-i18n="chat.welcomeSub">直连本机 NPU / iGPU 推理服务，实时查看思考过程、首字延迟与生成速度。</div>
+              </div>
+            </div>
+
+            <div class="chat-composer card">
+              <textarea id="chatInput" rows="2" data-i18n-placeholder="chat.inputPlaceholder" placeholder="输入消息… (Enter 发送，Shift+Enter 换行)"></textarea>
+              <div class="composer-actions">
+                <button class="btn btn-primary" id="chatSendBtn" data-i18n="chat.send">发送</button>
+                <button class="btn btn-danger hidden" id="chatStopBtn" data-i18n="chat.stop">停止生成</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. LOGS VIEW -->
+        <section class="view" id="view-logs">
+          <div class="logs-toolbar">
+            <div class="seg-control" id="logSourceFilter">
+              <button class="seg-btn active" data-source="all" data-i18n="logs.all">全部</button>
+              <button class="seg-btn" data-source="serve" data-i18n="logs.serve">服务</button>
+              <button class="seg-btn" data-source="pull" data-i18n="logs.pull">下载</button>
+              <button class="seg-btn" data-source="system" data-i18n="logs.system">系统</button>
+            </div>
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="logSearchInput" data-i18n-placeholder="logs.searchPlaceholder" placeholder="过滤日志关键字..." />
+            </div>
+            <label class="checkbox-row compact">
+              <input type="checkbox" id="logAutoScroll" checked />
+              <span data-i18n="logs.autoScroll">自动滚动</span>
+            </label>
+            <div class="btn-row">
+              <button class="btn btn-secondary btn-sm" id="logCopyBtn" data-i18n="common.copy">复制</button>
+              <button class="btn btn-secondary btn-sm" id="logExportBtn" data-i18n="logs.export">导出 .log</button>
+              <button class="btn btn-ghost btn-sm" id="logClearBtn" data-i18n="logs.clear">清空</button>
+            </div>
+          </div>
+          <div class="card log-terminal" id="logTerminal" role="log" aria-live="polite"></div>
+        </section>
+
+        <!-- 6. SETTINGS VIEW -->
+        <section class="view" id="view-settings">
+          <div class="grid-2">
+            <div class="card form-card">
+              <h3 data-i18n="settings.appearanceAndApp">外观与桌面行为</h3>
+
+              <div class="field">
+                <label data-i18n="settings.theme">界面主题</label>
+                <div class="seg-control full" id="settingsThemeGroup">
+                  <button class="seg-btn" data-theme-choice="system" data-i18n="settings.themeSystem">跟随系统</button>
+                  <button class="seg-btn" data-theme-choice="light" data-i18n="settings.themeLight">浅色</button>
+                  <button class="seg-btn" data-theme-choice="dark" data-i18n="settings.themeDark">深色</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label data-i18n="settings.language">界面语言</label>
+                <div class="seg-control full" id="settingsLangGroup">
+                  <button class="seg-btn" data-lang-choice="zh">简体中文</button>
+                  <button class="seg-btn" data-lang-choice="en">English</button>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <label class="toggle-row">
+                <div>
+                  <div class="toggle-title" data-i18n="settings.closeToTray">关闭窗口时最小化到系统托盘</div>
+                  <div class="toggle-sub" data-i18n="settings.closeToTraySub">保持 FastFlowLM 服务在后台持续运行，不中断外部客户端连接。</div>
+                </div>
+                <input type="checkbox" class="switch" id="setCloseToTray" checked />
+              </label>
+
+              <label class="toggle-row">
+                <div>
+                  <div class="toggle-title" data-i18n="settings.autoStartWin">开机自动启动 FastFlowLM（最小化到托盘）</div>
+                  <div class="toggle-sub" data-i18n="settings.autoStartWinSub">写入当前用户 Windows 启动项，登录桌面后静默驻留托盘。</div>
+                </div>
+                <input type="checkbox" class="switch" id="setAutoStartWin" />
+              </label>
+
+              <label class="toggle-row">
+                <div>
+                  <div class="toggle-title" data-i18n="settings.autoStartServer">启动桌面端时自动拉起本地服务</div>
+                  <div class="toggle-sub" data-i18n="settings.autoStartServerSub">使用已保存的服务配置自动运行 flm serve。</div>
+                </div>
+                <input type="checkbox" class="switch" id="setAutoStartServer" />
+              </label>
+
+              <label class="toggle-row">
+                <div>
+                  <div class="toggle-title" data-i18n="settings.preferModelscope">默认优先使用 ModelScope 镜像下载</div>
+                  <div class="toggle-sub" data-i18n="settings.preferModelscopeSub">适合国内网络环境，加速模型权重拉取。</div>
+                </div>
+                <input type="checkbox" class="switch" id="setPreferModelscope" />
+              </label>
+            </div>
+
+            <div class="card form-card">
+              <h3 data-i18n="settings.flmEnv">FastFlowLM 系统环境</h3>
+
+              <div class="kv-list">
+                <div class="kv-row">
+                  <span data-i18n="settings.flmExe">flm.exe 路径</span>
+                  <span class="mono truncate" id="setFlmPath">—</span>
+                </div>
+                <div class="kv-row">
+                  <span data-i18n="settings.pathStatus">命令行 PATH 状态</span>
+                  <div class="inline-actions">
+                    <span class="pill" id="setPathBadge">—</span>
+                    <button class="btn btn-xs btn-secondary hidden" id="setAddPathBtn" data-i18n="settings.addToPath">加入 PATH</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="field">
+                <label for="setModelPath" data-i18n="settings.modelPath">模型存储目录 (FLM_MODEL_PATH)</label>
+                <div class="input-with-btn">
+                  <input type="text" id="setModelPath" class="mono" />
+                  <button class="btn btn-secondary btn-sm" id="setBrowseModelPath" data-i18n="common.browse">浏览…</button>
+                  <button class="btn btn-ghost btn-sm" id="setOpenModelPath" data-i18n="settings.openFolder">打开</button>
+                </div>
+                <span class="field-help" id="setDiskInfo">—</span>
+              </div>
+
+              <div class="field">
+                <label for="setDefaultPort" data-i18n="settings.defaultPort">默认服务端口 (FLM_SERVE_PORT)</label>
+                <div class="input-with-btn">
+                  <input type="number" id="setDefaultPort" min="1" max="65535" value="52625" class="mono w-130" />
+                  <button class="btn btn-primary btn-sm" id="setSaveEnvBtn" data-i18n="settings.saveEnv">保存环境配置</button>
+                </div>
+              </div>
+
+              <div class="divider"></div>
+
+              <div class="btn-row wrap">
+                <button class="btn btn-secondary btn-sm" id="setOpenTerminalBtn" data-i18n="settings.openTerminal">打开 flm 命令行终端</button>
+                <button class="btn btn-ghost btn-sm" id="setOpenDocsBtn" data-i18n="settings.docs">官方文档</button>
+                <button class="btn btn-danger-ghost btn-sm" id="setQuitAppBtn" data-i18n="settings.quitApp">完全退出 FastFlowLM</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Dialog -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal card" role="dialog" aria-modal="true">
+      <h3 id="modalTitle"></h3>
+      <p id="modalMessage" class="modal-msg"></p>
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="modalCancelBtn" data-i18n="common.cancel">取消</button>
+        <button class="btn btn-danger" id="modalConfirmBtn" data-i18n="common.confirm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

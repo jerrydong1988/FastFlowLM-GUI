@@ -1,4 +1,6 @@
 *.exe
 Output
+output
+stage
 *.dll
 *.json

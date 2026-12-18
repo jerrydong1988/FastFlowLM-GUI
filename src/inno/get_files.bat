@@ -1,24 +1,31 @@
 @echo off
-echo Copying files to inno folder...
+setlocal
+echo Staging FastFlowLM CLI and Desktop GUI into src\inno\stage ...
 
-REM Copy flm.exe from build folder
-echo Copying flm.exe...
-copy "..\build\flm.exe" "flm.exe"
+if exist stage rmdir /s /q stage
+mkdir stage
 
-REM Copy all DLL files from lib folder
-echo Copying DLL files...
-copy "..\lib\*.dll" "."
-copy "..\lib\xrt\*.dll" "."
+if exist "..\out\flm.exe" (
+    copy /y "..\out\flm.exe" "stage\flm.exe" >nul
+) else (
+    copy /y "..\build\flm.exe" "stage\flm.exe" >nul
+)
 
-REM Copy model_list.json from root
-echo Copying model_list.json...
-copy "..\model_list.json" "model_list.json"
-copy "..\model_info.json" "model_info.json"
+if exist "..\out\FastFlowLM.exe" (
+    copy /y "..\out\FastFlowLM.exe" "stage\FastFlowLM.exe" >nul
+) else (
+    copy /y "..\build\FastFlowLM.exe" "stage\FastFlowLM.exe" >nul
+)
 
-REM Copy the license texts and third-party license notices from repo root
-echo Copying license files...
-copy "..\..\THIRD_PARTY_NOTICES.txt" "THIRD_PARTY_NOTICES.txt"
-copy "..\..\LICENSE_RUNTIME.txt" "LICENSE_RUNTIME.txt"
-copy "..\..\LICENSE_BINARY.txt" "LICENSE_BINARY.txt"
+if exist "..\out\*.dll" (
+    copy /y "..\out\*.dll" "stage\" >nul
+) else (
+    copy /y "..\lib\xrt\*.dll" "stage\" >nul
+    copy /y "..\lib\*.dll" "stage\" >nul
+)
 
-echo Done!
+copy /y "..\model_list.json" "stage\model_list.json" >nul
+copy /y "..\model_info.json" "stage\model_info.json" >nul
+
+echo Done staging src\inno\stage.
+endlocal

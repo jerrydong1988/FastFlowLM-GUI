@@ -135,6 +135,10 @@
         <Environment Id="Env_ServePort" Name="FLM_SERVE_PORT" Value="52625" Action="set" System="yes" Permanent="no" />
       </Component>
 
+      <Component Id="Comp_FastFlowLM.exe" Guid="*">
+        <File Id="File_FastFlowLM.exe" Source="$(SourceDir)\FastFlowLM.exe" KeyPath="yes" />
+      </Component>
+
       <Component Id="Comp_libcurl.dll" Guid="*">
         <File Id="File_libcurl.dll" Source="$(SourceDir)\libcurl.dll" KeyPath="yes" />
       </Component>
@@ -155,6 +159,9 @@
       </Component>
       <Component Id="Comp_d3_npu.dll" Guid="*">
         <File Id="File_d3_npu.dll" Source="$(SourceDir)\d3_npu.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="Comp_d1o_npu.dll" Guid="*">
+        <File Id="File_d1o_npu.dll" Source="$(SourceDir)\d1o_npu.dll" KeyPath="yes" />
       </Component>
       <Component Id="Comp_gpt_oss_npu.dll" Guid="*">
         <File Id="File_gpt_oss_npu.dll" Source="$(SourceDir)\gpt_oss_npu.dll" KeyPath="yes" />
@@ -334,12 +341,18 @@
       <Files Include="$(SdkDir)\share\**" />
     </ComponentGroup>
 
-    <!-- Start Menu shortcut: always installed -->
+    <!-- Start Menu shortcuts: always installed -->
     <ComponentGroup Id="ApplicationShortcuts" Directory="ApplicationProgramsFolder">
       <Component Id="Comp_StartMenuShortcut" Guid="*">
         <Shortcut Id="StartMenuShortcut"
-                  Name="flm"
-                  Description="Launch flm"
+                  Name="FastFlowLM"
+                  Description="Launch FastFlowLM Desktop"
+                  Target="[INSTALLFOLDER]FastFlowLM.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="AppIcon.ico" />
+        <Shortcut Id="StartMenuCliShortcut"
+                  Name="flm (CLI)"
+                  Description="Launch flm CLI"
                   Target="[INSTALLFOLDER]flm.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="AppIcon.ico" />
@@ -350,25 +363,14 @@
 
     <!-- Desktop shortcuts: opt-in feature (DesktopShortcutsFeature, Level 1000) -->
     <ComponentGroup Id="DesktopShortcuts" Directory="DesktopFolder">
-      <Component Id="Comp_DesktopShortcutRun" Guid="*">
-        <Shortcut Id="DesktopShortcutRun"
-                  Name="flm run"
-                  Description="Launch flm with llama3.2:1b model"
-                  Target="[%ComSpec]"
-                  Arguments="/K &quot;[INSTALLFOLDER]flm.exe&quot; run llama3.2:1b"
+      <Component Id="Comp_DesktopShortcutGui" Guid="*">
+        <Shortcut Id="DesktopShortcutGui"
+                  Name="FastFlowLM"
+                  Description="Launch FastFlowLM Desktop"
+                  Target="[INSTALLFOLDER]FastFlowLM.exe"
                   WorkingDirectory="INSTALLFOLDER"
                   Icon="AppIcon.ico" />
-        <RegistryValue Root="HKLM" Key="Software\FastFlowLM\flm" Name="DesktopShortcutRun" Type="integer" Value="1" KeyPath="yes" />
-      </Component>
-      <Component Id="Comp_DesktopShortcutServe" Guid="*">
-        <Shortcut Id="DesktopShortcutServe"
-                  Name="flm serve"
-                  Description="Launch flm in serve mode"
-                  Target="[%ComSpec]"
-                  Arguments="/K &quot;[INSTALLFOLDER]flm.exe&quot; serve"
-                  WorkingDirectory="INSTALLFOLDER"
-                  Icon="AppIcon.ico" />
-        <RegistryValue Root="HKLM" Key="Software\FastFlowLM\flm" Name="DesktopShortcutServe" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKLM" Key="Software\FastFlowLM\flm" Name="DesktopShortcutGui" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>
 

@@ -64,13 +64,68 @@ std::string calculate_git_blob_oid(const std::string& file_path) {
 // Global variable to track if progress bar was shown
 static bool g_progress_bar_shown = false;
 
+namespace {
+
+bool is_progress_json_enabled() {
+    const char* env = std::getenv("FLM_PROGRESS_JSON");
+    return env && env[0] == '1' && env[1] == '\0';
+}
+
+struct JsonProgressContext {
+    bool enabled = false;
+    std::string file;
+    std::size_t file_index = 0;
+    std::size_t total_files = 0;
+    std::uint64_t file_expected_bytes = 0;
+    std::uint64_t file_resume_offset = 0;
+    std::uint64_t overall_done_before_file = 0;
+    std::uint64_t overall_total_bytes = 0;
+    std::chrono::steady_clock::time_point last_emit{};
+    std::uint64_t last_file_bytes = 0;
+};
+
+thread_local JsonProgressContext g_json_progress;
+
+void emit_json_progress_event(const char* event_name,
+                              std::uint64_t file_bytes_done,
+                              std::uint64_t file_bytes_total,
+                              double speed_bps = 0.0) {
+    if (!g_json_progress.enabled) return;
+    const std::uint64_t overall_done = g_json_progress.overall_done_before_file + file_bytes_done;
+    const std::uint64_t overall_total = g_json_progress.overall_total_bytes;
+    double percent = 0.0;
+    if (overall_total > 0) {
+        percent = (static_cast<double>(overall_done) / static_cast<double>(overall_total)) * 100.0;
+    } else if (file_bytes_total > 0) {
+        percent = (static_cast<double>(file_bytes_done) / static_cast<double>(file_bytes_total)) * 100.0;
+    }
+    if (percent > 100.0) percent = 100.0;
+    nlohmann::json payload = {
+        {"event", event_name},
+        {"file", g_json_progress.file},
+        {"index", g_json_progress.file_index},
+        {"total_files", g_json_progress.total_files},
+        {"file_bytes_done", file_bytes_done},
+        {"file_bytes_total", file_bytes_total},
+        {"overall_bytes_done", overall_done},
+        {"overall_bytes_total", overall_total},
+        {"speed_bps", speed_bps},
+        {"percent", percent}
+    };
+    std::cout << "@@FLM_PROGRESS@@ " << payload.dump() << std::endl;
+}
+
+} // namespace
+
 /// \brief Hide the cursor
 void hide_cursor() {
+    if (is_progress_json_enabled()) return;
     std::cout << "\033[?25l" << std::flush;
 }
 
 /// \brief Show the cursor
 void show_cursor() {
+    if (is_progress_json_enabled()) return;
     std::cout << "\033[?25h" << std::flush;
 }
 
@@ -104,6 +159,27 @@ size_t write_data_to_string(void* ptr, size_t size, size_t nmemb, std::string* u
 /// \param ulnow the current upload size
 /// \return the progress
 int progress_callback(void* clientp, double dltotal, double dlnow, double ultotal, double ulnow) {
+    if (g_json_progress.enabled) {
+        using Clock = std::chrono::steady_clock;
+        const auto now = Clock::now();
+        const auto elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(now - g_json_progress.last_emit).count();
+        const std::uint64_t current_file_bytes =
+            g_json_progress.file_resume_offset + (dlnow > 0.0 ? static_cast<std::uint64_t>(dlnow) : 0ULL);
+        const std::uint64_t file_total = g_json_progress.file_expected_bytes > 0
+            ? g_json_progress.file_expected_bytes
+            : (g_json_progress.file_resume_offset + (dltotal > 0.0 ? static_cast<std::uint64_t>(dltotal) : 0ULL));
+        if (elapsed_ms >= 200 || (dltotal > 0.0 && dlnow >= dltotal)) {
+            double speed_bps = 0.0;
+            if (elapsed_ms > 0 && current_file_bytes >= g_json_progress.last_file_bytes) {
+                speed_bps = static_cast<double>(current_file_bytes - g_json_progress.last_file_bytes) * 1000.0 /
+                            static_cast<double>(elapsed_ms);
+            }
+            emit_json_progress_event("progress", current_file_bytes, file_total, speed_bps);
+            g_json_progress.last_emit = now;
+            g_json_progress.last_file_bytes = current_file_bytes;
+        }
+        return 0;
+    }
     if (dltotal > 0) {
         using Clock = std::chrono::steady_clock;
         static Clock::time_point last_print_time = Clock::now();
@@ -322,6 +398,14 @@ bool download_file_atomic(const DownloadRequest& request,
         }
     }
 
+    if (g_json_progress.enabled) {
+        g_json_progress.file_resume_offset = offset;
+        g_json_progress.file_expected_bytes = request.expected_size;
+        g_json_progress.last_file_bytes = offset;
+        g_json_progress.last_emit = std::chrono::steady_clock::now();
+        emit_json_progress_event("file_start", offset, request.expected_size, 0.0);
+    }
+
     if (offset < request.expected_size) {
         CURL* curl = curl_easy_init();
         if (!curl) {
@@ -369,6 +453,7 @@ bool download_file_atomic(const DownloadRequest& request,
         }
     }
 
+    emit_json_progress_event("verifying", request.expected_size, request.expected_size, 0.0);
     const std::uint64_t completed_size = std::filesystem::file_size(part, error);
     if (error || completed_size != request.expected_size ||
         !request_hash_matches(request, part)) {
@@ -556,6 +641,16 @@ bool download_multiple_files(const nlohmann::json downloads,
     size_t total_files = downloads.size();
     size_t completed_files = 0;
 
+    g_json_progress = JsonProgressContext{};
+    g_json_progress.enabled = is_progress_json_enabled();
+    g_json_progress.total_files = total_files;
+    for (const auto& entry : downloads) {
+        g_json_progress.overall_total_bytes += entry.value("expected_size", std::uint64_t{0});
+    }
+    struct ProgressResetGuard {
+        ~ProgressResetGuard() { g_json_progress = JsonProgressContext{}; }
+    } progress_reset_guard;
+
     // Hide cursor before starting downloads
     //hide_cursor();
 
@@ -565,10 +660,11 @@ bool download_multiple_files(const nlohmann::json downloads,
         std::string filename = std::filesystem::path(url).filename().string();
         std::string remote_oid = file["oid"];
         bool is_lfs = file["is_lfs"];
+        const std::uint64_t expected_size = file["expected_size"].get<std::uint64_t>();
         DownloadRequest request{
             url,
             local_path,
-            file["expected_size"].get<std::uint64_t>(),
+            expected_size,
             file.value("hash_algorithm", std::string()) == "sha256"
                 ? HashAlgorithm::Sha256
                 : HashAlgorithm::GitBlobSha1,
@@ -579,6 +675,9 @@ bool download_multiple_files(const nlohmann::json downloads,
         if (filename.find("?download=true") != std::string::npos) {
             filename = filename.substr(0, filename.find("?download=true"));
         }
+        g_json_progress.file = file.value("file", filename);
+        g_json_progress.file_index = completed_files + 1;
+        g_json_progress.file_expected_bytes = expected_size;
         header_print("FLM", "Downloading " << (completed_files + 1) << "/" << total_files 
                   << ": " << filename);
 
@@ -594,12 +693,15 @@ bool download_multiple_files(const nlohmann::json downloads,
             return false;
         }
 
+        emit_json_progress_event("file_done", expected_size, expected_size, 0.0);
+        g_json_progress.overall_done_before_file += expected_size;
         completed_files++;
         if (progress_cb) {
             progress_cb(completed_files, total_files);
         }
     }
 
+    emit_json_progress_event("done", 0, 0, 0.0);
     // Show cursor after all downloads complete
     show_cursor();
     header_print("FLM", "All downloads completed successfully!");

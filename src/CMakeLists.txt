@@ -875,6 +875,11 @@ if(WIN32)
             $<TARGET_FILE:flm>
             ${CMAKE_SOURCE_DIR}/out/flm.exe
     )
+
+    option(FLM_BUILD_GUI "Build the native Windows desktop GUI (FastFlowLM.exe)" ON)
+    if(FLM_BUILD_GUI)
+        add_subdirectory(gui)
+    endif()
 endif()
 
 # Default install location for model_list.json / xclbins (matches the app's

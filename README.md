@@ -44,7 +44,27 @@ Your Ryzen™ AI silicon is ready to work. FastFlowLM puts all of it to use.
 
 ## 🚀 Quick Start
 
-A packaged FLM Windows installer is available here: [**flm-setup.msi**](https://github.com/ROCm/FastFlowLM/releases/latest/download/flm-setup.msi). For more details, see the [release notes](https://github.com/ROCm/FastFlowLM/releases/).
+### Windows Desktop GUI + CLI (Unified Native Build)
+
+On Windows, this repository builds **both** the `flm.exe` CLI/engine and the native C++20 desktop interface **`FastFlowLM.exe`** (Win32 + system WebView2, ~770 KB, zero `.NET` / `Node` / `Python` runtime) inside the same CMake build (`src/CMakeLists.txt`), and packages them into a single standard Windows installer (`FastFlowLM-Setup.exe`).
+
+- **One install, full ready state**: Installs `FastFlowLM.exe` and `flm.exe` together into `C:\Program Files\flm\`, adds `flm` to `PATH`, configures `FLM_MODEL_PATH` and `FLM_SERVE_PORT`, registers Start Menu / Desktop shortcuts and standard Windows uninstall, and supports optional startup minimized to system tray.
+- **Desktop capabilities**: Bilingual UI (`中文` / `English`), Light / Dark / System themes with matching Windows title bar, system tray residency, real-time NPU/iGPU telemetry (`/v1/flm/devices`), model catalog management with live download progress & cancellation (HuggingFace + ModelScope), complete `flm serve` configuration & CLI preview, live streaming logs, and a built-in streaming Chat Playground.
+- **CLI integration**: Launch the GUI anytime from PowerShell with `flm gui`, or keep using all standard `flm` CLI commands (`flm run`, `flm serve`, `flm pull`, `flm list`, `flm validate`).
+
+**Build from source (Windows x64):**
+```powershell
+# 1. Build flm.exe + FastFlowLM.exe + stage runtime into src\out\
+powershell -ExecutionPolicy Bypass -File src\WinSetup.ps1
+
+# 2. Run C++ GUI core tests
+.\src\build\flm_gui_tests.exe
+
+# 3. Build single-file Windows installer (requires Inno Setup 6: winget install JRSoftware.InnoSetup)
+powershell -ExecutionPolicy Bypass -File src\inno\build_installer.ps1
+```
+
+A packaged upstream CLI installer is also available at [**flm-setup.msi**](https://github.com/ROCm/FastFlowLM/releases/latest/download/flm-setup.msi). For more details, see the [release notes](https://github.com/ROCm/FastFlowLM/releases/).
 
 📺 [**Watch the quick start video (Windows)**](https://www.youtube.com/watch?v=mYOfDNkyBII)
 

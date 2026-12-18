@@ -657,6 +657,45 @@ static int run_flm(int argc, char* argv[]) {
         return 0;
     }
 
+#ifdef _WIN32
+    if (parsed_args.command == "gui") {
+        wchar_t exe_buf[MAX_PATH] = {};
+        const DWORD len = GetModuleFileNameW(nullptr, exe_buf, MAX_PATH);
+        if (len == 0 || len >= MAX_PATH) {
+            std::cerr << "Error: Failed to locate flm executable directory." << std::endl;
+            return 1;
+        }
+        std::filesystem::path exe_dir_w = std::filesystem::path(exe_buf).parent_path();
+        std::filesystem::path gui_exe = exe_dir_w / L"FastFlowLM.exe";
+        if (!std::filesystem::exists(gui_exe)) {
+            std::cerr << "Error: FastFlowLM.exe not found next to flm.exe." << std::endl;
+            return 1;
+        }
+        std::wstring cmd = L"\"" + gui_exe.wstring() + L"\"";
+        STARTUPINFOW si{};
+        si.cb = sizeof(si);
+        PROCESS_INFORMATION pi{};
+        if (!CreateProcessW(
+                gui_exe.c_str(),
+                cmd.data(),
+                nullptr,
+                nullptr,
+                FALSE,
+                DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
+                nullptr,
+                exe_dir_w.c_str(),
+                &si,
+                &pi)) {
+            std::cerr << "Error: Failed to launch FastFlowLM.exe (Win32 error "
+                      << GetLastError() << ")." << std::endl;
+            return 1;
+        }
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return 0;
+    }
+#endif
+
     if (parsed_args.command == "uninstall") {
 #if defined(FLM_ENABLE_OGA_HIPEP)
         try {
@@ -991,10 +1030,43 @@ static int run_flm(int argc, char* argv[]) {
             header_print("FLM", "Starting server on port " << port << "...");
             server->start();
             header_print("FLM", "Press Ctrl+C to stop.");
+#ifdef _WIN32
+            HANDLE shutdown_event = nullptr;
+            HANDLE watcher_cancel = nullptr;
+            std::thread shutdown_watcher;
+            if (const char* ev_name = std::getenv("FLM_SHUTDOWN_EVENT"); ev_name && *ev_name) {
+                shutdown_event = OpenEventA(SYNCHRONIZE, FALSE, ev_name);
+                if (shutdown_event) {
+                    watcher_cancel = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+                    shutdown_watcher = std::thread([shutdown_event, watcher_cancel]() {
+                        HANDLE handles[2] = { shutdown_event, watcher_cancel };
+                        const DWORD waited = WaitForMultipleObjects(2, handles, FALSE, INFINITE);
+                        if (waited == WAIT_OBJECT_0) {
+                            running = false;
+                            cv.notify_one();
+                        }
+                    });
+                }
+            }
+#endif
             {
                 std::unique_lock<std::mutex> lock(mtx);
                 cv.wait(lock, [] { return !running.load(); });
             }
+#ifdef _WIN32
+            if (watcher_cancel) {
+                SetEvent(watcher_cancel);
+            }
+            if (shutdown_watcher.joinable()) {
+                shutdown_watcher.join();
+            }
+            if (watcher_cancel) {
+                CloseHandle(watcher_cancel);
+            }
+            if (shutdown_event) {
+                CloseHandle(shutdown_event);
+            }
+#endif
             // header_print("FLM", "Stopping server...");
             // server->stop();
         }

@@ -548,6 +548,10 @@ if (-not $NoStage) {
     # are left from another variant (e.g. hrx.dll after an HRX build).
     Remove-Item (Join-Path $outPath '*.dll') -Force -ErrorAction SilentlyContinue
     Copy-Item (Join-Path $buildPath 'flm.exe') $outPath -Force
+    $guiExe = Join-Path $buildPath 'FastFlowLM.exe'
+    if (Test-Path $guiExe) {
+        Copy-Item $guiExe $outPath -Force
+    }
     $lib = Join-Path $SrcDir 'lib'
     if ($Variant -eq 'HRX') {
         Copy-Item (Join-Path $lib '*.dll') $outPath -Force
