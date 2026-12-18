@@ -30,6 +30,14 @@
       'dash.npuChecking': '正在运行 flm validate…',
       'dash.checkNpu': '检测 NPU',
       'dash.npuHint': '点击“检测 NPU”将运行 flm validate --json 检查驱动与硬件就绪状态。',
+      'dash.npuFound': 'NPU：已检测到',
+      'dash.npuMissing': 'NPU：未检测到',
+      'dash.driverOk': '驱动：正常',
+      'dash.driverOutdated': '驱动：需更新',
+      'dash.npuReadyDesc': 'AMD Ryzen AI NPU 硬件与驱动状态均正常，可直接运行本地加速推理。',
+      'dash.npuMissingDesc': '未检测到支持的 AMD XDNA2 NPU 硬件，请确认当前设备支持 Ryzen AI NPU。',
+      'dash.driverOutdatedDesc': '当前 NPU 驱动版本低于最低要求，请更新 AMD Ryzen AI NPU 驱动后重试。',
+      'dash.npuFailDesc': 'NPU 运行栈检测未通过，请检查驱动安装状态。',
       'dash.npuLoad': 'NPU 实时利用率',
       'dash.gpuLoad': 'iGPU 实时利用率',
       'dash.memory': '系统可用内存 / 队列',
@@ -211,6 +219,14 @@
       'dash.npuChecking': 'Running flm validate…',
       'dash.checkNpu': 'Check NPU',
       'dash.npuHint': 'Click Check NPU to run flm validate --json and verify driver & hardware readiness.',
+      'dash.npuFound': 'NPU: Found',
+      'dash.npuMissing': 'NPU: Missing',
+      'dash.driverOk': 'Driver: OK',
+      'dash.driverOutdated': 'Driver: Update Required',
+      'dash.npuReadyDesc': 'AMD Ryzen AI NPU hardware and driver are ready for local accelerated inference.',
+      'dash.npuMissingDesc': 'No supported AMD XDNA2 NPU hardware was detected on this machine.',
+      'dash.driverOutdatedDesc': 'Installed NPU driver is below the minimum required version. Please update your AMD Ryzen AI driver.',
+      'dash.npuFailDesc': 'NPU stack validation did not pass. Please check your NPU driver status.',
       'dash.npuLoad': 'NPU Utilization',
       'dash.gpuLoad': 'iGPU Utilization',
       'dash.memory': 'Available RAM / Queue',
@@ -760,22 +776,39 @@
     if (!v) {
       $('dashNpuHeadline').textContent = t('dash.npuUnchecked');
       chips.innerHTML = '';
+      $('dashNpuHint').textContent = t('dash.npuHint');
       return;
     }
-    const p = v.parsed || {};
+    const hasParsed = Boolean(v.parsed && typeof v.parsed === 'object');
+    const p = hasParsed ? v.parsed : {};
     const ready = Boolean(v.ok && p.ready !== false);
     $('dashNpuHeadline').textContent = ready ? t('dash.npuReady') : t('dash.npuNotReady');
 
     const items = [];
     if (p.npu_platform) items.push(`<span class="pill pill-accent mono">${escapeHtml(p.npu_platform)}</span>`);
     if (typeof p.amd_device_found === 'boolean') {
-      items.push(`<span class="pill ${p.amd_device_found ? 'pill-success' : 'pill-danger'}">NPU: ${p.amd_device_found ? 'Found' : 'Missing'}</span>`);
+      items.push(`<span class="pill ${p.amd_device_found ? 'pill-success' : 'pill-danger'}">${escapeHtml(p.amd_device_found ? t('dash.npuFound') : t('dash.npuMissing'))}</span>`);
     }
     if (typeof p.npu_driver_ok === 'boolean') {
-      items.push(`<span class="pill ${p.npu_driver_ok ? 'pill-success' : 'pill-danger'}">Driver: ${p.npu_driver_ok ? 'OK' : 'Update Required'}</span>`);
+      items.push(`<span class="pill ${p.npu_driver_ok ? 'pill-success' : 'pill-danger'}">${escapeHtml(p.npu_driver_ok ? t('dash.driverOk') : t('dash.driverOutdated'))}</span>`);
     }
     chips.innerHTML = items.join('');
-    $('dashNpuHint').textContent = (v.raw || '').trim().slice(0, 260) || t('dash.npuHint');
+
+    if (hasParsed) {
+      if (ready) {
+        $('dashNpuHint').textContent = t('dash.npuReadyDesc');
+      } else if (typeof p.error === 'string' && p.error.trim()) {
+        $('dashNpuHint').textContent = p.error.trim();
+      } else if (p.amd_device_found === false) {
+        $('dashNpuHint').textContent = t('dash.npuMissingDesc');
+      } else if (p.npu_driver_ok === false) {
+        $('dashNpuHint').textContent = t('dash.driverOutdatedDesc');
+      } else {
+        $('dashNpuHint').textContent = t('dash.npuFailDesc');
+      }
+    } else {
+      $('dashNpuHint').textContent = (v.raw || '').trim().slice(0, 260) || t('dash.npuFailDesc');
+    }
   }
 
   // ---- Rendering: Models ----
