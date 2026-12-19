@@ -75,6 +75,7 @@ public:
     void update_tray_state(const TrayDisplayState& state);
 
     std::optional<std::string> show_folder_picker(const std::string& title, const std::string& initial_dir);
+    std::optional<std::string> show_file_picker(const std::string& title, const std::string& filter_kind);
     std::optional<std::string> show_save_log_dialog(const std::string& title, const std::string& default_name);
 
 private:

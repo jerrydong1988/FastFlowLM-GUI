@@ -437,6 +437,176 @@ void test_sse_stream_interrupted_reports_error() {
     CHECK(!res.error.empty());
 }
 
+void test_base64_and_multipart_body() {
+    // Base64 RFC 4648 vectors + binary roundtrip
+    CHECK(HttpClient::base64_encode("") == "");
+    CHECK(HttpClient::base64_encode("f") == "Zg==");
+    CHECK(HttpClient::base64_encode("fo") == "Zm8=");
+    CHECK(HttpClient::base64_encode("foo") == "Zm9v");
+    CHECK(HttpClient::base64_encode("foobar") == "Zm9vYmFy");
+
+    std::string bin;
+    for (int i = 0; i < 256; ++i) bin.push_back(static_cast<char>(i));
+    const std::string enc = HttpClient::base64_encode(bin);
+    std::string dec;
+    CHECK(HttpClient::base64_decode(enc, dec));
+    CHECK(dec == bin);
+
+    // Whitespace tolerance & invalid char rejection
+    std::string dec2;
+    CHECK(HttpClient::base64_decode("Zm9v\r\nYmFy", dec2));
+    CHECK(dec2 == "foobar");
+    std::string bad;
+    CHECK(!HttpClient::base64_decode("Zm9$YmFy", bad));
+
+    // Multipart body construction + header injection sanitization
+    const std::string wav_stub("RIFF\x00\x01\x02\x03WAVE", 12);
+    const std::string body = HttpClient::build_multipart_body(
+        {{"model", "whisper-v3:turbo"}, {"response_format", "verbose_json"}},
+        {{"file", "bad\"\r\nname.wav", "audio/wav", wav_stub}},
+        "TestBoundary123");
+    CHECK(body.find("--TestBoundary123\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nwhisper-v3:turbo\r\n") != std::string::npos);
+    CHECK(body.find("filename=\"badname.wav\"") != std::string::npos);
+    CHECK(body.find("Content-Type: audio/wav\r\n\r\n" + wav_stub + "\r\n") != std::string::npos);
+    CHECK(body.find("--TestBoundary123--\r\n") != std::string::npos);
+}
+
+void test_multipart_http_and_asr_sse_streaming() {
+    WSADATA wsa{};
+    CHECK(WSAStartup(MAKEWORD(2, 2), &wsa) == 0);
+
+    SOCKET listen_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    CHECK(listen_sock != INVALID_SOCKET);
+
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_port = 0;
+    CHECK(bind(listen_sock, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+    CHECK(listen(listen_sock, 4) == 0);
+
+    int addr_len = sizeof(addr);
+    CHECK(getsockname(listen_sock, reinterpret_cast<sockaddr*>(&addr), &addr_len) == 0);
+    const int port = ntohs(addr.sin_port);
+
+    auto read_full_http_request = [](SOCKET client) -> std::string {
+        std::string req;
+        char buf[2048];
+        size_t header_end = std::string::npos;
+        size_t content_len = 0;
+        for (;;) {
+            const int n = recv(client, buf, sizeof(buf), 0);
+            if (n <= 0) break;
+            req.append(buf, n);
+            if (header_end == std::string::npos) {
+                header_end = req.find("\r\n\r\n");
+                if (header_end != std::string::npos) {
+                    const std::string hdrs = req.substr(0, header_end);
+                    auto pos = hdrs.find("Content-Length:");
+                    if (pos == std::string::npos) pos = hdrs.find("content-length:");
+                    if (pos != std::string::npos) {
+                        content_len = static_cast<size_t>(std::strtoull(hdrs.c_str() + pos + 15, nullptr, 10));
+                    }
+                }
+            }
+            if (header_end != std::string::npos && req.size() >= header_end + 4 + content_len) {
+                break;
+            }
+        }
+        return req;
+    };
+
+    std::string captured_req_1;
+    std::thread server_thread([&]() {
+        // 1) Standard multipart POST -> JSON response
+        SOCKET c1 = accept(listen_sock, nullptr, nullptr);
+        if (c1 != INVALID_SOCKET) {
+            captured_req_1 = read_full_http_request(c1);
+            const std::string body = "{\"text\":\"hello world\",\"model\":\"whisper-v3:turbo\"}";
+            const std::string resp =
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
+                std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+            send(c1, resp.data(), static_cast<int>(resp.size()), 0);
+            closesocket(c1);
+        }
+
+        // 2) Streaming multipart POST -> SSE transcript.text.delta events
+        SOCKET c2 = accept(listen_sock, nullptr, nullptr);
+        if (c2 != INVALID_SOCKET) {
+            (void)read_full_http_request(c2);
+            const std::string hdr =
+                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
+                "Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n";
+            send(c2, hdr.data(), static_cast<int>(hdr.size()), 0);
+            const std::vector<std::string> evs = {
+                "data: {\"type\":\"transcript.text.delta\",\"delta\":\"Hello \"}\n\n",
+                "data: {\"type\":\"transcript.text.delta\",\"delta\":\"NPU\"}\n\n",
+                "data: {\"type\":\"transcript.text.done\",\"text\":\"Hello NPU\"}\n\n",
+                "data: [DONE]\n\n"
+            };
+            for (const auto& ev : evs) {
+                char hex[32];
+                std::snprintf(hex, sizeof(hex), "%zx\r\n", ev.size());
+                const std::string frame = std::string(hex) + ev + "\r\n";
+                send(c2, frame.data(), static_cast<int>(frame.size()), 0);
+            }
+            const char* term = "0\r\n\r\n";
+            send(c2, term, 5, 0);
+            closesocket(c2);
+        }
+
+        // 3) Streaming multipart POST -> Server ignores stream=true and returns plain JSON
+        SOCKET c3 = accept(listen_sock, nullptr, nullptr);
+        if (c3 != INVALID_SOCKET) {
+            (void)read_full_http_request(c3);
+            const std::string body = "{\"text\":\"whisper fallback\",\"language\":\"en\",\"duration\":2.5}";
+            const std::string resp =
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
+                std::to_string(body.size()) + "\r\nConnection: close\r\n\r\n" + body;
+            send(c3, resp.data(), static_cast<int>(resp.size()), 0);
+            closesocket(c3);
+        }
+    });
+
+    const std::string audio_payload("RIFF\x00\x00\x00\x00WAVEfmt ", 16);
+    const std::vector<MultipartField> fields = {{"model", "whisper-v3:turbo"}, {"response_format", "verbose_json"}};
+    const std::vector<MultipartFile> files = {{"file", "sample.wav", "audio/wav", audio_payload}};
+
+    // Case 1
+    const auto r1 = HttpClient::post_multipart("127.0.0.1", port, "/v1/audio/transcriptions", fields, files, 5000);
+    CHECK(r1.ok);
+    CHECK(r1.status_code == 200);
+    CHECK(r1.elapsed_ms >= 0.0);
+    CHECK(r1.body.find("hello world") != std::string::npos);
+
+    // Case 2
+    std::vector<std::string> sse_events;
+    auto cancel2 = std::make_shared<StreamCancelToken>();
+    const auto r2 = HttpClient::stream_sse_multipart(
+        "127.0.0.1", port, "/v1/audio/transcriptions", fields, files, cancel2,
+        [&](const std::string& payload) { sse_events.push_back(payload); });
+    CHECK(r2.ok);
+    CHECK(r2.non_sse_body.empty());
+    CHECK(sse_events.size() == 4);
+
+    // Case 3
+    std::vector<std::string> sse_events_3;
+    auto cancel3 = std::make_shared<StreamCancelToken>();
+    const auto r3 = HttpClient::stream_sse_multipart(
+        "127.0.0.1", port, "/v1/audio/transcriptions", fields, files, cancel3,
+        [&](const std::string& payload) { sse_events_3.push_back(payload); });
+    CHECK(r3.ok);
+    CHECK(sse_events_3.empty());
+    CHECK(r3.non_sse_body.find("whisper fallback") != std::string::npos);
+
+    server_thread.join();
+    closesocket(listen_sock);
+    WSACleanup();
+
+    CHECK(captured_req_1.find("multipart/form-data; boundary=") != std::string::npos);
+    CHECK(captured_req_1.find(audio_payload) != std::string::npos);
+}
+
 } // namespace
 
 int main() {
@@ -449,6 +619,8 @@ int main() {
     test_streaming_process_and_ring_buffer();
     test_sse_streaming_low_latency();
     test_sse_stream_interrupted_reports_error();
+    test_base64_and_multipart_body();
+    test_multipart_http_and_asr_sse_streaming();
 
     if (g_failures == 0) {
         std::cout << "All FastFlowLM GUI core tests PASSED." << std::endl;

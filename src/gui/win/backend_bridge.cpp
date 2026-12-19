@@ -35,6 +35,77 @@ std::string first_loaded_model_from_ps(const nlohmann::json& ps) {
     return {};
 }
 
+std::string lower_ascii(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    return s;
+}
+
+std::string guess_mime_from_ext(const std::string& ext_lower) {
+    if (ext_lower == ".png") return "image/png";
+    if (ext_lower == ".jpg" || ext_lower == ".jpeg") return "image/jpeg";
+    if (ext_lower == ".webp") return "image/webp";
+    if (ext_lower == ".bmp") return "image/bmp";
+    if (ext_lower == ".wav") return "audio/wav";
+    if (ext_lower == ".mp3") return "audio/mpeg";
+    if (ext_lower == ".m4a") return "audio/mp4";
+    if (ext_lower == ".flac") return "audio/flac";
+    if (ext_lower == ".ogg" || ext_lower == ".oga" || ext_lower == ".opus") return "audio/ogg";
+    if (ext_lower == ".webm") return "audio/webm";
+    return "application/octet-stream";
+}
+
+bool read_file_bytes_limited(const std::filesystem::path& path, std::size_t max_bytes,
+                             std::string& out, std::string& error) {
+    std::error_code ec;
+    const auto sz = std::filesystem::file_size(path, ec);
+    if (ec) {
+        error = "Failed to inspect file size.";
+        return false;
+    }
+    if (sz == 0) {
+        error = "Selected file is empty.";
+        return false;
+    }
+    if (sz > max_bytes) {
+        error = "File is too large (limit " + std::to_string(max_bytes / (1024 * 1024)) + " MB).";
+        return false;
+    }
+    std::ifstream in(path, std::ios::binary);
+    if (!in.is_open()) {
+        error = "Failed to open file.";
+        return false;
+    }
+    out.resize(static_cast<std::size_t>(sz));
+    in.read(out.data(), static_cast<std::streamsize>(sz));
+    if (!in) {
+        error = "Failed to read file contents.";
+        return false;
+    }
+    return true;
+}
+
+std::string extract_http_error_message(const HttpResponse& resp) {
+    if (!resp.body.empty()) {
+        const auto j = nlohmann::json::parse(resp.body, nullptr, false);
+        if (j.is_object()) {
+            if (j.contains("error") && j.at("error").is_object() &&
+                j.at("error").contains("message") && j.at("error").at("message").is_string()) {
+                return j.at("error").at("message").get<std::string>();
+            }
+            if (j.contains("detail") && j.at("detail").is_string()) {
+                return j.at("detail").get<std::string>();
+            }
+            if (j.contains("message") && j.at("message").is_string()) {
+                return j.at("message").get<std::string>();
+            }
+        }
+    }
+    if (!resp.error.empty()) return resp.error;
+    return "HTTP " + std::to_string(resp.status_code);
+}
+
 } // namespace
 
 BackendBridge::BackendBridge(MainWindow& window, AppSettings settings, std::filesystem::path settings_path)
@@ -98,6 +169,10 @@ void BackendBridge::shutdown() {
     {
         std::lock_guard lock(chat_mutex_);
         if (active_chat_cancel_) active_chat_cancel_->cancel();
+    }
+    {
+        std::lock_guard lock(asr_mutex_);
+        if (active_asr_cancel_) active_asr_cancel_->cancel();
     }
     {
         std::lock_guard lock(pull_lifecycle_mutex_);
@@ -1058,6 +1133,355 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
             if (active_chat_cancel_) active_chat_cancel_->cancel();
         }
         reply_ok(id, {{"stopped", true}});
+        return;
+    }
+
+    if (action == "pick_file") {
+        const std::string title = payload.value("title", std::string("Select File"));
+        const std::string kind = payload.value("kind", std::string("image"));
+        const bool include_b64 = payload.value("includeBase64", true);
+        const std::size_t max_b64_bytes = kind == "image" ? (20ULL * 1024 * 1024) : (25ULL * 1024 * 1024);
+        auto self = shared_from_this();
+        window_.invoke_on_ui([self, id, title, kind, include_b64, max_b64_bytes]() {
+            const auto chosen = self->window_.show_file_picker(title, kind);
+            if (!chosen || chosen->empty()) {
+                self->reply_ok(id, {{"path", ""}});
+                return;
+            }
+            const std::filesystem::path fpath(utf8_to_wide(*chosen));
+            std::error_code ec;
+            const auto fsize = std::filesystem::file_size(fpath, ec);
+            if (ec) {
+                self->reply_err(id, "io-failed", "Unable to inspect selected file.");
+                return;
+            }
+            const std::string ext = lower_ascii(wide_to_utf8(fpath.extension().wstring()));
+            const std::string mime = guess_mime_from_ext(ext);
+            const std::string fname = wide_to_utf8(fpath.filename().wstring());
+            std::string b64;
+            if (include_b64 && fsize > 0 && fsize <= max_b64_bytes) {
+                std::string raw, err;
+                if (!read_file_bytes_limited(fpath, max_b64_bytes, raw, err)) {
+                    self->reply_err(id, "io-failed", err);
+                    return;
+                }
+                b64 = HttpClient::base64_encode(raw);
+            } else if (kind == "image" && fsize > max_b64_bytes) {
+                self->reply_err(id, "file-too-large", "Image file exceeds 20 MB limit.");
+                return;
+            }
+            self->reply_ok(id, {
+                {"path", *chosen},
+                {"name", fname},
+                {"size", static_cast<std::uint64_t>(fsize)},
+                {"ext", ext},
+                {"mime", mime},
+                {"base64", b64},
+            });
+        });
+        return;
+    }
+
+    if (action == "asr_transcribe") {
+        run_async([id, payload](std::shared_ptr<BackendBridge> self) {
+            std::string host;
+            int port = 52625;
+            {
+                std::lock_guard lock(self->state_mutex_);
+                host = self->active_serve_cfg_.host;
+                port = self->active_serve_cfg_.port;
+            }
+
+            std::string audio_bytes;
+            std::string filename = payload.value("filename", std::string("recording.wav"));
+            std::string mime = payload.value("mime", std::string("audio/wav"));
+            const std::string file_path = payload.value("filePath", std::string());
+            const std::string audio_b64 = payload.value("audioBase64", std::string());
+
+            if (!file_path.empty()) {
+                const std::filesystem::path fpath(utf8_to_wide(file_path));
+                std::string err;
+                if (!read_file_bytes_limited(fpath, 150ULL * 1024 * 1024, audio_bytes, err)) {
+                    self->reply_err(id, "io-failed", err);
+                    return;
+                }
+                filename = wide_to_utf8(fpath.filename().wstring());
+                mime = guess_mime_from_ext(lower_ascii(wide_to_utf8(fpath.extension().wstring())));
+            } else if (!audio_b64.empty()) {
+                if (!HttpClient::base64_decode(audio_b64, audio_bytes) || audio_bytes.empty()) {
+                    self->reply_err(id, "bad-audio", "Failed to decode audio recording data.");
+                    return;
+                }
+            } else {
+                self->reply_err(id, "no-audio", "Please select an audio file or record audio first.");
+                return;
+            }
+
+            std::vector<MultipartField> fields;
+            const std::string model = payload.value("model", std::string("whisper-v3:turbo"));
+            if (!model.empty()) fields.push_back({"model", model});
+            const std::string response_format = payload.value("responseFormat", std::string("verbose_json"));
+            fields.push_back({"response_format", response_format});
+            const std::string language = payload.value("language", std::string());
+            if (!language.empty()) fields.push_back({"language", language});
+            const std::string prompt = payload.value("prompt", std::string());
+            if (!prompt.empty()) fields.push_back({"prompt", prompt});
+            const bool stream = payload.value("stream", false);
+            if (stream) fields.push_back({"stream", "true"});
+
+            std::vector<MultipartFile> files = {
+                {"file", filename, mime, std::move(audio_bytes)}
+            };
+
+            if (stream) {
+                auto token = std::make_shared<StreamCancelToken>();
+                std::uint64_t req_seq = 0;
+                {
+                    std::lock_guard lock(self->asr_mutex_);
+                    if (self->active_asr_cancel_) self->active_asr_cancel_->cancel();
+                    self->active_asr_cancel_ = token;
+                    req_seq = ++self->asr_seq_;
+                }
+                self->reply_ok(id, {{"streamId", req_seq}, {"streaming", true}});
+
+                std::string final_text;
+                std::string answer_model;
+                std::string server_err;
+                const auto res = HttpClient::stream_sse_multipart(
+                    host, port, "/v1/audio/transcriptions", fields, files, token,
+                    [&](const std::string& data_line) {
+                        if (data_line == "[DONE]") return;
+                        const auto j = nlohmann::json::parse(data_line, nullptr, false);
+                        if (!j.is_object()) return;
+                        if (j.contains("error") && j.at("error").is_object()) {
+                            server_err = j.at("error").value("message", std::string("Transcription error"));
+                            return;
+                        }
+                        const std::string ev_type = j.value("type", std::string());
+                        if (ev_type == "transcript.text.delta") {
+                            const std::string delta = j.value("delta", std::string());
+                            if (!delta.empty()) {
+                                final_text += delta;
+                                nlohmann::json ev = {{"streamId", req_seq}, {"delta", delta}};
+                                if (j.contains("start")) ev["start"] = j.at("start");
+                                if (j.contains("end")) ev["end"] = j.at("end");
+                                self->push_event("asr_delta", ev);
+                            }
+                        } else if (ev_type == "transcript.text.done") {
+                            if (j.contains("text") && j.at("text").is_string()) {
+                                final_text = j.at("text").get<std::string>();
+                            }
+                            if (j.contains("model") && j.at("model").is_string()) {
+                                answer_model = j.at("model").get<std::string>();
+                            }
+                        }
+                    });
+
+                std::string err_msg = !server_err.empty() ? server_err : res.error;
+                if (!err_msg.empty() && err_msg.front() == '{') {
+                    const auto ej = nlohmann::json::parse(err_msg, nullptr, false);
+                    if (ej.is_object() && ej.contains("error") && ej.at("error").is_object()) {
+                        err_msg = ej.at("error").value("message", err_msg);
+                    }
+                }
+                nlohmann::json done_ev = {
+                    {"streamId", req_seq},
+                    {"ok", res.ok && server_err.empty()},
+                    {"cancelled", res.cancelled},
+                    {"error", err_msg},
+                    {"text", final_text},
+                    {"model", answer_model},
+                    {"ttftMs", res.ttft_ms},
+                    {"totalMs", res.total_ms},
+                };
+                // Fallback when a non-streaming ASR backend (e.g. Whisper) ignores stream=true and returns JSON/text.
+                if (res.ok && server_err.empty() && final_text.empty() && !res.non_sse_body.empty()) {
+                    const auto parsed = nlohmann::json::parse(res.non_sse_body, nullptr, false);
+                    if (parsed.is_object()) {
+                        if (parsed.contains("error")) {
+                            done_ev["ok"] = false;
+                            HttpResponse fake;
+                            fake.status_code = res.status_code;
+                            fake.body = res.non_sse_body;
+                            done_ev["error"] = extract_http_error_message(fake);
+                        } else {
+                            if (parsed.contains("text") && parsed.at("text").is_string()) {
+                                done_ev["text"] = parsed.at("text");
+                            }
+                            if (parsed.contains("model") && parsed.at("model").is_string()) {
+                                done_ev["model"] = parsed.at("model");
+                            }
+                            if (parsed.contains("language") && parsed.at("language").is_string()) {
+                                done_ev["language"] = parsed.at("language");
+                            }
+                            if (parsed.contains("duration") && parsed.at("duration").is_number()) {
+                                done_ev["duration"] = parsed.at("duration");
+                            }
+                            if (parsed.contains("segments") && parsed.at("segments").is_array()) {
+                                done_ev["segments"] = parsed.at("segments");
+                            }
+                        }
+                    } else {
+                        done_ev["text"] = res.non_sse_body;
+                    }
+                }
+                self->push_event("asr_done", done_ev);
+                return;
+            }
+
+            const auto resp = HttpClient::post_multipart(host, port, "/v1/audio/transcriptions", fields, files, 300000);
+            if (!resp.ok) {
+                self->reply_err(id, "asr-failed", extract_http_error_message(resp));
+                return;
+            }
+            const auto parsed = nlohmann::json::parse(resp.body, nullptr, false);
+            if (parsed.is_object() && parsed.contains("error")) {
+                self->reply_err(id, "asr-failed", extract_http_error_message(resp));
+                return;
+            }
+            nlohmann::json out = {
+                {"ok", true},
+                {"elapsedMs", resp.elapsed_ms},
+                {"format", response_format},
+                {"raw", resp.body},
+            };
+            if (!parsed.is_discarded()) {
+                out["data"] = parsed;
+            }
+            self->reply_ok(id, out);
+        });
+        return;
+    }
+
+    if (action == "asr_stop") {
+        {
+            std::lock_guard lock(asr_mutex_);
+            if (active_asr_cancel_) active_asr_cancel_->cancel();
+        }
+        reply_ok(id, {{"stopped", true}});
+        return;
+    }
+
+    if (action == "run_embeddings") {
+        run_async([id, payload](std::shared_ptr<BackendBridge> self) {
+            std::string host;
+            int port = 52625;
+            {
+                std::lock_guard lock(self->state_mutex_);
+                host = self->active_serve_cfg_.host;
+                port = self->active_serve_cfg_.port;
+            }
+            nlohmann::json body = {
+                {"model", payload.value("model", std::string())},
+                {"input", payload.contains("input") ? payload.at("input") : nlohmann::json::array()},
+            };
+            const auto resp = HttpClient::post_json(host, port, "/v1/embeddings", body.dump(), 180000);
+            if (!resp.ok) {
+                self->reply_err(id, "embed-failed", extract_http_error_message(resp));
+                return;
+            }
+            const auto parsed = nlohmann::json::parse(resp.body, nullptr, false);
+            if (!parsed.is_object() || parsed.contains("error")) {
+                self->reply_err(id, "embed-failed", extract_http_error_message(resp));
+                return;
+            }
+            self->reply_ok(id, {
+                {"ok", true},
+                {"elapsedMs", resp.elapsed_ms},
+                {"data", parsed},
+            });
+        });
+        return;
+    }
+
+    if (action == "run_rerank") {
+        run_async([id, payload](std::shared_ptr<BackendBridge> self) {
+            std::string host;
+            int port = 52625;
+            {
+                std::lock_guard lock(self->state_mutex_);
+                host = self->active_serve_cfg_.host;
+                port = self->active_serve_cfg_.port;
+            }
+            nlohmann::json body = {
+                {"query", payload.value("query", std::string())},
+                {"documents", payload.contains("documents") ? payload.at("documents") : nlohmann::json::array()},
+                {"return_documents", true},
+            };
+            const std::string model = payload.value("model", std::string());
+            if (!model.empty()) body["model"] = model;
+            const std::string instruction = payload.value("instruction", std::string());
+            if (!instruction.empty()) body["instruction"] = instruction;
+            if (payload.contains("topN") && payload.at("topN").is_number_integer() && payload.at("topN").get<int>() > 0) {
+                body["top_n"] = payload.at("topN").get<int>();
+            }
+            const auto resp = HttpClient::post_json(host, port, "/v1/rerank", body.dump(), 180000);
+            if (!resp.ok) {
+                self->reply_err(id, "rerank-failed", extract_http_error_message(resp));
+                return;
+            }
+            const auto parsed = nlohmann::json::parse(resp.body, nullptr, false);
+            if (!parsed.is_object() || parsed.contains("error")) {
+                self->reply_err(id, "rerank-failed", extract_http_error_message(resp));
+                return;
+            }
+            self->reply_ok(id, {
+                {"ok", true},
+                {"elapsedMs", resp.elapsed_ms},
+                {"data", parsed},
+            });
+        });
+        return;
+    }
+
+    if (action == "get_systemone_models") {
+        run_async([id](std::shared_ptr<BackendBridge> self) {
+            std::string host;
+            int port = 52625;
+            {
+                std::lock_guard lock(self->state_mutex_);
+                host = self->active_serve_cfg_.host;
+                port = self->active_serve_cfg_.port;
+            }
+            const auto resp = HttpClient::get(host, port, "/v1/systemone/models", 3000);
+            if (!resp.ok) {
+                self->reply_ok(id, {{"ok", false}, {"models", nlohmann::json::array()}});
+                return;
+            }
+            const auto parsed = nlohmann::json::parse(resp.body, nullptr, false);
+            const auto arr = (parsed.is_object() && parsed.contains("data") && parsed.at("data").is_array())
+                ? parsed.at("data") : nlohmann::json::array();
+            self->reply_ok(id, {{"ok", true}, {"models", arr}});
+        });
+        return;
+    }
+
+    if (action == "run_systemone") {
+        run_async([id, payload](std::shared_ptr<BackendBridge> self) {
+            std::string host;
+            int port = 52625;
+            {
+                std::lock_guard lock(self->state_mutex_);
+                host = self->active_serve_cfg_.host;
+                port = self->active_serve_cfg_.port;
+            }
+            const nlohmann::json body = payload.contains("body") ? payload.at("body") : payload;
+            const auto resp = HttpClient::post_json(host, port, "/v1/systemone", body.dump(), 180000);
+            if (!resp.ok) {
+                self->reply_err(id, "decision-failed", extract_http_error_message(resp));
+                return;
+            }
+            const auto parsed = nlohmann::json::parse(resp.body, nullptr, false);
+            if (!parsed.is_object()) {
+                self->reply_err(id, "decision-failed", "Unexpected non-JSON response from /v1/systemone.");
+                return;
+            }
+            self->reply_ok(id, {
+                {"ok", true},
+                {"elapsedMs", resp.elapsed_ms},
+                {"data", parsed},
+            });
+        });
         return;
     }
 

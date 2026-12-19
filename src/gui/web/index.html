@@ -46,7 +46,7 @@
         </button>
         <button class="nav-item" data-view="chat">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span data-i18n="nav.chat">对话测试</span>
+          <span data-i18n="nav.chat">模型测试</span>
         </button>
         <button class="nav-item" data-view="logs">
           <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
@@ -508,9 +508,20 @@
           </div>
         </section>
 
-        <!-- 4. CHAT PLAYGROUND VIEW -->
+        <!-- 4. ALL-MODEL PLAYGROUND VIEW -->
         <section class="view" id="view-chat">
-          <div class="chat-layout">
+          <div class="pg-mode-bar">
+            <div class="seg-control" id="pgModeTabs" role="tablist">
+              <button class="seg-btn active" data-pg-mode="chat" data-i18n="pg.tabChat">对话 / 多模态</button>
+              <button class="seg-btn" data-pg-mode="asr" data-i18n="pg.tabAsr">语音转写 (ASR)</button>
+              <button class="seg-btn" data-pg-mode="embed" data-i18n="pg.tabEmbed">向量嵌入 (Embed)</button>
+              <button class="seg-btn" data-pg-mode="rerank" data-i18n="pg.tabRerank">重排 (Rerank)</button>
+              <button class="seg-btn" data-pg-mode="decision" data-i18n="pg.tabDecision">决策模型 (Decision)</button>
+            </div>
+          </div>
+
+          <!-- 4a. Chat / Multimodal Pane -->
+          <div class="pg-pane active chat-layout" id="pg-pane-chat">
             <div class="chat-toolbar card">
               <div class="chat-toolbar-left">
                 <label class="inline-label" for="chatModelSelect" data-i18n="chat.model">模型</label>
@@ -546,15 +557,267 @@
             <div class="chat-messages card" id="chatMessages">
               <div class="chat-empty" id="chatEmptyState">
                 <div class="chat-empty-title" data-i18n="chat.welcomeTitle">FastFlowLM 本地对话测试台</div>
-                <div class="chat-empty-sub" data-i18n="chat.welcomeSub">直连本机 NPU / iGPU 推理服务，实时查看思考过程、首字延迟与生成速度。</div>
+                <div class="chat-empty-sub" data-i18n="chat.welcomeSub">直连本机 NPU / iGPU 推理服务，支持文本、思考过程、多模态图像与音频输入。</div>
               </div>
             </div>
 
-            <div class="chat-composer card">
-              <textarea id="chatInput" rows="2" data-i18n-placeholder="chat.inputPlaceholder" placeholder="输入消息… (Enter 发送，Shift+Enter 换行)"></textarea>
-              <div class="composer-actions">
-                <button class="btn btn-primary" id="chatSendBtn" data-i18n="chat.send">发送</button>
-                <button class="btn btn-danger hidden" id="chatStopBtn" data-i18n="chat.stop">停止生成</button>
+            <div class="chat-composer-wrap card">
+              <div class="attach-strip hidden" id="chatAttachStrip"></div>
+              <div class="chat-composer-row">
+                <div class="composer-tools">
+                  <button class="btn btn-ghost btn-sm" id="chatAttachImageBtn" data-i18n-title="chat.attachImage" title="附加图片">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    <span data-i18n="chat.imgShort">图片</span>
+                  </button>
+                  <button class="btn btn-ghost btn-sm" id="chatAttachAudioBtn" data-i18n-title="chat.attachAudio" title="附加音频">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                    <span data-i18n="chat.audioShort">音频</span>
+                  </button>
+                  <button class="btn btn-ghost btn-sm" id="chatRecAudioBtn" data-i18n-title="chat.recordAudio" title="麦克风录音">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                    <span id="chatRecLabel" data-i18n="chat.recShort">录音</span>
+                  </button>
+                </div>
+                <textarea id="chatInput" rows="2" data-i18n-placeholder="chat.inputPlaceholder" placeholder="输入消息… (Enter 发送，Shift+Enter 换行，支持粘贴图片)"></textarea>
+                <div class="composer-actions">
+                  <button class="btn btn-primary" id="chatSendBtn" data-i18n="chat.send">发送</button>
+                  <button class="btn btn-danger hidden" id="chatStopBtn" data-i18n="chat.stop">停止生成</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4b. Speech-to-Text (ASR) Pane -->
+          <div class="pg-pane pg-scroll" id="pg-pane-asr">
+            <div class="chat-toolbar card">
+              <div class="chat-toolbar-left">
+                <label class="inline-label" for="asrModelSelect" data-i18n="pg.asrModel">语音模型</label>
+                <select id="asrModelSelect" class="mono"></select>
+                <label class="inline-label" for="asrLangSelect" data-i18n="pg.asrLang">语种</label>
+                <select id="asrLangSelect">
+                  <option value="" data-i18n="pg.langAuto">自动检测</option>
+                  <option value="zh">中文 (zh)</option>
+                  <option value="en">English (en)</option>
+                  <option value="yue">粤语 (yue)</option>
+                  <option value="ja">日本語 (ja)</option>
+                  <option value="ko">한국어 (ko)</option>
+                  <option value="de">Deutsch (de)</option>
+                  <option value="fr">Français (fr)</option>
+                  <option value="es">Español (es)</option>
+                  <option value="ru">Русский (ru)</option>
+                </select>
+                <select id="asrFormatSelect">
+                  <option value="verbose_json">verbose_json</option>
+                  <option value="text">text</option>
+                  <option value="srt">SRT</option>
+                  <option value="vtt">VTT</option>
+                </select>
+                <label class="checkbox-row compact">
+                  <input type="checkbox" id="asrStreamCheck" />
+                  <span data-i18n="pg.asrStream">流式输出</span>
+                </label>
+              </div>
+              <div class="chat-toolbar-right">
+                <button class="btn btn-primary btn-sm" id="asrRunBtn" data-i18n="pg.asrRun">开始转写</button>
+                <button class="btn btn-danger btn-sm hidden" id="asrStopBtn" data-i18n="chat.stop">停止生成</button>
+              </div>
+            </div>
+
+            <div class="chat-offline-banner hidden" id="asrStatusBanner">
+              <div class="chat-offline-left">
+                <span class="spinner hidden" id="asrBannerSpinner"></span>
+                <span id="asrBannerText"></span>
+              </div>
+              <button class="btn btn-primary btn-sm" id="asrQuickStartBtn" data-i18n="pg.asrQuickStart">以此语音模型启动服务</button>
+            </div>
+
+            <div class="grid-2 pg-grid">
+              <div class="card form-card">
+                <h3 data-i18n="pg.asrInputTitle">音频来源</h3>
+                <div class="btn-row wrap">
+                  <button class="btn btn-secondary btn-sm" id="asrPickFileBtn" data-i18n="pg.asrPickFile">选择音频文件…</button>
+                  <button class="btn btn-secondary btn-sm" id="asrRecordBtn" data-i18n="pg.asrRecordStart">麦克风录音</button>
+                  <button class="btn btn-ghost btn-sm hidden" id="asrClearAudioBtn" data-i18n="pg.clear">清空</button>
+                </div>
+                <div class="audio-file-box" id="asrFileInfo" data-i18n="pg.asrNoFile">尚未选择音频文件，支持 WAV / MP3 / M4A / FLAC / OGG 或直接麦克风录音。</div>
+                <audio id="asrAudioPlayer" controls class="w-full hidden"></audio>
+                <div class="field">
+                  <label for="asrPromptInput" data-i18n="pg.asrPrompt">上下文提示词 (Prompt，可选)</label>
+                  <input type="text" id="asrPromptInput" data-i18n-placeholder="pg.asrPromptPh" placeholder="可填入专有名词或主题提示，帮助提升识别准确度…" />
+                </div>
+              </div>
+
+              <div class="card form-card">
+                <div class="card-head" style="margin-bottom:4px">
+                  <h3 data-i18n="pg.asrResultTitle">转写结果</h3>
+                  <button class="btn btn-ghost btn-xs" id="asrCopyBtn" data-i18n="common.copy">复制</button>
+                </div>
+                <div class="metric-strip hidden" id="asrMetrics"></div>
+                <div class="result-text-box" id="asrOutputText" data-i18n="pg.resultPlaceholder">运行测试后将在此显示结果。</div>
+                <details class="advanced-box hidden" id="asrSegmentsDetails">
+                  <summary data-i18n="pg.asrSegments">时间轴分段 (Segments)</summary>
+                  <div class="segment-list" id="asrSegmentsList"></div>
+                </details>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4c. Embeddings Pane -->
+          <div class="pg-pane pg-scroll" id="pg-pane-embed">
+            <div class="chat-toolbar card">
+              <div class="chat-toolbar-left">
+                <label class="inline-label" for="embedModelSelect" data-i18n="pg.embedModel">向量模型</label>
+                <select id="embedModelSelect" class="mono"></select>
+              </div>
+              <div class="chat-toolbar-right">
+                <button class="btn btn-secondary btn-sm" id="embedSampleBtn" data-i18n="pg.fillSample">填入示例</button>
+                <button class="btn btn-primary btn-sm" id="embedRunBtn" data-i18n="pg.embedRun">计算向量与相似度</button>
+              </div>
+            </div>
+
+            <div class="chat-offline-banner hidden" id="embedStatusBanner">
+              <div class="chat-offline-left">
+                <span class="spinner hidden" id="embedBannerSpinner"></span>
+                <span id="embedBannerText"></span>
+              </div>
+              <button class="btn btn-primary btn-sm" id="embedQuickStartBtn" data-i18n="pg.embedQuickStart">以此向量模型启动服务</button>
+            </div>
+
+            <div class="grid-2 pg-grid">
+              <div class="card form-card">
+                <h3 data-i18n="pg.embedInputTitle">输入文本（每行一条）</h3>
+                <textarea id="embedInputs" rows="10" data-i18n-placeholder="pg.embedInputPh" placeholder="每行输入一条文本，用于生成向量并计算两两余弦相似度…"></textarea>
+                <span class="field-help" data-i18n="pg.embedHelp">建议输入 2–8 条文本（例如相关句、跨语言句与无关句），可直观检验向量区分度。</span>
+              </div>
+
+              <div class="card form-card">
+                <div class="card-head" style="margin-bottom:4px">
+                  <h3 data-i18n="pg.embedResultTitle">余弦相似度矩阵与指标</h3>
+                  <button class="btn btn-ghost btn-xs" id="embedCopyJsonBtn" data-i18n="pg.copyJson">复制 JSON</button>
+                </div>
+                <div class="metric-strip hidden" id="embedMetrics"></div>
+                <div id="embedMatrixWrap" class="empty-block" data-i18n="pg.resultPlaceholder">运行测试后将在此显示结果。</div>
+                <details class="advanced-box hidden" id="embedPreviewDetails">
+                  <summary data-i18n="pg.embedVectorPreview">向量前 10 维预览</summary>
+                  <pre class="code-box" id="embedPreviewBox"></pre>
+                </details>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4d. Reranking Pane -->
+          <div class="pg-pane pg-scroll" id="pg-pane-rerank">
+            <div class="chat-toolbar card">
+              <div class="chat-toolbar-left">
+                <label class="inline-label" for="rerankModelSelect" data-i18n="pg.rerankModel">重排模型</label>
+                <select id="rerankModelSelect" class="mono"></select>
+                <label class="slider-pill">
+                  <span>Top N</span>
+                  <input type="number" id="rerankTopN" min="0" max="100" value="0" class="mono compact-num" title="0 = All" />
+                </label>
+              </div>
+              <div class="chat-toolbar-right">
+                <button class="btn btn-secondary btn-sm" id="rerankSampleBtn" data-i18n="pg.fillSample">填入示例</button>
+                <button class="btn btn-primary btn-sm" id="rerankRunBtn" data-i18n="pg.rerankRun">运行重排评分</button>
+              </div>
+            </div>
+
+            <div class="chat-offline-banner hidden" id="rerankStatusBanner">
+              <div class="chat-offline-left">
+                <span class="spinner hidden" id="rerankBannerSpinner"></span>
+                <span id="rerankBannerText"></span>
+              </div>
+              <button class="btn btn-primary btn-sm" id="rerankQuickStartBtn" data-i18n="pg.rerankQuickStart">启动重排服务</button>
+            </div>
+
+            <div class="grid-2 pg-grid">
+              <div class="card form-card">
+                <h3 data-i18n="pg.rerankInputTitle">查询与候选文档</h3>
+                <div class="field">
+                  <label for="rerankQuery" data-i18n="pg.rerankQuery">查询问题 (Query)</label>
+                  <input type="text" id="rerankQuery" data-i18n-placeholder="pg.rerankQueryPh" placeholder="输入检索查询，例如：中国的首都是哪里？" />
+                </div>
+                <div class="field">
+                  <label for="rerankDocs" data-i18n="pg.rerankDocs">候选文档（每行一条）</label>
+                  <textarea id="rerankDocs" rows="7" data-i18n-placeholder="pg.rerankDocsPh" placeholder="每行输入一条候选文档…"></textarea>
+                </div>
+                <div class="field">
+                  <label for="rerankInstruction" data-i18n="pg.rerankInstr">自定义指令 (Instruction，可选)</label>
+                  <input type="text" id="rerankInstruction" data-i18n-placeholder="pg.rerankInstrPh" placeholder="留空使用模型默认检索指令" />
+                </div>
+              </div>
+
+              <div class="card form-card">
+                <h3 data-i18n="pg.rerankResultTitle">重排得分排序</h3>
+                <div class="metric-strip hidden" id="rerankMetrics"></div>
+                <div id="rerankResults" class="rank-list">
+                  <div class="empty-block" data-i18n="pg.resultPlaceholder">运行测试后将在此显示结果。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4e. Decision (System One) Pane -->
+          <div class="pg-pane pg-scroll" id="pg-pane-decision">
+            <div class="chat-toolbar card">
+              <div class="chat-toolbar-left">
+                <label class="inline-label" for="decModelSelect" data-i18n="pg.decModel">决策模型</label>
+                <select id="decModelSelect" class="mono"></select>
+                <label class="inline-label" for="decTypeSelect" data-i18n="pg.decType">题型</label>
+                <select id="decTypeSelect">
+                  <option value="choice" data-i18n="pg.decTypeChoice">多选分类 (choice)</option>
+                  <option value="noul" data-i18n="pg.decTypeNoul">是非判断 (noul)</option>
+                  <option value="score" data-i18n="pg.decTypeScore">等级打分 (score)</option>
+                </select>
+              </div>
+              <div class="chat-toolbar-right">
+                <button class="btn btn-secondary btn-sm" id="decSampleBtn" data-i18n="pg.fillSample">填入示例</button>
+                <button class="btn btn-primary btn-sm" id="decRunBtn" data-i18n="pg.decRun">运行决策判断</button>
+              </div>
+            </div>
+
+            <div class="chat-offline-banner hidden" id="decStatusBanner">
+              <div class="chat-offline-left">
+                <span class="spinner hidden" id="decBannerSpinner"></span>
+                <span id="decBannerText"></span>
+              </div>
+              <button class="btn btn-primary btn-sm" id="decQuickStartBtn" data-i18n="pg.decQuickStart">以此决策模型启动服务</button>
+            </div>
+
+            <div class="grid-2 pg-grid">
+              <div class="card form-card">
+                <div class="card-head" style="margin-bottom:2px">
+                  <h3 data-i18n="pg.decInputTitle">输入上下文与判定条件</h3>
+                  <button class="btn btn-secondary btn-xs" id="decAttachImgBtn" data-i18n="pg.decAttachImg">附加图片 (可选)</button>
+                </div>
+                <div class="attach-strip hidden" id="decAttachStrip"></div>
+                <div class="field">
+                  <label for="decStateInput" data-i18n="pg.decState">待判定上下文 (State)</label>
+                  <textarea id="decStateInput" rows="3" data-i18n-placeholder="pg.decStatePh" placeholder="输入需要判断的文本、用户消息或事件描述…"></textarea>
+                </div>
+                <div class="field">
+                  <label for="decQuestionInput" data-i18n="pg.decQuestion">判定问题 (Instructions)</label>
+                  <input type="text" id="decQuestionInput" data-i18n-placeholder="pg.decQuestionPh" placeholder="例如：请判断这条消息的用户意图属于哪一类？" />
+                </div>
+                <div class="field" id="decCriteriaField">
+                  <label for="decCriteriaInput" id="decCriteriaLabel" data-i18n="pg.decCriteriaChoice">候选项（每行一条，格式：键名: 说明）</label>
+                  <textarea id="decCriteriaInput" rows="4" class="mono"></textarea>
+                </div>
+              </div>
+
+              <div class="card form-card">
+                <div class="card-head" style="margin-bottom:4px">
+                  <h3 data-i18n="pg.decResultTitle">判定结果与概率分布</h3>
+                  <button class="btn btn-ghost btn-xs" id="decCopyJsonBtn" data-i18n="pg.copyJson">复制 JSON</button>
+                </div>
+                <div class="metric-strip hidden" id="decMetrics"></div>
+                <div id="decProbBars" class="rank-list">
+                  <div class="empty-block" data-i18n="pg.resultPlaceholder">运行测试后将在此显示结果。</div>
+                </div>
+                <details class="advanced-box hidden" id="decRawDetails">
+                  <summary>JSON</summary>
+                  <pre class="code-box" id="decRawBox"></pre>
+                </details>
               </div>
             </div>
           </div>

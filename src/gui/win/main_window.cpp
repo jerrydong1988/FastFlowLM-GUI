@@ -387,6 +387,48 @@ std::optional<std::string> MainWindow::show_folder_picker(const std::string& tit
     return utf8;
 }
 
+std::optional<std::string> MainWindow::show_file_picker(const std::string& title,
+                                                        const std::string& filter_kind) {
+    Microsoft::WRL::ComPtr<IFileOpenDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&dialog)))) {
+        return std::nullopt;
+    }
+    DWORD options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST);
+    if (filter_kind == "image") {
+        const COMDLG_FILTERSPEC filters[] = {
+            { L"Images (*.png;*.jpg;*.jpeg;*.webp;*.bmp)", L"*.png;*.jpg;*.jpeg;*.webp;*.bmp" },
+            { L"All Files (*.*)", L"*.*" },
+        };
+        dialog->SetFileTypes(2, filters);
+    } else if (filter_kind == "audio") {
+        const COMDLG_FILTERSPEC filters[] = {
+            { L"Audio (*.wav;*.mp3;*.m4a;*.flac;*.ogg;*.opus;*.webm)", L"*.wav;*.mp3;*.m4a;*.flac;*.ogg;*.opus;*.webm" },
+            { L"All Files (*.*)", L"*.*" },
+        };
+        dialog->SetFileTypes(2, filters);
+    } else {
+        const COMDLG_FILTERSPEC filters[] = {
+            { L"All Files (*.*)", L"*.*" },
+        };
+        dialog->SetFileTypes(1, filters);
+    }
+    if (!title.empty()) {
+        dialog->SetTitle(utf8_to_wide(title).c_str());
+    }
+    if (FAILED(dialog->Show(hwnd_))) {
+        return std::nullopt;
+    }
+    Microsoft::WRL::ComPtr<IShellItem> item;
+    if (FAILED(dialog->GetResult(&item)) || !item) return std::nullopt;
+    PWSTR path = nullptr;
+    if (FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) || !path) return std::nullopt;
+    const std::string utf8 = wide_to_utf8(path);
+    CoTaskMemFree(path);
+    return utf8;
+}
+
 std::optional<std::string> MainWindow::show_save_log_dialog(const std::string& title,
                                                             const std::string& default_name) {
     Microsoft::WRL::ComPtr<IFileSaveDialog> dialog;

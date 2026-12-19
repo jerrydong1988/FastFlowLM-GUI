@@ -87,10 +87,14 @@ private:
     PullProgress pull_progress_;
     bool pull_active_ = false;
 
-    // Chat streaming cancellation
+    // Chat & ASR streaming cancellation
     std::mutex chat_mutex_;
     std::shared_ptr<StreamCancelToken> active_chat_cancel_;
     std::uint64_t chat_seq_ = 0;
+
+    std::mutex asr_mutex_;
+    std::shared_ptr<StreamCancelToken> active_asr_cancel_;
+    std::uint64_t asr_seq_ = 0;
 
     LogRingBuffer logs_{5000};
 

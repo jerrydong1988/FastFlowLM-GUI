@@ -146,6 +146,26 @@ void WebViewHost::initialize(HWND parent,
                                     }).Get(),
                                 &new_win_token);
 
+                            EventRegistrationToken perm_token{};
+                            webview_->add_PermissionRequested(
+                                Microsoft::WRL::Callback<ICoreWebView2PermissionRequestedEventHandler>(
+                                    [](ICoreWebView2*, ICoreWebView2PermissionRequestedEventArgs* args) -> HRESULT {
+                                        COREWEBVIEW2_PERMISSION_KIND kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
+                                        LPWSTR uri_raw = nullptr;
+                                        if (SUCCEEDED(args->get_PermissionKind(&kind)) &&
+                                            SUCCEEDED(args->get_Uri(&uri_raw)) && uri_raw) {
+                                            const std::wstring uri(uri_raw);
+                                            CoTaskMemFree(uri_raw);
+                                            if (uri.rfind(kAppOrigin, 0) == 0 &&
+                                                (kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE ||
+                                                 kind == COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ)) {
+                                                args->put_State(COREWEBVIEW2_PERMISSION_STATE_ALLOW);
+                                            }
+                                        }
+                                        return S_OK;
+                                    }).Get(),
+                                &perm_token);
+
                             RECT rc{};
                             GetClientRect(parent_, &rc);
                             resize(rc);

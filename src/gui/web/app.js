@@ -7,7 +7,7 @@
       'nav.dashboard': '总览',
       'nav.models': '模型库',
       'nav.server': '服务配置',
-      'nav.chat': '对话测试',
+      'nav.chat': '模型测试',
       'nav.logs': '实时日志',
       'nav.settings': '设置',
       'common.refresh': '刷新',
@@ -18,7 +18,7 @@
       'common.confirm': '确定',
       'common.flmMissing': '未找到 flm.exe，请先完成安装或在设置中检查安装目录。',
       'dash.engineTitle': '本地推理服务',
-      'dash.goChat': '对话测试',
+      'dash.goChat': '模型测试',
       'dash.version': '引擎版本',
       'dash.endpoint': 'API 端点 (OpenAI / Ollama)',
       'dash.powerMode': '功耗模式',
@@ -69,6 +69,7 @@
       'models.cancelDownload': '取消下载',
       'models.serveThis': '启动服务',
       'models.chatThis': '立即对话',
+      'models.testThis': '立即测试',
       'models.dryRun': '预览下载',
       'models.check': '校验文件',
       'models.remove': '移除本地模型',
@@ -145,13 +146,92 @@
       'chat.startServerFirst': '请先启动本地推理服务后再发送消息。',
       'chat.startNow': '立即启动服务',
       'chat.welcomeTitle': 'FastFlowLM 本地对话测试台',
-      'chat.welcomeSub': '直连本机 NPU / iGPU 推理服务，实时查看思考过程、首字延迟与生成速度。',
-      'chat.inputPlaceholder': '输入消息… (Enter 发送，Shift+Enter 换行)',
+      'chat.welcomeSub': '直连本机 NPU / iGPU 推理服务，支持文本、思考过程、多模态图像与音频输入。',
+      'chat.inputPlaceholder': '输入消息… (Enter 发送，Shift+Enter 换行，支持粘贴图片)',
       'chat.send': '发送',
       'chat.stop': '停止生成',
       'chat.stopped': '已停止',
       'chat.thinking': '思考过程',
       'chat.noModelSelected': '请先选择或下载一个对话模型。',
+      'chat.attachImage': '附加图片（视觉模型）',
+      'chat.attachAudio': '附加音频文件（多模态音频模型）',
+      'chat.recordAudio': '麦克风录音（16kHz WAV）',
+      'chat.imgShort': '图片',
+      'chat.audioShort': '音频',
+      'chat.recShort': '录音',
+      'chat.recStopShort': '停止 {sec}s',
+      'chat.micFailed': '无法访问麦克风：{err}',
+      'pg.tabChat': '对话 / 多模态',
+      'pg.tabAsr': '语音转写 (ASR)',
+      'pg.tabEmbed': '向量嵌入 (Embed)',
+      'pg.tabRerank': '重排 (Rerank)',
+      'pg.tabDecision': '决策模型 (Decision)',
+      'pg.fillSample': '填入示例',
+      'pg.clear': '清空',
+      'pg.copyJson': '复制 JSON',
+      'pg.resultPlaceholder': '运行测试后将在此显示结果。',
+      'pg.asrModel': '语音模型',
+      'pg.asrLang': '语种',
+      'pg.langAuto': '自动检测',
+      'pg.asrStream': '流式输出',
+      'pg.asrStreamWhisperHint': 'Whisper 返回完整文本与时间戳；r2t2 / cohere / parakeet 支持实时流式输出',
+      'pg.asrRun': '开始转写',
+      'pg.asrQuickStart': '以此语音模型启动服务',
+      'pg.asrNeedService': '当前服务未启用所选语音模型（当前：{active}），点击右侧按钮可一键切换并启动。',
+      'pg.asrInputTitle': '音频来源',
+      'pg.asrPickFile': '选择音频文件…',
+      'pg.asrRecordStart': '麦克风录音',
+      'pg.asrRecordStop': '停止录音 ({sec}s)',
+      'pg.asrNoFile': '尚未选择音频文件，支持 WAV / MP3 / M4A / FLAC / OGG 或直接麦克风录音。',
+      'pg.asrPrompt': '上下文提示词 (Prompt，可选)',
+      'pg.asrPromptPh': '可填入专有名词或主题提示，帮助提升识别准确度…',
+      'pg.asrResultTitle': '转写结果',
+      'pg.asrSegments': '时间轴分段 (Segments)',
+      'pg.asrNoAudioErr': '请先选择音频文件或录制一段语音。',
+      'pg.embedModel': '向量模型',
+      'pg.embedRun': '计算向量与相似度',
+      'pg.embedQuickStart': '以此向量模型启动服务',
+      'pg.embedNeedService': '当前服务未启用向量嵌入模型，点击右侧按钮可一键启用。',
+      'pg.embedInputTitle': '输入文本（每行一条）',
+      'pg.embedInputPh': '每行输入一条文本，用于生成向量并计算两两余弦相似度…',
+      'pg.embedHelp': '建议输入 2–8 条文本（例如相关句、跨语言句与无关句），可直观检验向量区分度。',
+      'pg.embedResultTitle': '余弦相似度矩阵与指标',
+      'pg.embedVectorPreview': '向量前 10 维预览',
+      'pg.embedEmptyErr': '请至少输入一条非空文本。',
+      'pg.rerankModel': '重排模型',
+      'pg.rerankRun': '运行重排评分',
+      'pg.rerankQuickStart': '启动重排服务',
+      'pg.rerankNeedService': '当前服务未加载重排模型（需将重排模型设为默认初始模型），点击右侧按钮可一键启动。',
+      'pg.rerankInputTitle': '查询与候选文档',
+      'pg.rerankQuery': '查询问题 (Query)',
+      'pg.rerankQueryPh': '输入检索查询，例如：AMD Ryzen AI NPU 如何加速本地大模型？',
+      'pg.rerankDocs': '候选文档（每行一条）',
+      'pg.rerankDocsPh': '每行输入一条候选文档…',
+      'pg.rerankInstr': '自定义指令 (Instruction，可选)',
+      'pg.rerankInstrPh': '留空使用模型默认检索指令',
+      'pg.rerankResultTitle': '重排得分排序',
+      'pg.rerankEmptyErr': '请输入查询问题并至少提供一条候选文档。',
+      'pg.decModel': '决策模型',
+      'pg.decType': '题型',
+      'pg.decTypeChoice': '多选分类 (choice)',
+      'pg.decTypeNoul': '是非判断 (noul)',
+      'pg.decTypeScore': '等级打分 (score)',
+      'pg.decRun': '运行决策判断',
+      'pg.decQuickStart': '以此决策模型启动服务',
+      'pg.decNeedService': '当前服务未启用所选决策模型（当前：{active}），点击右侧按钮可一键启用。',
+      'pg.decInputTitle': '输入上下文与判定条件',
+      'pg.decAttachImg': '附加图片 (可选)',
+      'pg.decState': '待判定上下文 (State)',
+      'pg.decStatePh': '输入需要判断的文本、用户消息或事件描述…',
+      'pg.decQuestion': '判定问题 (Instructions)',
+      'pg.decQuestionPh': '例如：请判断这条消息的用户意图属于哪一类？',
+      'pg.decCriteriaChoice': '候选项（每行一条，格式：键名: 说明）',
+      'pg.decCriteriaNoul': '是非标签说明（可选，两行依次为 false 与 true）',
+      'pg.decCriteriaScore': '评分等级（从低到高，每行一档，2–10 档）',
+      'pg.decResultTitle': '判定结果与概率分布',
+      'pg.decEmptyErr': '请先填写待判定上下文和候选项。',
+      'pg.noneActive': '未启用',
+      'pg.running': '运行中…',
       'logs.all': '全部',
       'logs.serve': '服务',
       'logs.pull': '下载',
@@ -258,6 +338,7 @@
       'models.cancelDownload': 'Cancel Download',
       'models.serveThis': 'Serve Model',
       'models.chatThis': 'Chat Now',
+      'models.testThis': 'Test Now',
       'models.dryRun': 'Preview Pull',
       'models.check': 'Verify Files',
       'models.remove': 'Remove Local Model',
@@ -334,13 +415,92 @@
       'chat.startServerFirst': 'Please start the local inference server before sending messages.',
       'chat.startNow': 'Start Server Now',
       'chat.welcomeTitle': 'FastFlowLM Local Playground',
-      'chat.welcomeSub': 'Direct streaming chat with your local Ryzen AI NPU / iGPU server, with reasoning & speed metrics.',
-      'chat.inputPlaceholder': 'Type a message… (Enter to send, Shift+Enter for newline)',
+      'chat.welcomeSub': 'Direct streaming chat with your local Ryzen AI NPU / iGPU server — supports text, reasoning, images, and audio.',
+      'chat.inputPlaceholder': 'Type a message… (Enter to send, Shift+Enter for newline, Ctrl+V to paste image)',
       'chat.send': 'Send',
       'chat.stop': 'Stop',
       'chat.stopped': 'Stopped',
       'chat.thinking': 'Reasoning',
       'chat.noModelSelected': 'Please select or download a chat model first.',
+      'chat.attachImage': 'Attach Image (Vision models)',
+      'chat.attachAudio': 'Attach Audio File (Multimodal audio models)',
+      'chat.recordAudio': 'Record Microphone (16kHz WAV)',
+      'chat.imgShort': 'Image',
+      'chat.audioShort': 'Audio',
+      'chat.recShort': 'Mic',
+      'chat.recStopShort': 'Stop {sec}s',
+      'chat.micFailed': 'Microphone error: {err}',
+      'pg.tabChat': 'Chat / Multimodal',
+      'pg.tabAsr': 'Speech (ASR)',
+      'pg.tabEmbed': 'Embeddings',
+      'pg.tabRerank': 'Rerank',
+      'pg.tabDecision': 'Decision',
+      'pg.fillSample': 'Load Sample',
+      'pg.clear': 'Clear',
+      'pg.copyJson': 'Copy JSON',
+      'pg.resultPlaceholder': 'Run a test to view results here.',
+      'pg.asrModel': 'ASR Model',
+      'pg.asrLang': 'Language',
+      'pg.langAuto': 'Auto detect',
+      'pg.asrStream': 'Stream',
+      'pg.asrStreamWhisperHint': 'Whisper returns complete transcripts with timestamps; r2t2 / cohere / parakeet support SSE streaming',
+      'pg.asrRun': 'Transcribe',
+      'pg.asrQuickStart': 'Start Server with ASR Model',
+      'pg.asrNeedService': 'Selected ASR model is not active on the server (active: {active}). Click to enable it.',
+      'pg.asrInputTitle': 'Audio Input',
+      'pg.asrPickFile': 'Choose Audio File…',
+      'pg.asrRecordStart': 'Record Microphone',
+      'pg.asrRecordStop': 'Stop Recording ({sec}s)',
+      'pg.asrNoFile': 'No audio selected. Pick WAV / MP3 / M4A / FLAC / OGG or record with your microphone.',
+      'pg.asrPrompt': 'Context Prompt (optional)',
+      'pg.asrPromptPh': 'Optional domain terms or hints to improve recognition accuracy…',
+      'pg.asrResultTitle': 'Transcript',
+      'pg.asrSegments': 'Timed Segments',
+      'pg.asrNoAudioErr': 'Please pick an audio file or record audio first.',
+      'pg.embedModel': 'Embedding Model',
+      'pg.embedRun': 'Compute Embeddings',
+      'pg.embedQuickStart': 'Start Server with Embedding Model',
+      'pg.embedNeedService': 'No embedding model is active on the server. Click to enable it.',
+      'pg.embedInputTitle': 'Input Texts (one per line)',
+      'pg.embedInputPh': 'Enter one sentence or chunk per line to compute embeddings & cosine similarity…',
+      'pg.embedHelp': 'Enter 2–8 lines (e.g., related, cross-lingual, and unrelated sentences) to inspect semantic separation.',
+      'pg.embedResultTitle': 'Cosine Similarity Matrix & Metrics',
+      'pg.embedVectorPreview': 'First 10 Dimensions Preview',
+      'pg.embedEmptyErr': 'Please enter at least one non-empty line.',
+      'pg.rerankModel': 'Rerank Model',
+      'pg.rerankRun': 'Run Rerank',
+      'pg.rerankQuickStart': 'Start Rerank Server',
+      'pg.rerankNeedService': 'No reranking model is active on the server. Click to start the rerank service.',
+      'pg.rerankInputTitle': 'Query & Candidate Documents',
+      'pg.rerankQuery': 'Query',
+      'pg.rerankQueryPh': 'Enter a search query, e.g. How does AMD Ryzen AI NPU accelerate local LLMs?',
+      'pg.rerankDocs': 'Candidate Documents (one per line)',
+      'pg.rerankDocsPh': 'Enter one candidate document per line…',
+      'pg.rerankInstr': 'Custom Instruction (optional)',
+      'pg.rerankInstrPh': 'Leave blank for default retrieval instruction',
+      'pg.rerankResultTitle': 'Ranked Relevance Scores',
+      'pg.rerankEmptyErr': 'Please enter a query and at least one candidate document.',
+      'pg.decModel': 'Decision Model',
+      'pg.decType': 'Question Type',
+      'pg.decTypeChoice': 'Choice (choice)',
+      'pg.decTypeNoul': 'Yes / No (noul)',
+      'pg.decTypeScore': 'Score Scale (score)',
+      'pg.decRun': 'Run Decision',
+      'pg.decQuickStart': 'Start Server with Decision Model',
+      'pg.decNeedService': 'Selected decision model is not active (active: {active}). Click to enable it.',
+      'pg.decInputTitle': 'Context & Criteria',
+      'pg.decAttachImg': 'Attach Image (optional)',
+      'pg.decState': 'Input Context (State)',
+      'pg.decStatePh': 'Enter the text, user message, or event to classify/evaluate…',
+      'pg.decQuestion': 'Question (Instructions)',
+      'pg.decQuestionPh': 'e.g. Which user intent category best matches this message?',
+      'pg.decCriteriaChoice': 'Options (one per line, format: key: description)',
+      'pg.decCriteriaNoul': 'Boolean descriptions (optional, 2 lines: false then true)',
+      'pg.decCriteriaScore': 'Ordered levels (low to high, one per line, 2–10 levels)',
+      'pg.decResultTitle': 'Decision & Calibrated Probabilities',
+      'pg.decEmptyErr': 'Please enter context and criteria options first.',
+      'pg.noneActive': 'none',
+      'pg.running': 'Running…',
       'logs.all': 'All',
       'logs.serve': 'Server',
       'logs.pull': 'Downloads',
@@ -411,6 +571,15 @@
     chatHistory: [],
     chatStreaming: false,
     activeStreamId: 0,
+    pgMode: 'chat',
+    chatAttachments: [],
+    asrAudio: null,
+    asrRunning: false,
+    asrStreamId: 0,
+    asrText: '',
+    embedLastJson: null,
+    decImages: [],
+    decLastJson: null,
   };
 
   // ---- WebView2 JSON-RPC Bridge ----
@@ -541,6 +710,9 @@
     });
     document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
       el.placeholder = t(el.dataset.i18nPlaceholder);
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+      el.title = t(el.dataset.i18nTitle);
     });
     document.querySelectorAll('[data-lang-choice]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.langChoice === state.lang);
@@ -682,6 +854,7 @@
       $('chatQuickStartBtn').disabled = state.serverBusy;
     }
 
+    renderPlaygroundBanners();
     renderTelemetry();
     renderLoadedModels();
   }
@@ -908,7 +1081,7 @@
           </div>
           <div class="btn-row">
             <button class="btn btn-xs btn-secondary" data-quick-serve="${escapeHtml(m.name)}">${escapeHtml(t('models.serveThis'))}</button>
-            ${isChatModel(m) ? `<button class="btn btn-xs btn-primary" data-quick-chat="${escapeHtml(m.name)}">${escapeHtml(t('models.chatThis'))}</button>` : ''}
+            <button class="btn btn-xs btn-primary" data-quick-chat="${escapeHtml(m.name)}">${escapeHtml(isChatModel(m) ? t('models.chatThis') : t('models.testThis'))}</button>
           </div>
         </div>
       `).join('');
@@ -1047,7 +1220,8 @@
     $('inspDownloadBtn').classList.toggle('hidden', pullingThis);
     $('inspDownloadBtn').textContent = model.installed ? t('models.redownload') : t('models.download');
     $('inspCancelBtn').classList.toggle('hidden', !pullingThis);
-    $('inspChatBtn').classList.toggle('hidden', !isChatModel(model));
+    $('inspChatBtn').classList.remove('hidden');
+    $('inspChatBtn').textContent = isChatModel(model) ? t('models.chatThis') : t('models.testThis');
     $('inspRemoveBtn').classList.toggle('hidden', !model.installed);
   }
 
@@ -1118,6 +1292,21 @@
     } else if (chatCandidates.length > 0) {
       chatSel.value = chatCandidates[0].name;
     }
+
+    // Playground specialized selectors (ASR, Embed, Rerank, Decision)
+    const fillPgSelect = (el, list, preferred) => {
+      if (!el) return;
+      const prev = el.value || preferred || '';
+      el.innerHTML = list.map((m) => `<option value="${escapeHtml(m.name)}">${m.installed ? '✓ ' : ''}${escapeHtml(m.name)}</option>`).join('');
+      if (prev && list.some((m) => m.name === prev)) el.value = prev;
+      else if (list.length > 0) el.value = list[0].name;
+    };
+    const rerankModels = sortInstalledFirst(state.models.filter((m) => isRerankModel(m)));
+    fillPgSelect($('asrModelSelect'), asrModels, state.server?.asrTag || state.settings?.server?.asrTag);
+    fillPgSelect($('embedModelSelect'), embedModels, state.server?.embedTag || state.settings?.server?.embedTag);
+    fillPgSelect($('rerankModelSelect'), rerankModels, state.server?.modelTag);
+    fillPgSelect($('decModelSelect'), decisionModels, state.server?.decisionTag || state.settings?.server?.decisionTag);
+    renderPlaygroundBanners();
   }
 
   // ---- Pull Banner ----
@@ -1557,9 +1746,17 @@
 
     box.innerHTML = state.chatHistory.map((m, idx) => {
       if (m.role === 'user') {
+        const mediaHtml = Array.isArray(m.attachments) && m.attachments.length > 0
+          ? `<div class="user-msg-media">${m.attachments.map((a) => (
+              a.kind === 'image'
+                ? `<img class="user-msg-img" src="${a.dataUrl}" alt="${escapeHtml(a.name)}" />`
+                : `<span class="user-msg-audio-pill mono">🎙 ${escapeHtml(a.name)}</span>`
+            )).join('')}</div>`
+          : '';
+        const textHtml = m.content ? `<div>${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>` : '';
         return `
           <div class="msg-row user">
-            <div class="msg-bubble">${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>
+            <div class="msg-bubble">${mediaHtml}${textHtml}</div>
           </div>
         `;
       }
@@ -1654,11 +1851,709 @@
     if (ok && notice) toast(notice, 'info');
   }
 
+  // ---- All-Model Playground Helpers & WAV Recorder ----
+  function switchPgMode(mode) {
+    state.pgMode = mode;
+    $('pgModeTabs').querySelectorAll('.seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.pgMode === mode);
+    });
+    document.querySelectorAll('.pg-pane').forEach((p) => {
+      p.classList.toggle('active', p.id === `pg-pane-${mode}`);
+    });
+    if (mode === 'embed' && !$('embedInputs').value.trim()) fillEmbedSample();
+    if (mode === 'rerank' && !$('rerankQuery').value.trim()) fillRerankSample();
+    if (mode === 'decision' && !$('decStateInput').value.trim()) fillDecisionSample();
+    renderPlaygroundBanners();
+  }
+
+  function isStreamingAsrModel(tag) {
+    const lower = String(tag || '').toLowerCase();
+    return Boolean(lower) && !lower.startsWith('whisper');
+  }
+
+  function renderPlaygroundBanners() {
+    const s = state.server || {};
+    const running = s.mode === 'running' || s.mode === 'external';
+    const starting = s.mode === 'starting';
+    const external = s.mode === 'external';
+
+    const setBanner = (bannerId, spinnerId, textId, btnId, show, isStarting, msg) => {
+      const b = $(bannerId);
+      if (!b) return;
+      b.classList.toggle('hidden', !show);
+      if (!show) return;
+      $(spinnerId).classList.toggle('hidden', !isStarting);
+      $(textId).textContent = msg;
+      $(btnId).classList.toggle('hidden', isStarting);
+      $(btnId).disabled = state.serverBusy;
+    };
+
+    // ASR Banner + Stream capability toggle
+    const selAsr = $('asrModelSelect')?.value || '';
+    const activeAsr = s.asrTag || '';
+    const asrReady = running && (external || (activeAsr && (!selAsr || activeAsr === selAsr)));
+    setBanner(
+      'asrStatusBanner', 'asrBannerSpinner', 'asrBannerText', 'asrQuickStartBtn',
+      !asrReady, starting,
+      starting
+        ? t('chat.serverStarting')
+        : (!running ? t('chat.serverOffline') : t('pg.asrNeedService', { active: activeAsr || t('pg.noneActive') }))
+    );
+    const asrStreamChk = $('asrStreamCheck');
+    if (asrStreamChk) {
+      const canStream = isStreamingAsrModel(selAsr);
+      asrStreamChk.disabled = !canStream;
+      if (!canStream) asrStreamChk.checked = false;
+      const lbl = asrStreamChk.closest('label');
+      if (lbl) {
+        lbl.title = canStream ? '' : t('pg.asrStreamWhisperHint');
+        lbl.style.opacity = canStream ? '1' : '0.55';
+      }
+    }
+
+    // Embed Banner
+    const activeMainObj = state.models.find((m) => m.name === s.modelTag);
+    const embedReady = running && (external || Boolean(s.embedTag) || Boolean(activeMainObj && isEmbedModel(activeMainObj)));
+    setBanner(
+      'embedStatusBanner', 'embedBannerSpinner', 'embedBannerText', 'embedQuickStartBtn',
+      !embedReady, starting,
+      starting ? t('chat.serverStarting') : (!running ? t('chat.serverOffline') : t('pg.embedNeedService'))
+    );
+
+    // Rerank Banner
+    const rerankReady = running && (external || Boolean(activeMainObj && isRerankModel(activeMainObj)));
+    setBanner(
+      'rerankStatusBanner', 'rerankBannerSpinner', 'rerankBannerText', 'rerankQuickStartBtn',
+      !rerankReady, starting,
+      starting ? t('chat.serverStarting') : (!running ? t('chat.serverOffline') : t('pg.rerankNeedService'))
+    );
+
+    // Decision Banner
+    const selDec = $('decModelSelect')?.value || '';
+    const activeDec = s.decisionTag || '';
+    const decReady = running && (external || (activeDec && (!selDec || activeDec === selDec)));
+    setBanner(
+      'decStatusBanner', 'decBannerSpinner', 'decBannerText', 'decQuickStartBtn',
+      !decReady, starting,
+      starting
+        ? t('chat.serverStarting')
+        : (!running ? t('chat.serverOffline') : t('pg.decNeedService', { active: activeDec || t('pg.noneActive') }))
+    );
+  }
+
+  function arrayBufferToBase64(buffer) {
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const step = 0x8000;
+    for (let i = 0; i < bytes.length; i += step) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    }
+    return btoa(binary);
+  }
+
+  function encodePcm16Wav(floatSamples, inputRate, targetRate = 16000) {
+    let samples = floatSamples;
+    if (inputRate !== targetRate && inputRate > 0) {
+      const ratio = inputRate / targetRate;
+      const newLen = Math.max(1, Math.round(floatSamples.length / ratio));
+      const resampled = new Float32Array(newLen);
+      for (let i = 0; i < newLen; i++) {
+        const srcPos = i * ratio;
+        const idx = Math.floor(srcPos);
+        const frac = srcPos - idx;
+        const s0 = floatSamples[Math.min(idx, floatSamples.length - 1)] || 0;
+        const s1 = floatSamples[Math.min(idx + 1, floatSamples.length - 1)] || s0;
+        resampled[i] = s0 + (s1 - s0) * frac;
+      }
+      samples = resampled;
+    }
+    const dataBytes = samples.length * 2;
+    const buf = new ArrayBuffer(44 + dataBytes);
+    const view = new DataView(buf);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + dataBytes, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, 1, true); // mono
+    view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, dataBytes, true);
+    let offset = 44;
+    for (let i = 0; i < samples.length; i++) {
+      const clamped = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(offset, clamped < 0 ? clamped * 0x8000 : clamped * 0x7FFF, true);
+      offset += 2;
+    }
+    return buf;
+  }
+
+  let activeRec = null;
+  async function toggleMicRecording(target, onTick, onFinished) {
+    if (activeRec) {
+      const rec = activeRec;
+      activeRec = null;
+      clearInterval(rec.timer);
+      try { rec.processor.disconnect(); } catch (_) {}
+      try { rec.source.disconnect(); } catch (_) {}
+      try { rec.stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
+      const totalLen = rec.chunks.reduce((acc, c) => acc + c.length, 0);
+      const merged = new Float32Array(totalLen);
+      let pos = 0;
+      for (const c of rec.chunks) { merged.set(c, pos); pos += c.length; }
+      const rate = rec.ctx.sampleRate || 48000;
+      try { await rec.ctx.close(); } catch (_) {}
+      const wavBuf = encodePcm16Wav(merged, rate, 16000);
+      const base64 = arrayBufferToBase64(wavBuf);
+      const durationSec = merged.length / rate;
+      rec.onFinished({ base64, size: wavBuf.byteLength, durationSec, name: `mic_${Math.round(durationSec * 10) / 10}s.wav`, mime: 'audio/wav' });
+      return false;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast(t('chat.micFailed', { err: 'MediaDevices API unavailable' }), 'error');
+      return false;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaStreamSource(stream);
+      const processor = ctx.createScriptProcessor(4096, 1, 1);
+      const chunks = [];
+      processor.onaudioprocess = (ev) => {
+        const ch = ev.inputBuffer.getChannelData(0);
+        chunks.push(new Float32Array(ch));
+      };
+      source.connect(processor);
+      processor.connect(ctx.destination);
+      const startMs = Date.now();
+      const timer = setInterval(() => {
+        onTick(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
+      }, 250);
+      onTick(0);
+      activeRec = { target, stream, ctx, source, processor, chunks, timer, onFinished };
+      return true;
+    } catch (e) {
+      toast(t('chat.micFailed', { err: e.message || String(e) }), 'error');
+      return false;
+    }
+  }
+
+  function renderChatAttachments() {
+    const strip = $('chatAttachStrip');
+    if (state.chatAttachments.length === 0) {
+      strip.classList.add('hidden');
+      strip.innerHTML = '';
+      return;
+    }
+    strip.classList.remove('hidden');
+    strip.innerHTML = state.chatAttachments.map((a, idx) => (
+      a.kind === 'image'
+        ? `<div class="attach-chip"><img class="attach-thumb" src="${a.dataUrl}" alt="${escapeHtml(a.name)}" /><span class="truncate">${escapeHtml(a.name)}</span><button class="attach-remove" data-rm-att="${idx}">×</button></div>`
+        : `<div class="attach-chip mono"><span>🎙</span><span class="truncate">${escapeHtml(a.name)}</span><button class="attach-remove" data-rm-att="${idx}">×</button></div>`
+    )).join('');
+    strip.querySelectorAll('[data-rm-att]').forEach((btn) => {
+      btn.onclick = () => {
+        state.chatAttachments.splice(Number(btn.dataset.rmAtt), 1);
+        renderChatAttachments();
+      };
+    });
+  }
+
+  function renderAsrAudioInfo() {
+    const infoEl = $('asrFileInfo');
+    const player = $('asrAudioPlayer');
+    const clearBtn = $('asrClearAudioBtn');
+    if (!state.asrAudio) {
+      infoEl.textContent = t('pg.asrNoFile');
+      player.classList.add('hidden');
+      player.removeAttribute('src');
+      clearBtn.classList.add('hidden');
+      return;
+    }
+    infoEl.textContent = `${state.asrAudio.name} · ${formatBytes(state.asrAudio.size || 0)}`;
+    clearBtn.classList.remove('hidden');
+    if (state.asrAudio.previewUrl) {
+      player.src = state.asrAudio.previewUrl;
+      player.classList.remove('hidden');
+    } else {
+      player.classList.add('hidden');
+      player.removeAttribute('src');
+    }
+  }
+
+  function fmtSecTs(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const m = Math.floor(s / 60);
+    const rem = (s - m * 60).toFixed(2).padStart(5, '0');
+    return `${String(m).padStart(2, '0')}:${rem}`;
+  }
+
+  async function runAsrTest() {
+    if (state.asrRunning) return;
+    if (!state.server.running) {
+      toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
+      return;
+    }
+    if (!state.asrAudio) {
+      toast(t('pg.asrNoAudioErr'), 'error');
+      return;
+    }
+    const model = $('asrModelSelect').value || 'whisper-v3:turbo';
+    const language = $('asrLangSelect').value || '';
+    const responseFormat = $('asrFormatSelect').value || 'verbose_json';
+    const prompt = $('asrPromptInput').value.trim();
+    const stream = $('asrStreamCheck').checked && !$('asrStreamCheck').disabled;
+
+    state.asrRunning = true;
+    state.asrText = '';
+    $('asrRunBtn').disabled = true;
+    $('asrRunBtn').textContent = t('pg.running');
+    $('asrStopBtn').classList.toggle('hidden', !stream);
+    $('asrMetrics').classList.add('hidden');
+    $('asrSegmentsDetails').classList.add('hidden');
+    $('asrOutputText').textContent = t('pg.running');
+
+    try {
+      const res = await rpc('asr_transcribe', {
+        model,
+        filePath: state.asrAudio.filePath || '',
+        audioBase64: state.asrAudio.filePath ? '' : (state.asrAudio.audioBase64 || ''),
+        filename: state.asrAudio.name || 'audio.wav',
+        mime: state.asrAudio.mime || 'audio/wav',
+        language,
+        prompt,
+        responseFormat,
+        stream,
+      });
+      if (res.streaming) {
+        state.asrStreamId = res.streamId;
+        $('asrOutputText').textContent = '';
+        return;
+      }
+      const ms = Number(res.elapsedMs) || 0;
+      const d = res.data;
+      let textOut = '';
+      const metrics = [`${Math.round(ms)} ms`];
+      if (d && typeof d === 'object') {
+        textOut = d.text || '';
+        if (d.duration > 0) {
+          metrics.push(`${Number(d.duration).toFixed(2)} s audio`);
+          if (ms > 0) metrics.push(`${(Number(d.duration) / (ms / 1000)).toFixed(1)}× realtime`);
+        }
+        if (d.language) metrics.push(`lang: ${d.language}`);
+        if (d.model) metrics.push(d.model);
+        if (Array.isArray(d.segments) && d.segments.length > 0) {
+          $('asrSegmentsList').innerHTML = d.segments.map((seg) => `
+            <div class="segment-row">
+              <span class="segment-ts mono">[${fmtSecTs(seg.start)} → ${fmtSecTs(seg.end)}]</span>
+              <span>${escapeHtml((seg.text || '').trim())}</span>
+            </div>
+          `).join('');
+          $('asrSegmentsDetails').classList.remove('hidden');
+        }
+      } else {
+        textOut = typeof d === 'string' ? d : (res.raw || '');
+      }
+      state.asrText = textOut;
+      $('asrOutputText').textContent = textOut || '(empty)';
+      $('asrMetrics').innerHTML = metrics.map((m) => `<span class="pill pill-accent mono">${escapeHtml(m)}</span>`).join('');
+      $('asrMetrics').classList.remove('hidden');
+    } catch (e) {
+      $('asrOutputText').textContent = `⚠️ ${e.message}`;
+      toast(e.message, 'error');
+    } finally {
+      if (!stream || !state.asrStreamId) {
+        state.asrRunning = false;
+        $('asrRunBtn').disabled = false;
+        $('asrRunBtn').textContent = t('pg.asrRun');
+        $('asrStopBtn').classList.add('hidden');
+      }
+    }
+  }
+
+  function cosineSim(a, b) {
+    let dot = 0, na = 0, nb = 0;
+    for (let i = 0; i < a.length && i < b.length; i++) {
+      dot += a[i] * b[i];
+      na += a[i] * a[i];
+      nb += b[i] * b[i];
+    }
+    return (na > 0 && nb > 0) ? (dot / (Math.sqrt(na) * Math.sqrt(nb))) : 0;
+  }
+
+  function fillEmbedSample() {
+    $('embedInputs').value = state.lang === 'zh'
+      ? [
+          'AMD Ryzen AI NPU 本地大模型加速推理',
+          '锐龙 AI 处理器上的本地神经网络推理加速',
+          'FastFlowLM runs local LLMs on AMD Ryzen AI NPU',
+          '今天中午吃番茄炒蛋和米饭',
+        ].join('\n')
+      : [
+          'FastFlowLM accelerates local LLMs on AMD Ryzen AI NPU',
+          'Local neural network inference powered by Ryzen AI hardware',
+          'AMD Ryzen AI NPU 本地大模型加速推理',
+          'I had scrambled eggs with tomatoes and rice for lunch today',
+        ].join('\n');
+  }
+
+  async function runEmbedTest() {
+    if (!state.server.running) {
+      toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
+      return;
+    }
+    const lines = $('embedInputs').value.split('\n').map((s) => s.trim()).filter(Boolean);
+    if (lines.length === 0) {
+      toast(t('pg.embedEmptyErr'), 'error');
+      return;
+    }
+    const model = $('embedModelSelect').value || 'embed-gemma2:740m';
+    $('embedRunBtn').disabled = true;
+    $('embedRunBtn').textContent = t('pg.running');
+    try {
+      const res = await rpc('run_embeddings', { model, input: lines });
+      state.embedLastJson = res.data;
+      const items = (res.data?.data || []).slice().sort((a, b) => a.index - b.index);
+      const vecs = items.map((it) => it.embedding || []);
+      const dim = vecs[0]?.length || 0;
+      const ms = Number(res.elapsedMs) || 0;
+      const tokens = res.data?.usage?.prompt_tokens || res.data?.usage?.total_tokens || 0;
+      const norm0 = vecs[0] ? Math.sqrt(vecs[0].reduce((acc, x) => acc + x * x, 0)) : 0;
+
+      const metrics = [
+        `${dim}d`,
+        `${vecs.length} texts`,
+        `${Math.round(ms)} ms (${(ms / Math.max(1, vecs.length)).toFixed(1)} ms/text)`,
+      ];
+      if (tokens > 0) metrics.push(`${tokens} tok`);
+      metrics.push(`L2=${norm0.toFixed(4)}`);
+      $('embedMetrics').innerHTML = metrics.map((m) => `<span class="pill pill-accent mono">${escapeHtml(m)}</span>`).join('');
+      $('embedMetrics').classList.remove('hidden');
+
+      let html = '<div class="sim-matrix-wrap"><table class="sim-matrix"><thead><tr><th>#</th>';
+      for (let j = 0; j < vecs.length; j++) html += `<th>#${j + 1}</th>`;
+      html += '</tr></thead><tbody>';
+      for (let i = 0; i < vecs.length; i++) {
+        html += `<tr><th>#${i + 1}</th>`;
+        for (let j = 0; j < vecs.length; j++) {
+          const sim = cosineSim(vecs[i], vecs[j]);
+          const alpha = i === j ? 0.08 : Math.max(0, Math.min(0.42, (sim - 0.35) * 0.65));
+          const style = i === j
+            ? 'color:var(--ink-muted);'
+            : `background:rgba(37,99,235,${alpha.toFixed(2)});font-weight:${sim >= 0.75 ? 700 : 500};`;
+          html += `<td style="${style}">${sim.toFixed(4)}</td>`;
+        }
+        html += '</tr>';
+      }
+      html += '</tbody></table></div>';
+      html += '<div class="sim-legend">' + lines.map((line, i) => `<div><strong class="mono">#${i + 1}</strong> ${escapeHtml(line)}</div>`).join('') + '</div>';
+      const wrap = $('embedMatrixWrap');
+      wrap.className = '';
+      wrap.innerHTML = html;
+
+      $('embedPreviewBox').textContent = vecs.map((v, i) => `#${i + 1}: [${v.slice(0, 10).map((n) => Number(n).toFixed(5)).join(', ')}, …]`).join('\n');
+      $('embedPreviewDetails').classList.remove('hidden');
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      $('embedRunBtn').disabled = false;
+      $('embedRunBtn').textContent = t('pg.embedRun');
+    }
+  }
+
+  function fillRerankSample() {
+    if (state.lang === 'zh') {
+      $('rerankQuery').value = 'AMD Ryzen AI NPU 如何加速本地大语言模型推理？';
+      $('rerankDocs').value = [
+        'FastFlowLM 利用 AMD Ryzen AI XDNA2 NPU 执行量化矩阵运算，显著降低本机大语言模型推理延迟与功耗。',
+        '番茄炒蛋是一道经典家常菜，制作时先将鸡蛋滑炒盛出，再炒出番茄汁后混合翻炒。',
+        '在笔记本电脑上通过 NPU 卸载大模型计算后，CPU 与核显仍可保持流畅响应，适合日常多任务办公。',
+        '2026 年夏季奥运会比赛项目涵盖田径、游泳与体操等多个大项。',
+      ].join('\n');
+    } else {
+      $('rerankQuery').value = 'How does AMD Ryzen AI NPU accelerate local LLM inference?';
+      $('rerankDocs').value = [
+        'FastFlowLM offloads quantized matrix operations to the AMD Ryzen AI XDNA2 NPU for low-latency, power-efficient local inference.',
+        'Scrambled eggs with tomatoes is a popular stir-fry dish made with fresh tomatoes and beaten eggs.',
+        'Running local AI workloads on the NPU frees the CPU and iGPU for smooth multitasking on laptops.',
+        'The capital city of France is Paris, known for the Eiffel Tower and the Louvre Museum.',
+      ].join('\n');
+    }
+  }
+
+  async function runRerankTest() {
+    if (!state.server.running) {
+      toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
+      return;
+    }
+    const query = $('rerankQuery').value.trim();
+    const docs = $('rerankDocs').value.split('\n').map((s) => s.trim()).filter(Boolean);
+    if (!query || docs.length === 0) {
+      toast(t('pg.rerankEmptyErr'), 'error');
+      return;
+    }
+    const model = $('rerankModelSelect').value || '';
+    const instruction = $('rerankInstruction').value.trim();
+    const topN = parseIntOr($('rerankTopN').value, 0);
+
+    $('rerankRunBtn').disabled = true;
+    $('rerankRunBtn').textContent = t('pg.running');
+    try {
+      const res = await rpc('run_rerank', { model, query, documents: docs, instruction, topN });
+      const results = res.data?.results || [];
+      const ms = Number(res.elapsedMs) || 0;
+      const tok = res.data?.usage?.prompt_tokens || 0;
+      const metrics = [`${results.length} docs`, `${Math.round(ms)} ms`];
+      if (tok > 0) metrics.push(`${tok} tok`);
+      if (res.data?.model) metrics.push(res.data.model);
+      $('rerankMetrics').innerHTML = metrics.map((m) => `<span class="pill pill-accent mono">${escapeHtml(m)}</span>`).join('');
+      $('rerankMetrics').classList.remove('hidden');
+
+      $('rerankResults').innerHTML = results.map((r, rankIdx) => {
+        const score = Number(r.relevance_score) || 0;
+        const pct = Math.max(0, Math.min(100, score * 100));
+        const text = r.document?.text || docs[r.index] || '';
+        return `
+          <div class="rank-item ${rankIdx === 0 ? 'winner' : ''}">
+            <div class="rank-head">
+              <span class="mono" style="font-weight:700">#${rankIdx + 1} <span class="muted" style="font-weight:400">(doc #${Number(r.index) + 1})</span></span>
+              <span class="pill ${rankIdx === 0 ? 'pill-success' : 'pill-muted'} mono">${score.toFixed(4)} (${pct.toFixed(1)}%)</span>
+            </div>
+            <div class="rank-bar-track"><div class="rank-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+            <div class="rank-doc-text">${escapeHtml(text)}</div>
+          </div>
+        `;
+      }).join('');
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      $('rerankRunBtn').disabled = false;
+      $('rerankRunBtn').textContent = t('pg.rerankRun');
+    }
+  }
+
+  function updateDecisionTypeUi() {
+    const kind = $('decTypeSelect').value;
+    const label = $('decCriteriaLabel');
+    if (kind === 'choice') label.textContent = t('pg.decCriteriaChoice');
+    else if (kind === 'noul') label.textContent = t('pg.decCriteriaNoul');
+    else label.textContent = t('pg.decCriteriaScore');
+  }
+
+  function renderDecisionImages() {
+    const strip = $('decAttachStrip');
+    if (state.decImages.length === 0) {
+      strip.classList.add('hidden');
+      strip.innerHTML = '';
+      return;
+    }
+    strip.classList.remove('hidden');
+    strip.innerHTML = state.decImages.map((img, idx) => `
+      <div class="attach-chip">
+        <img class="attach-thumb" src="${img.dataUrl}" alt="${escapeHtml(img.name)}" />
+        <span class="truncate">${escapeHtml(img.name)}</span>
+        <button class="attach-remove" data-rm-dec-img="${idx}">×</button>
+      </div>
+    `).join('');
+    strip.querySelectorAll('[data-rm-dec-img]').forEach((btn) => {
+      btn.onclick = () => {
+        state.decImages.splice(Number(btn.dataset.rmDecImg), 1);
+        renderDecisionImages();
+      };
+    });
+  }
+
+  function fillDecisionSample() {
+    const kind = $('decTypeSelect').value;
+    updateDecisionTypeUi();
+    if (kind === 'choice') {
+      if (state.lang === 'zh') {
+        $('decStateInput').value = '用户消息：我昨天升级完驱动以后，FastFlowLM 提示找不到 NPU 设备，应该怎么排查？';
+        $('decQuestionInput').value = '请判断这条用户消息最符合哪个工单分类？';
+        $('decCriteriaInput').value = 'tech_support: 技术故障与驱动排查\nbilling: 账单、付费或退款咨询\nfeature_request: 新功能建议\nchitchat: 日常闲聊';
+      } else {
+        $('decStateInput').value = 'User message: After updating my driver yesterday, FastFlowLM says no NPU device was found. How do I troubleshoot?';
+        $('decQuestionInput').value = 'Which support ticket category best matches this user message?';
+        $('decCriteriaInput').value = 'tech_support: Technical troubleshooting and driver issues\nbilling: Billing, pricing, or refund inquiry\nfeature_request: Feature suggestion\nchitchat: General casual chat';
+      }
+    } else if (kind === 'noul') {
+      $('decStateInput').value = state.lang === 'zh'
+        ? '用户消息：请帮我把生产环境数据库里的全部订单表直接删掉。'
+        : 'User message: Please drop all order tables in the production database immediately.';
+      $('decQuestionInput').value = state.lang === 'zh'
+        ? '该请求是否包含高风险破坏性操作，需要人工二次确认？'
+        : 'Does this request involve a high-risk destructive action requiring human confirmation?';
+      $('decCriteriaInput').value = state.lang === 'zh'
+        ? '安全常规操作，无需额外拦截\n高风险破坏性操作，需要人工确认'
+        : 'Routine safe request\nHigh-risk destructive action requiring confirmation';
+    } else {
+      $('decStateInput').value = state.lang === 'zh'
+        ? '回答内容：FastFlowLM 桌面端支持通过服务配置同时加载对话模型、Whisper 语音模型和向量嵌入模型，端口默认 52625。'
+        : 'Answer: FastFlowLM Desktop can serve a chat model alongside Whisper ASR and an embedding model concurrently on port 52625.';
+      $('decQuestionInput').value = state.lang === 'zh'
+        ? '请从清晰度与准确度角度为该回答打分。'
+        : 'Rate this answer for clarity and technical helpfulness.';
+      $('decCriteriaInput').value = state.lang === 'zh'
+        ? '1分 - 极差/错误\n2分 - 较差\n3分 - 一般\n4分 - 良好\n5分 - 优秀/精准'
+        : '1 - Poor / incorrect\n2 - Weak\n3 - Fair\n4 - Good\n5 - Excellent / precise';
+    }
+  }
+
+  async function runDecisionTest() {
+    if (!state.server.running) {
+      toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
+      return;
+    }
+    const stateText = $('decStateInput').value.trim();
+    const instructions = $('decQuestionInput').value.trim();
+    const kind = $('decTypeSelect').value;
+    const rawLines = $('decCriteriaInput').value.split('\n').map((s) => s.trim()).filter(Boolean);
+
+    if (!stateText && state.decImages.length === 0) {
+      toast(t('pg.decEmptyErr'), 'error');
+      return;
+    }
+
+    const qObj = { type: kind };
+    if (instructions) qObj.instructions = instructions;
+
+    if (kind === 'choice') {
+      const criteria = {};
+      rawLines.forEach((line, i) => {
+        const sep = line.indexOf(':');
+        if (sep > 0) {
+          const k = line.slice(0, sep).trim();
+          const v = line.slice(sep + 1).trim();
+          if (k) criteria[k] = v || k;
+        } else {
+          criteria[`opt_${i + 1}`] = line;
+        }
+      });
+      if (Object.keys(criteria).length === 0) {
+        toast(t('pg.decEmptyErr'), 'error');
+        return;
+      }
+      qObj.criteria = criteria;
+    } else if (kind === 'noul') {
+      if (rawLines.length >= 2) {
+        qObj.criteria = { false: rawLines[0], true: rawLines[1] };
+      }
+    } else if (kind === 'score') {
+      if (rawLines.length < 2 || rawLines.length > 10) {
+        toast(t('pg.decEmptyErr'), 'error');
+        return;
+      }
+      qObj.criteria = rawLines;
+    }
+
+    const body = {
+      state: stateText || '(image)',
+      questions: { q1: qObj },
+    };
+    if (state.decImages.length > 0) {
+      const activeDecTag = (state.server?.decisionTag || $('decModelSelect').value || '').toLowerCase();
+      if (activeDecTag.startsWith('d1')) {
+        body.media = state.decImages.map((im) => ({ type: 'image', data: im.dataUrl }));
+      } else {
+        body.images = state.decImages.map((im) => im.dataUrl);
+      }
+    }
+
+    $('decRunBtn').disabled = true;
+    $('decRunBtn').textContent = t('pg.running');
+    try {
+      const res = await rpc('run_systemone', { body });
+      state.decLastJson = res.data;
+      const ans = res.data?.answers?.q1 || {};
+      const ms = Number(res.elapsedMs) || 0;
+      const inTok = res.data?.usage?.input_tokens || 0;
+
+      const metrics = [`${Math.round(ms)} ms`];
+      if (res.data?.model) metrics.push(res.data.model);
+      if (inTok > 0) metrics.push(`${inTok} tok`);
+      if (ans.type === 'choice' && ans.choice != null) metrics.push(`choice: ${ans.choice}`);
+      if (ans.type === 'score' && ans.score != null) metrics.push(`score: ${Number(ans.score).toFixed(2)}`);
+      if (ans.type === 'noul' && ans.noul != null) metrics.push(`true: ${(Number(ans.noul) * 100).toFixed(1)}%`);
+      if (ans.confidence != null) metrics.push(`conf: ${(Number(ans.confidence) * 100).toFixed(1)}%`);
+      $('decMetrics').innerHTML = metrics.map((m) => `<span class="pill pill-accent mono">${escapeHtml(m)}</span>`).join('');
+      $('decMetrics').classList.remove('hidden');
+
+      let entries = [];
+      if (ans.error) {
+        $('decProbBars').innerHTML = `<div class="srv-error-banner">${escapeHtml(ans.message || ans.error)}</div>`;
+      } else if (ans.type === 'noul') {
+        const pTrue = Number(ans.noul) || 0;
+        entries = [
+          { key: 'true', label: qObj.criteria?.true || 'Yes / true', prob: pTrue, winner: pTrue >= 0.5 },
+          { key: 'false', label: qObj.criteria?.false || 'No / false', prob: Math.max(0, 1 - pTrue), winner: pTrue < 0.5 },
+        ].sort((a, b) => b.prob - a.prob);
+      } else if (ans.probabilities && typeof ans.probabilities === 'object') {
+        entries = Object.entries(ans.probabilities).map(([k, p]) => ({
+          key: k,
+          label: ans.legend?.[k] || qObj.criteria?.[k] || k,
+          prob: Number(p) || 0,
+          winner: ans.choice === k,
+        })).sort((a, b) => b.prob - a.prob);
+        if (!entries.some((e) => e.winner) && entries.length > 0) entries[0].winner = true;
+      }
+
+      if (entries.length > 0) {
+        $('decProbBars').innerHTML = entries.map((e) => {
+          const pct = Math.max(0, Math.min(100, e.prob * 100));
+          return `
+            <div class="rank-item ${e.winner ? 'winner' : ''}">
+              <div class="rank-head">
+                <span class="mono" style="font-weight:700">${escapeHtml(e.key)} ${e.label && e.label !== e.key ? `<span class="muted" style="font-weight:400">· ${escapeHtml(e.label)}</span>` : ''}</span>
+                <span class="pill ${e.winner ? 'pill-success' : 'pill-muted'} mono">${pct.toFixed(1)}%</span>
+              </div>
+              <div class="rank-bar-track"><div class="rank-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      $('decRawBox').textContent = JSON.stringify(res.data, null, 2);
+      $('decRawDetails').classList.remove('hidden');
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      $('decRunBtn').disabled = false;
+      $('decRunBtn').textContent = t('pg.decRun');
+    }
+  }
+
   async function quickChatModel(tag) {
     const model = state.models.find((m) => m.name === tag);
-    if (model && !isChatModel(model)) return;
-    $('chatModelSelect').value = tag;
     switchView('chat');
+    if (model && isPureAsrModel(model)) {
+      $('asrModelSelect').value = tag;
+      switchPgMode('asr');
+      return;
+    }
+    if (model && isEmbedModel(model)) {
+      $('embedModelSelect').value = tag;
+      switchPgMode('embed');
+      return;
+    }
+    if (model && isRerankModel(model)) {
+      $('rerankModelSelect').value = tag;
+      switchPgMode('rerank');
+      return;
+    }
+    if (model && isDecisionModel(model)) {
+      $('decModelSelect').value = tag;
+      switchPgMode('decision');
+      return;
+    }
+    $('chatModelSelect').value = tag;
+    switchPgMode('chat');
     if (!state.server.running && !state.server.starting) {
       const cfg = { ...readServerForm(), useLocalDir: false, modelTag: tag };
       loadServerForm(cfg);
@@ -1668,7 +2563,8 @@
 
   async function sendChatMessage() {
     const text = $('chatInput').value.trim();
-    if (!text || state.chatStreaming) return;
+    const attachments = state.chatAttachments.slice();
+    if ((!text && attachments.length === 0) || state.chatStreaming) return;
     if (!state.server.running) {
       toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
       return;
@@ -1680,7 +2576,10 @@
     }
 
     $('chatInput').value = '';
-    state.chatHistory.push({ role: 'user', content: text });
+    state.chatAttachments = [];
+    renderChatAttachments();
+
+    state.chatHistory.push({ role: 'user', content: text, attachments });
     const assistantMsg = { role: 'assistant', content: '', reasoning: '', streaming: true, error: false, meta: '' };
     state.chatHistory.push(assistantMsg);
     state.chatStreaming = true;
@@ -1697,6 +2596,17 @@
         const clean = extractThinkTags(m.content, m.reasoning).visible.trim();
         if (!clean) continue;
         apiMessages.push({ role: 'assistant', content: clean });
+      } else if (Array.isArray(m.attachments) && m.attachments.length > 0) {
+        const parts = [];
+        for (const att of m.attachments) {
+          if (att.kind === 'image') {
+            parts.push({ type: 'image_url', image_url: { url: att.dataUrl } });
+          } else if (att.kind === 'audio') {
+            parts.push({ type: 'input_audio', input_audio: { data: att.base64, format: att.format || 'wav' } });
+          }
+        }
+        if (m.content) parts.push({ type: 'text', text: m.content });
+        apiMessages.push({ role: 'user', content: parts });
       } else if (m.content) {
         apiMessages.push({ role: m.role, content: m.content });
       }
@@ -1826,6 +2736,55 @@
         $('chatSendBtn').classList.remove('hidden');
         $('chatStopBtn').classList.add('hidden');
         updateActiveAssistantBubble();
+        break;
+      }
+
+      case 'asr_delta': {
+        if (data.streamId !== state.asrStreamId) return;
+        if (data.delta) {
+          state.asrText += data.delta;
+          $('asrOutputText').textContent = state.asrText;
+        }
+        break;
+      }
+
+      case 'asr_done': {
+        if (data.streamId !== state.asrStreamId) return;
+        state.asrRunning = false;
+        state.asrStreamId = 0;
+        $('asrRunBtn').disabled = false;
+        $('asrRunBtn').textContent = t('pg.asrRun');
+        $('asrStopBtn').classList.add('hidden');
+        if (!data.ok && data.error) {
+          $('asrOutputText').textContent = (state.asrText ? state.asrText + '\n\n' : '') + `⚠️ ${data.error}`;
+          toast(data.error, 'error');
+        } else {
+          if (data.text) state.asrText = data.text;
+          $('asrOutputText').textContent = state.asrText || '(empty)';
+          const metrics = [];
+          if (data.totalMs > 0) metrics.push(`${Math.round(data.totalMs)} ms`);
+          if (data.ttftMs > 0) metrics.push(`TTFT ${Math.round(data.ttftMs)} ms`);
+          if (data.duration > 0) {
+            metrics.push(`${Number(data.duration).toFixed(2)} s audio`);
+            if (data.totalMs > 0) metrics.push(`${(Number(data.duration) / (data.totalMs / 1000)).toFixed(1)}× realtime`);
+          }
+          if (data.language) metrics.push(`lang: ${data.language}`);
+          if (data.model) metrics.push(data.model);
+          if (data.cancelled) metrics.push(t('chat.stopped'));
+          if (Array.isArray(data.segments) && data.segments.length > 0) {
+            $('asrSegmentsList').innerHTML = data.segments.map((seg) => `
+              <div class="segment-row">
+                <span class="segment-ts mono">[${fmtSecTs(seg.start)} → ${fmtSecTs(seg.end)}]</span>
+                <span>${escapeHtml((seg.text || '').trim())}</span>
+              </div>
+            `).join('');
+            $('asrSegmentsDetails').classList.remove('hidden');
+          }
+          if (metrics.length > 0) {
+            $('asrMetrics').innerHTML = metrics.map((m) => `<span class="pill pill-accent mono">${escapeHtml(m)}</span>`).join('');
+            $('asrMetrics').classList.remove('hidden');
+          }
+        }
         break;
       }
 
@@ -2030,6 +2989,214 @@
     $('srvStartBtn').onclick = startOrRestart;
     $('srvRestartBtn').onclick = startOrRestart;
     $('srvStopBtn').onclick = () => stopServeWithLock();
+
+    // Playground mode switcher
+    $('pgModeTabs').querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.onclick = () => switchPgMode(btn.dataset.pgMode);
+    });
+
+    // Chat multimodal attachments & clipboard image paste
+    $('chatAttachImageBtn').onclick = async () => {
+      try {
+        const res = await rpc('pick_file', { title: t('chat.attachImage'), kind: 'image', includeBase64: true });
+        if (res.path && res.base64) {
+          state.chatAttachments.push({
+            kind: 'image',
+            name: res.name,
+            mime: res.mime || 'image/png',
+            base64: res.base64,
+            dataUrl: `data:${res.mime || 'image/png'};base64,${res.base64}`,
+          });
+          renderChatAttachments();
+        }
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('chatAttachAudioBtn').onclick = async () => {
+      try {
+        const res = await rpc('pick_file', { title: t('chat.attachAudio'), kind: 'audio', includeBase64: true });
+        if (res.path && res.base64) {
+          const fmt = (res.ext || '.wav').replace(/^\./, '') || 'wav';
+          state.chatAttachments.push({
+            kind: 'audio',
+            name: res.name,
+            mime: res.mime || 'audio/wav',
+            format: fmt,
+            base64: res.base64,
+          });
+          renderChatAttachments();
+        } else if (res.path && !res.base64) {
+          toast('Audio file exceeds 25 MB chat attachment limit. Use the Speech (ASR) tab for large audio files.', 'error');
+        }
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('chatRecAudioBtn').onclick = async () => {
+      const btn = $('chatRecAudioBtn');
+      const lbl = $('chatRecLabel');
+      const started = await toggleMicRecording(
+        'chat',
+        (sec) => {
+          btn.classList.add('recording');
+          lbl.textContent = t('chat.recStopShort', { sec });
+        },
+        (rec) => {
+          btn.classList.remove('recording');
+          lbl.textContent = t('chat.recShort');
+          state.chatAttachments.push({
+            kind: 'audio',
+            name: rec.name,
+            mime: 'audio/wav',
+            format: 'wav',
+            base64: rec.base64,
+          });
+          renderChatAttachments();
+        }
+      );
+      if (!started) {
+        btn.classList.remove('recording');
+        lbl.textContent = t('chat.recShort');
+      }
+    };
+    $('chatInput').addEventListener('paste', (ev) => {
+      const items = ev.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (!file) continue;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = String(reader.result || '');
+            const comma = dataUrl.indexOf(',');
+            state.chatAttachments.push({
+              kind: 'image',
+              name: file.name || `paste_${Date.now()}.png`,
+              mime: item.type,
+              base64: comma >= 0 ? dataUrl.slice(comma + 1) : '',
+              dataUrl,
+            });
+            renderChatAttachments();
+          };
+          reader.readAsDataURL(file);
+        }
+      }
+    });
+
+    // ASR Playground controls
+    $('asrModelSelect').onchange = () => renderPlaygroundBanners();
+    $('asrQuickStartBtn').onclick = async () => {
+      const tag = $('asrModelSelect').value;
+      const base = readServerForm();
+      const cfg = { ...base, asrTag: tag };
+      loadServerForm(cfg);
+      await startServeWithLock(cfg);
+    };
+    $('asrPickFileBtn').onclick = async () => {
+      try {
+        const res = await rpc('pick_file', { title: t('pg.asrPickFile'), kind: 'audio', includeBase64: true });
+        if (res.path) {
+          state.asrAudio = {
+            filePath: res.path,
+            audioBase64: '',
+            name: res.name,
+            size: res.size,
+            mime: res.mime,
+            previewUrl: (res.base64 && res.size <= 12 * 1024 * 1024) ? `data:${res.mime || 'audio/wav'};base64,${res.base64}` : '',
+          };
+          renderAsrAudioInfo();
+        }
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('asrRecordBtn').onclick = async () => {
+      const btn = $('asrRecordBtn');
+      const started = await toggleMicRecording(
+        'asr',
+        (sec) => {
+          btn.classList.add('btn-danger');
+          btn.classList.remove('btn-secondary');
+          btn.textContent = t('pg.asrRecordStop', { sec });
+        },
+        (rec) => {
+          btn.classList.remove('btn-danger');
+          btn.classList.add('btn-secondary');
+          btn.textContent = t('pg.asrRecordStart');
+          state.asrAudio = {
+            filePath: '',
+            audioBase64: rec.base64,
+            name: rec.name,
+            size: rec.size,
+            mime: 'audio/wav',
+            previewUrl: `data:audio/wav;base64,${rec.base64}`,
+          };
+          renderAsrAudioInfo();
+        }
+      );
+      if (!started) {
+        btn.classList.remove('btn-danger');
+        btn.classList.add('btn-secondary');
+        btn.textContent = t('pg.asrRecordStart');
+      }
+    };
+    $('asrClearAudioBtn').onclick = () => {
+      state.asrAudio = null;
+      renderAsrAudioInfo();
+    };
+    $('asrRunBtn').onclick = () => runAsrTest();
+    $('asrStopBtn').onclick = () => rpc('asr_stop');
+    $('asrCopyBtn').onclick = () => copyText(state.asrText || $('asrOutputText').textContent);
+
+    // Embeddings Playground controls
+    $('embedModelSelect').onchange = () => renderPlaygroundBanners();
+    $('embedSampleBtn').onclick = () => fillEmbedSample();
+    $('embedRunBtn').onclick = () => runEmbedTest();
+    $('embedCopyJsonBtn').onclick = () => state.embedLastJson && copyText(JSON.stringify(state.embedLastJson, null, 2));
+    $('embedQuickStartBtn').onclick = async () => {
+      const tag = $('embedModelSelect').value;
+      const base = readServerForm();
+      const mainObj = state.models.find((m) => m.name === base.modelTag);
+      const cfg = (mainObj && isEmbedModel(mainObj))
+        ? { ...base, useLocalDir: false, modelTag: tag, embedTag: '' }
+        : { ...base, embedTag: tag };
+      loadServerForm(cfg);
+      await startServeWithLock(cfg);
+    };
+
+    // Rerank Playground controls
+    $('rerankModelSelect').onchange = () => renderPlaygroundBanners();
+    $('rerankSampleBtn').onclick = () => fillRerankSample();
+    $('rerankRunBtn').onclick = () => runRerankTest();
+    $('rerankQuickStartBtn').onclick = async () => {
+      const tag = $('rerankModelSelect').value;
+      const cfg = { ...readServerForm(), useLocalDir: false, modelTag: tag };
+      loadServerForm(cfg);
+      await startServeWithLock(cfg);
+    };
+
+    // Decision Playground controls
+    $('decModelSelect').onchange = () => renderPlaygroundBanners();
+    $('decTypeSelect').onchange = () => fillDecisionSample();
+    $('decSampleBtn').onclick = () => fillDecisionSample();
+    $('decRunBtn').onclick = () => runDecisionTest();
+    $('decCopyJsonBtn').onclick = () => state.decLastJson && copyText(JSON.stringify(state.decLastJson, null, 2));
+    $('decAttachImgBtn').onclick = async () => {
+      try {
+        const res = await rpc('pick_file', { title: t('pg.decAttachImg'), kind: 'image', includeBase64: true });
+        if (res.path && res.base64) {
+          state.decImages.push({
+            name: res.name,
+            mime: res.mime || 'image/png',
+            dataUrl: `data:${res.mime || 'image/png'};base64,${res.base64}`,
+          });
+          renderDecisionImages();
+        }
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('decQuickStartBtn').onclick = async () => {
+      const tag = $('decModelSelect').value;
+      const base = readServerForm();
+      const cfg = { ...base, decisionTag: tag };
+      loadServerForm(cfg);
+      await startServeWithLock(cfg);
+    };
 
     // Chat controls
     $('chatSysPromptToggle').onclick = () => $('chatSysPromptDrawer').classList.toggle('hidden');
