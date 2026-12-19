@@ -2,7 +2,8 @@
 """Lists the machines Test Windows HIPEP runs on, as its job matrix.
 
     hipep_machines.py [--tier pr] [--changed-models a,b] [--families a,b] [--models a,b]
-                      [--only stx-halo,npu-runners] [--github-output]
+                      [--only stx-halo,npu-runners] [--merge-queue | --queue-tested]
+                      [--github-output]
 
 .github/hipep-machines.json has one entry per kind of machine, each tested
 by a job of its own:
@@ -46,6 +47,20 @@ by a job of its own:
                    the shared runners the rest. false (the default): it runs
                    on every tier
 
+--merge-queue (a merge_group run): a standby kind runs only when no other kind
+runs or the change gives models new weights, not for a model larger than the
+others hold: the one STX Halo would hold the queue for hours, and the pull
+request's own run has tested there. The models that skips are named.
+--queue-tested (a push to main its merge_group run tested; Build and Test's
+changes job passes it unless CI_PUSH_RETEST is "true"): only the kinds that
+run left out (left_out_by_the_queue), usually none; the STX Halo for a model
+larger than the others hold (gpt-oss, step3.5), so main's tree is tested
+there before the nightly. The same when that run tested nothing, as main's
+copy of changes.py judged its change CI or NPU test code only (Build and
+Test's "Judge the NPU tests from main's copy", --queue-judge): the kinds the
+queue runs had nothing to test there that the pull request's own run did
+not, and the push cannot tell such a run from one that ran them. The two
+flags are for different events and exclusive.
 --tier is the run's tier; each machine in the matrix carries the tier its job
 runs, and the job's minutes (its timeout-minutes; MINUTES below).
 --changed-models, the change's (changes.py's hipep_models), goes to the
@@ -170,13 +185,17 @@ def tested_models(sizes: dict[str, tuple[str, float]], families: set, models: li
 
 
 def why_standby_runs(machine: dict, others: list[dict], changed: str,
-                     tested: list, sizes: dict[str, tuple[str, float]]) -> Optional[str]:
+                     tested: list, sizes: dict[str, tuple[str, float]],
+                     merge_queue: bool = False) -> Optional[str]:
     """Why a standby kind runs below the full tier, beside the other kinds
-    that run (others), or None when they test everything it would."""
+    that run (others), or None when they test everything it would. In the
+    merge queue a model too large for the others is no reason (--merge-queue)."""
     if not others:
         return "no other kind runs"
     if changed and machine["changed-models"]:
         return f"it tests the change's models ({changed})"
+    if merge_queue:
+        return None
     for model in tested:
         size = sizes.get(model, ("", 0.0))[1]
         if all(0 < m["max-model-gb"] < size for m in others):
@@ -185,10 +204,11 @@ def why_standby_runs(machine: dict, others: list[dict], changed: str,
 
 
 def standby(chosen: list[dict], tier: str, changed: str, families: set, models: list,
-            catalog_text: Optional[str]) -> tuple[list[dict], list[str]]:
+            catalog_text: Optional[str], merge_queue: bool = False) -> tuple[list[dict], list[str]]:
     """chosen less the standby kinds that need not run, and a line per
     standby kind on whether it runs. Every kind runs on the full tier, and
-    a standby one runs when the catalog cannot be read."""
+    a standby one runs when the catalog cannot be read. merge_queue: see
+    --merge-queue; the line then names the models no kind that runs holds."""
     if tier == "full":
         return chosen, []
     others = [m for m in chosen if not m["standby"]]
@@ -201,12 +221,41 @@ def standby(chosen: list[dict], tier: str, changed: str, families: set, models: 
         if not m["standby"]:
             keep.append(m)
             continue
-        why = (why_standby_runs(m, others, changed, tested, sizes) if catalog_text is not None
+        why = (why_standby_runs(m, others, changed, tested, sizes, merge_queue) if catalog_text is not None
                else f"{MODEL_LIST} unreadable")
-        notes.append(f"{m['id']} (standby): " + (f"runs, {why}" if why else "not needed"))
+        note = f"{m['id']} (standby): " + (f"runs, {why}" if why else "not needed")
+        if not why and merge_queue:
+            big = [f"{t} ({sizes[t][1]:.0f} GB)" for t in tested
+                   if t in sizes and all(0 < o["max-model-gb"] < sizes[t][1] for o in others)]
+            note = (f"{m['id']} (standby): not in the merge queue (no model it must test); "
+                    + (f"untested there: {', '.join(big)}" if big else "the others hold every model"))
+        notes.append(note)
         if why:
             keep.append(m)
     return keep, notes
+
+
+def left_out_by_the_queue(chosen: list[dict], tier: str, changed: str, families: set, models: list,
+                          catalog_text: Optional[str]) -> tuple[list[dict], str]:
+    """The kinds a push to main runs that its merge_group run left out
+    (--queue-tested), and a line saying so. The queue's run, on exactly the
+    pushed commit, chose with --merge-queue from the same change; every kind
+    it chose tested this tree already, so the push runs only the others: a
+    standby kind for a model larger than the others hold (gpt-oss, step3.5),
+    which the queue never runs for that reason. A queue run that tested
+    nothing (main's copy of changes.py judged its change CI or NPU test code
+    only, --queue-judge) counts the same: the kinds it would have chosen had
+    nothing to test there that the pull request's own run did not, so the
+    push still runs only the others, and the lines name what the queue
+    chooses, not what that run ran."""
+    push, _ = standby(chosen, tier, changed, families, models, catalog_text)
+    queue, _ = standby(chosen, tier, changed, families, models, catalog_text, merge_queue=True)
+    ran = {m["id"] for m in queue}
+    left = [m for m in push if m["id"] not in ran]
+    if left:
+        return left, (f"queue-tested push: {', '.join(m['id'] for m in left)} only, which the merge queue "
+                      f"leaves out (it chooses {', '.join(sorted(ran)) or 'none'})")
+    return left, "queue-tested push: no kind, the merge queue chooses every kind this push would"
 
 
 def tier_on(machine: dict, tier: str) -> str:
@@ -271,9 +320,17 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser.add_argument("--catalog", type=Path, default=REPO_ROOT / MODEL_LIST)
     parser.add_argument("--only", default="",
                         help='Comma-separated kinds to run instead of the enabled ones; "none" for none.')
+    parser.add_argument("--merge-queue", action="store_true",
+                        help="A merge_group run: a standby kind runs only when no other kind runs "
+                             "or the change gives models new weights.")
+    parser.add_argument("--queue-tested", action="store_true",
+                        help="A push to main its merge_group run tested: only the kinds that run "
+                             "left out (left_out_by_the_queue).")
     parser.add_argument("--github-output", action="store_true",
                         help="Also append the matrix to $GITHUB_OUTPUT.")
     args = parser.parse_args(argv)
+    if args.merge_queue and args.queue_tested:
+        parser.error("--merge-queue and --queue-tested are different events")
 
     try:
         machines = load(args.config.read_text(encoding="utf-8"))
@@ -290,13 +347,18 @@ def main(argv: Optional[list[str]] = None) -> int:
         catalog_text = None
     split = lambda v: [x.strip() for x in v.split(",") if x.strip()]  # noqa: E731
     families, models = set(split(args.families)), split(args.models)
-    chosen, notes = standby(chosen, args.tier, changed, families, models, catalog_text)
+    if args.queue_tested:
+        # The queue's run tested the change's models where they go, and warned for them.
+        chosen, note = left_out_by_the_queue(chosen, args.tier, changed, families, models, catalog_text)
+        notes = [note]
+    else:
+        chosen, notes = standby(chosen, args.tier, changed, families, models, catalog_text, args.merge_queue)
     for note in notes:
         print(note)
-    if changed and not chosen:
+    if changed and not chosen and not args.queue_tested:
         print(f"::warning::no HIPEP machine runs, so nothing tests the oga-hipep models this "
               f"change gives new weights: {changed}")
-    elif changed and not any(m["changed-models"] for m in chosen):
+    elif changed and not args.queue_tested and not any(m["changed-models"] for m in chosen):
         print(f"::warning::no HIPEP machine that runs tests changed models, so "
               f"{', '.join(m['id'] for m in chosen)} test{'s' if len(chosen) == 1 else ''} "
               f"them, bar those larger than its max-model-gb: {changed}")

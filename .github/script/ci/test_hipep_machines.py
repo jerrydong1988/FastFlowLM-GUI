@@ -160,6 +160,59 @@ class Standby(unittest.TestCase):
         # A dispatch naming only small models leaves it out, whatever the families.
         self.assertEqual(self.ids(families=["gpt-oss"], models=["gemma3-oga-hipep:4b"]), ["npu-runners"])
 
+    def test_the_merge_queue_runs_it_only_for_new_weights_or_alone(self):
+        """--merge-queue: a model larger than the others hold is no reason
+        (the pull request's run tested it there), and the note names it; new
+        weights, or no other kind running, still are; an enabled:false kind
+        stays out (the flag does not go through --only)."""
+        def run(**kw):
+            chosen, _ = hipep_machines.pick(self.MACHINES, kw.get("only", ""))
+            return hipep_machines.standby(chosen, "pr", kw.get("changed", ""), set(kw.get("families", ())),
+                                          list(kw.get("models", ())), CATALOG, merge_queue=True)
+        kept, notes = run(families=["gpt-oss"])
+        self.assertEqual([m["id"] for m in kept], ["npu-runners"])
+        self.assertTrue(any("not in the merge queue" in n and "gpt-oss" in n for n in notes), notes)
+        kept, _ = run(changed="gemma3-oga-hipep:4b")
+        self.assertEqual([m["id"] for m in kept], ["stx-halo", "npu-runners"])
+        kept, _ = run(only="stx-halo")
+        self.assertEqual([m["id"] for m in kept], ["stx-halo"])
+        # The full tier is unchanged.
+        chosen, _ = hipep_machines.pick(self.MACHINES, "")
+        kept, _ = hipep_machines.standby(chosen, "full", "", {"gpt-oss"}, [], CATALOG, merge_queue=True)
+        self.assertEqual([m["id"] for m in kept], ["stx-halo", "npu-runners"])
+        # A disabled kind stays out of the merge queue too.
+        machines = hipep_machines.load(config(machine("stx-halo", "stx-halo", standby=True),
+                                              {**NPU_RUNNERS, "enabled": False}))
+        chosen, _ = hipep_machines.pick(machines, "")
+        kept, _ = hipep_machines.standby(chosen, "pr", "", {"gpt-oss"}, [], CATALOG, merge_queue=True)
+        self.assertEqual([m["id"] for m in kept], ["stx-halo"])
+
+    def test_a_queue_tested_push_runs_only_what_the_queue_left_out(self):
+        """--queue-tested: the kinds a push runs that its merge_group run
+        (--merge-queue, same change) did not; that run tested the rest on
+        this exact tree, or main's copy judged there that the change needs
+        no NPU test (the push cannot tell the two apart, and need not: it
+        runs the same kinds either way). The lines name what the queue
+        chooses, which is true of both."""
+        def left(**kw):
+            chosen, _ = hipep_machines.pick(self.MACHINES, kw.get("only", ""))
+            kept, note = hipep_machines.left_out_by_the_queue(
+                chosen, kw.get("tier", "pr"), kw.get("changed", ""), set(kw.get("families", ())),
+                list(kw.get("models", ())), CATALOG)
+            return [m["id"] for m in kept], note
+        # A model too large for the shared runners: the queue left the Halo out.
+        ids, note = left(families=["gpt-oss"])
+        self.assertEqual(ids, ["stx-halo"])
+        self.assertIn("stx-halo only, which the merge queue leaves out (it chooses npu-runners)", note)
+        self.assertEqual(left(models=["qwen3.5-oga-hipep:122b-a10b"])[0], ["stx-halo"])
+        # Everything else the queue ran: nothing left.
+        for kw in ({}, {"families": ["gemma3", "qwen3.5"]}, {"changed": "gemma3-oga-hipep:4b"},
+                   {"tier": "full", "families": ["gpt-oss"]}, {"only": "stx-halo", "families": ["gpt-oss"]}):
+            with self.subTest(**kw):
+                ids, note = left(**kw)
+                self.assertEqual(ids, [])
+                self.assertIn("no kind", note)
+
     def test_it_runs_when_no_other_kind_does(self):
         self.assertEqual(self.ids(only="stx-halo"), ["stx-halo"])
 
@@ -289,6 +342,24 @@ class Cli(unittest.TestCase):
             self.assertEqual([m["id"] for m in json.loads(lines[0].split("=", 1)[1])],
                              ["stx-halo", "npu-runners"])
             self.assertIn("gpt-oss-oga-hipep:120b (69 GB) is larger", out)
+
+    def test_queue_tested(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cat = Path(tmp) / "model_list.json"
+            cat.write_text(CATALOG, encoding="utf-8")
+            text = config(machine("stx-halo", "stx-halo", standby=True), NPU_RUNNERS)
+            code, out, lines = self.run_cli("--catalog", str(cat), "--families", "gpt-oss", "--queue-tested",
+                                            text=text)
+            self.assertEqual(code, 0)
+            self.assertEqual([m["id"] for m in json.loads(lines[0].split("=", 1)[1])], ["stx-halo"])
+            # New weights: the queue ran the Halo for them; the push runs nothing and warns of nothing.
+            code, out, lines = self.run_cli("--catalog", str(cat), "--changed-models", "gemma3-oga-hipep:4b",
+                                            "--queue-tested", text=text)
+            self.assertEqual((code, lines), (0, ["machines=[]"]))
+            self.assertNotIn("::warning::", out)
+            self.assertIn("queue-tested push: no kind", out)
+            code, out, _ = self.run_cli("--merge-queue", "--queue-tested", text=text)
+            self.assertEqual(code, 2)
 
     def test_none_writes_an_empty_matrix(self):
         code, _, lines = self.run_cli("--only", "none", text=config(machine("stx-halo", "stx-halo")))

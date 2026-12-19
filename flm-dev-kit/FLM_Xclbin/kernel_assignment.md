@@ -67,6 +67,7 @@ the toolchain CI uses, or after `source setup.sh` with a local toolchain. The ke
 - [Qwen3.8 MTP](#qwen38-mtp)
 - [Hy-Memory](#hy-memory)
 - [MiniCPM5](#minicpm5)
+- [Flint](#flint)
 - [Qwen4](#qwen4)
 - [MiniCPM-V](#minicpm-v)
 - [GPT-OSS](#gpt-oss)
@@ -329,9 +330,17 @@ engine only; HRX runs `qwen3.5-dflash2:4b` as plain decode.
 | `GateDeltaNet_prefill.xclbin` | `xclbins-Qwen3_5_gate_delta_net_prefill_hostDeltaNetPrefill` | Peano |
 | `layer.xclbin` | `xclbins-Qwen3_5_qwen3_5_decoding_QWEN3_5_9B` | Peano |
 | `lm_head.xclbin` | `xclbins-Qwen3_5_lm_head_npu_bin_QWEN3_5_9B` | Peano |
+| `lm_head_q4k.xclbin` | `xclbins-Qwen3_5_lm_head_npu_bin_QWEN3_5_9B_Q4K` | Peano |
 | `mm.xclbin` | `xclbins-dequant_mm_512x512x512` | Peano |
+| `qwen3_5_verify.switches` | `xclbins-Qwen3_5_verify_switches_9b` | Peano |
+| `verify.xclbin` | `xclbins-Qwen3_5_verify_switches_9b` | Peano |
 | `vision_attn.xclbin` | `xclbins-VisionAttention_hostAttention_whoel_array_QWEN3_5_9B-VISION-ATTENTION` | Peano |
 | `vision_mm.xclbin` | `xclbins-MM_host7_mt_variant_bias_QWEN3_5_9B-VISION-MM` | Peano |
+
+As for the 4B, decode reads the lm_head re-quantized to q4_k at load (`lm_head_q4k.xclbin`; `QWEN35_LMHEAD_Q8=1` keeps
+`lm_head.xclbin`), and speculative decoding (`qwen3.5-dflash2:9b`, which uses this folder) adds `verify.xclbin` with
+`qwen3_5_verify.switches`: the 4B's verify apps built for the 9B (`Qwen3_5/verify_switches_9b` builds both; the
+drafter's attention head dim is 128). The XRT engine only; HRX runs `qwen3.5-dflash2:9b` as plain decode.
 
 #### Qwen3.5-Omni
 
@@ -351,6 +360,22 @@ use. `—` means CI has no build target for that kernel yet; FastFlowLM ships a 
 | `vision_attn.xclbin` | `xclbins-VisionAttention_hostAttention_whoel_array_QWEN3_5_OMNI-VISION-ATTENTION` | Peano |
 | `vision_mm.xclbin` | `xclbins-MM_host7_mt_variant_bias_QWEN3_5-OMNI-VISION-MM` | Peano |
 | `window_attention.xclbin` | `xclbins-VisionAttention_hostWindowAttention_while_array_QWEN3_5-OMNI-VISION-WINDOW` | Peano |
+
+### Sweep Next-Edit
+
+#### `sweep-next-edit:1.5b` → `Sweep-Next-Edit-1.5B-NPU2`
+
+Prefill runs its matmuls on `mm_bfp16.xclbin` (`MiniCPM_V_BF16/bfp16_mm`) and its attention on `attn.xclbin`
+(`generic_prefill_attention/attention_DH_128_GQA_1_3`); both come from `Sweep_Next_Edit/prefill_switches`, which
+also packs `sne_prefill.switches`, the control-packet switches that run the attention in the GEMM's hardware
+context (see `Sweep_Next_Edit/prefill_switches/README.md`).
+
+| Kernels | Artifacts | Compiler |
+|---|---|---|
+| `attn.xclbin` | `xclbins-Sweep_Next_Edit_prefill_switches` | Peano |
+| `layer.xclbin` | `xclbins-Sweep_Next_Edit_decoding_SWEEP_NEXT_EDIT_1_5B` | Peano |
+| `mm_bfp16.xclbin` | `xclbins-Sweep_Next_Edit_prefill_switches` | Peano |
+| `sne_prefill.switches` | `xclbins-Sweep_Next_Edit_prefill_switches` | Peano |
 
 ### Gemma
 
@@ -569,6 +594,26 @@ the sliding-window CU, so the array is never reconfigured mid-layer.
 | `dequant_mm.xclbin` | `xclbins-Gemma4_12B_QAT_dequant_mm` | Peano |
 | `audio_image_mm.xclbin` | `xclbins-Gemma4_12B_QAT_audio_image_mm` | Peano |
 
+#### `gemma4-it:26b-a4b` → `Gemma4-26B-A4B-IT-NPU2`
+
+Gemma-4-26B-A4B-it (engine `gemma4_moe_npu`): 30 layers, 128 experts top-8 beside a dense GELU MLP, Q4_K weights.
+`layer.xclbin` holds one app per layer kind (sliding / global) and the runlist that decodes all 30 layers in one call.
+`gemma4_moe_decode.switches` lets lm_head run in the layer hardware context (see
+`Gemma4_26B_A4B/decode_switches/README.md`); `GEMMA4_MOE_DECODE_NO_SWITCH=1` turns it off.
+`prefill_overlay.xclbin` runs the whole batched prefill: dequant_mm (Q4_K -> bfp16) and both layer kinds' attention (sliding dh 256, global dh 512) as ops of one xclbin, switched in ~0.1 ms instead of a hw context switch.
+The image encoder (27 layers, hidden 1152, head dim 72) reuses the Gemma4 E4B vision matmuls and the Qwen3.6-35B-A3B
+vision attention (the same head dim).
+
+| Kernels | Artifacts | Compiler |
+|---|---|---|
+| `gemma4_moe_decode.switches` | `xclbins-Gemma4_26B_A4B_decode_switches` | Peano |
+| `layer.xclbin` | `xclbins-Gemma4_26B_A4B_moe_decoding` | Peano |
+| `lm_head.xclbin` | `xclbins-Gemma4_26B_A4B_lm_head_npu_bin` | Peano |
+| `prefill_overlay.xclbin` | `xclbins-Gemma4_26B_A4B_prefill_overlay` | Peano |
+| `vision_mm.xclbin` | `xclbins-MM_host7_mt_variant_bias_GEMMA4-VISION-MM` | Peano |
+| `vision_mm_high_precision.xclbin` | `xclbins-MM_host7_mt_variant_bias_GEMMA4-VISION-MM-HIGH` | Peano |
+| `vision_attn.xclbin` | `xclbins-VisionAttention_hostAttention_whoel_array_QWEN3_6_35B-VISION-ATTENTION` | Peano |
+
 ### MedGemma
 
 #### `medgemma:4b` → `Medgemma-4B-NPU2`
@@ -682,6 +727,24 @@ reading the decode weight buffers.
 | `moe_layer.xclbin` | `xclbins-MiniCPM5_moe_decoding` | Peano |
 | `lm_head.xclbin` | `xclbins-MiniCPM5_lm_head_npu_bin` | Peano |
 | `prefill_overlay.xclbin` | `xclbins-MiniCPM5_prefill_overlay` | Peano |
+
+### Flint
+
+#### `flint1.1:40b-a2.5b` → `Flint-v1.1-NPU2`
+
+RecursiveSI Flint 1.1 (40B-A2.5B MoE, 49 layers). Layers 0 and 1 are dense (6,144 wide) and run on
+their own xclbin; one MoE xclbin serves the other 47 (256 experts of 512, top 6, sigmoid router, a
+1,024-wide shared expert). Attention has learned sinks, per-head QK norms, a 513-token sliding window
+on most layers and no RoPE on the full-attention ones. Batched prefill has its own overlay: a bfp16
+dequant_mm with a run-time row count and a fused GLU beside the prefill attention (sinks, sliding
+window), reading the decode weight buffers.
+
+| Kernels | Artifacts | Compiler |
+|---|---|---|
+| `dense_layer.xclbin` | `xclbins-Flint_dense_decoding` | Peano |
+| `moe_layer.xclbin` | `xclbins-Flint_moe_decoding` | Peano |
+| `lm_head.xclbin` | `xclbins-Flint_lm_head_npu_bin` | Peano |
+| `prefill_overlay.xclbin` | `xclbins-Flint_prefill_overlay` | Peano |
 
 ### Qwen4
 
@@ -1038,6 +1101,20 @@ it when it is in the folder and preemption is off; `D1_NO_SWITCH=1` turns it off
 |---|---|---|
 | `layer.xclbin` | `xclbins-Hy_MT2_1.8B_decoding` | Peano |
 | `prefill_overlay.xclbin` | `xclbins-Hy_MT2_1.8B_prefill_overlay` | Peano |
+
+### Bonsai
+
+#### `bonsai:8b` → `Bonsai-8B-NPU2`
+
+| Kernels | Artifacts | Compiler |
+|---|---|---|
+| `layer.xclbin` | `xclbins-Bonsai_decoding` | Peano |
+| `prefill_attn.xclbin` | `xclbins-Bonsai_prefill_attn` | Peano |
+| `prefill_mm.xclbin` | `xclbins-Bonsai_prefill_mm` | Peano |
+| `prefill_overlay.xclbin` | `xclbins-Bonsai_prefill_overlay` | Peano |
+
+`prefill_overlay.xclbin` runs the prefill matmuls and attention in one hardware context; `prefill_mm.xclbin` and `prefill_attn.xclbin`
+are the fallback when the overlay cannot load (or with `BONSAI_PREFILL_OVERLAY=0`).
 
 ### Confucius4-R2T2 (Qwen3-ASR)
 

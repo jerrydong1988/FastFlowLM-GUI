@@ -17,7 +17,7 @@ import time
 
 from .harness import FAIL, PASS, SENSITIVITIES, SKIP, WARN, Context, Result, configure_stdout
 from .model_cache import ModelCache
-from .plan import GPU_BACKENDS, TIERS, Plan, load_catalog
+from .plan import GPU_BACKENDS, PANELS, TIERS, Plan, load_catalog
 from .suites import SUITES, ORDER
 
 # Per model. A GPU backend's models are large (qwen3.5-oga-hipep:9b is 7.5 GB)
@@ -53,13 +53,15 @@ def parse_args(argv=None) -> argparse.Namespace:
                         help=f"Comma-separated subset of: {', '.join(ORDER)} (default: all).")
     parser.add_argument("--part", choices=("", *PARTS), default="",
                         help="Run one part of --suites, beside a job that runs the other: chat "
-                             "(the chat suite alone) or rest (every suite but chat).")
+                             "(the chat suite, and with --panel and api selected also "
+                             + ", ".join(CHAT_PANEL_EXTRA) + ") or rest (every other suite).")
     parser.add_argument("--families", default="",
                         help="Comma-separated model families the change touches; "
                              "the pr tier tests every model in them, or with --backend "
                              "one of each that it tests only when touched.")
     parser.add_argument("--asr-full", action="store_true",
-                        help="Run the whole ASR evaluation set even on the pr tier.")
+                        help="Run the whole ASR evaluation set even on the pr tier, and with "
+                             "--panel server or http asr chat-audio on plan.py's ASR_CHAT_SPEECH too.")
     parser.add_argument("--sensitive", type=sensitivities, default=(),
                         help="Comma-separated sensitivities (os, runtime) whose cases the pr "
                              "tier runs whatever their tier: os on the Windows XRT job, "
@@ -93,19 +95,31 @@ def parse_args(argv=None) -> argparse.Namespace:
                              "(changes.py api_modules): on the pr tier the api suite runs "
                              "every case of theirs but the manual ones, whatever its tier.")
     parser.add_argument("--one-model-families", default="",
-                        help="Comma-separated families the change touches through their frontend "
-                             "alone (changes.py one_model_families): the pr tier tests one model of "
-                             "each (PR_CHAT's pick, else the smallest), not every one; a family also "
-                             "in --families, or a draft family (plan.py API_EVERY_TOUCHED_MODEL), "
-                             "is tested in full.")
+                        help="Comma-separated families the change reaches only through code every "
+                             "model of them runs, their frontend or engine (changes.py "
+                             "one_model_families): the pr tier tests one model of each (PR_CHAT's "
+                             "pick, else the smallest), not every one; a family also in --families, "
+                             "or a draft family (plan.py API_EVERY_TOUCHED_MODEL), is tested in "
+                             "full, and one a --kernel-models pick stands for through that pick.")
+    parser.add_argument("--kernel-models", default="",
+                        help="Comma-separated models the change's kernels run on (changes.py "
+                             "kernel_models, devkit_stage.py kernel-models: for each changed kernel "
+                             "output, the smallest model that loads it): the pr tier requires each as "
+                             "it is, as --required-models, in place of its family's "
+                             "--one-model-families model; one of a family in --families, or of a "
+                             "draft family, is tested in full instead. Another tier, --models or "
+                             "--backend requires every one.")
     parser.add_argument("--families-only", action="store_true",
                         help="On the pr tier, test the touched families (--families, "
-                             "--one-model-families) and the required models alone: not one model "
-                             "of every family, nor the api suite's fixed models (changes.py "
-                             "families_only).")
-    parser.add_argument("--panel", choices=("", "server", "http"), default="",
+                             "--one-model-families) and the required models (the --kernel-models "
+                             "among them) alone: not one model of every family, nor the api "
+                             "suite's fixed models (changes.py families_only).")
+    parser.add_argument("--panel", choices=("", *PANELS), default="",
                         help="On the pr tier, the chat suite runs this panel's models (plan.py PANELS) "
-                             "instead of one model of every family (changes.py panel).")
+                             "instead of one model of every family (changes.py panel). model, the "
+                             "stand-in for a model change's shared code, also runs its model in api and "
+                             "prefix_cache on both OSes in place of their fixed models, and no other "
+                             "suite's fixed models, as --families-only.")
     parser.add_argument("--required-models", default="",
                         help="Comma-separated model ids the change adds (with --backend: "
                              "gives new weights). Every tier tests them, they are downloaded "
@@ -165,18 +179,50 @@ def pull_budget(args: argparse.Namespace) -> float | None:
 
 
 # --part: a job that runs one part of the selected suites beside another job
-# that runs the other (each portable test job in build-and-test.yml, whose
-# chat suite alone takes about half its time). chat: the chat suite; rest:
-# every suite but chat.
-PARTS = {"chat": {"chat"}, "rest": None}
+# that runs the other (each portable test job in build-and-test.yml). chat:
+# the chat suite; rest: every other suite. On the whole tier (a push, the
+# nightly, a pull request or merge queue entry without a panel) the chat
+# suite is about half of each job's time, so that split is even. On a pull
+# request (or its merge queue entry) whose chat suite runs a panel
+# (--panel: four small models, about 40 s) it is not: with api in rest,
+# Test Windows XRT's rest took 11.9 min and its chat part 1.9 (20 pull
+# requests' medians: api 328 s, asr 194, chat 42). Then the chat part also
+# takes CHAT_PANEL_EXTRA, the per-model suites that need no server of the
+# panel's, so the two take about as long. The stand-in panel (--panel model,
+# a model change's shared code) splits the same way: its chat part runs the
+# stand-in, the touched families and the new models in chat, and whatever
+# models the per-model suites still have (those of the touched families and
+# the new models alone: the stand-in leaves their fixed lists out), while
+# rest runs api (the stand-in, the touched families' picks, the new models)
+# and prefix_cache (the stand-in and the new models), and neither part loads
+# a model the server panel's would not (plan.py PANELS, test_plan.py).
+# The HRX jobs run no api and keep the plain split. build-and-test.yml's
+# PART_RUNS repeats this (test_merge_queue.py checks they agree).
+PARTS = ("chat", "rest")
+CHAT_PANEL_EXTRA = ("asr", "embedding", "rerank", "decision")
 
 
-def part_suites(names: list[str], part: str) -> list[str]:
+def chat_part(names: list[str], panel: str = "") -> set[str]:
+    """The suites the chat part takes, given every selected suite (names)."""
+    if panel and "api" in names:
+        return {"chat", *CHAT_PANEL_EXTRA}
+    return {"chat"}
+
+
+def parts_panel(args) -> str:
+    """The panel the part split goes by: --panel only where Plan honours it
+    (the NPU pr tier, no --backend, no --models), so a hand run with --tier
+    full and --panel keeps the plain split, as its chat suite runs no panel."""
+    return args.panel if args.tier == "pr" and not args.backend and not args.models else ""
+
+
+def part_suites(names: list[str], part: str, panel: str = "") -> list[str]:
     """The suites of names this part runs (all of them without a part)."""
+    chat = chat_part(names, panel)
     if part == "chat":
-        return [n for n in names if n in PARTS["chat"]]
+        return [n for n in names if n in chat]
     if part == "rest":
-        return [n for n in names if n not in PARTS["chat"]]
+        return [n for n in names if n not in chat]
     return list(names)
 
 
@@ -234,7 +280,7 @@ def main(argv=None) -> int:
     if unknown:
         print(f"unknown suite(s): {', '.join(unknown)}; known: {', '.join(ORDER)}")
         return 2
-    selected, names = names, part_suites(names, args.part)
+    selected, names = names, part_suites(names, args.part, parts_panel(args))
 
     version = subprocess.run([args.flm_bin, "version"], capture_output=True, text=True)
     print(version.stdout.strip() or version.stderr.strip())
@@ -253,9 +299,11 @@ def main(argv=None) -> int:
     one_model = [f.strip() for f in args.one_model_families.split(",") if f.strip()]
     only = [m.strip() for m in args.models.split(",") if m.strip()] or None
     required = [m.strip() for m in args.required_models.split(",") if m.strip()]
+    kernel = [m.strip() for m in args.kernel_models.split(",") if m.strip()]
     plan = Plan(catalog, args.tier, families, only_models=only, backend=args.backend,
                 required=required, host_os="windows" if os.name == "nt" else "linux",
-                families_only=args.families_only, panel=args.panel, one_model_families=one_model)
+                families_only=args.families_only, panel=args.panel, one_model_families=one_model,
+                asr_full=args.asr_full, kernel_models=kernel)
     ctx = Context(flm_bin=args.flm_bin, label=args.label, tier=args.tier, plan=plan,
                   out_dir=args.output_dir, request_timeout=args.request_timeout,
                   port=args.port, verbose=args.verbose,
@@ -275,6 +323,8 @@ def main(argv=None) -> int:
                                            if plan.families else "")
           + (f", one model of: {', '.join(sorted(plan.one_model_families))}"
              if plan.one_model_families else "")
+          + (f", kernel picks: {', '.join(plan.kernel_picks) or 'none'} (of {len(kernel)} kernel models)"
+             if kernel else "")
           + (f", sensitive: {', '.join(args.sensitive)}" if args.sensitive else "")
           + (", merge queue live" if args.mq_live == "true" else "")
           + (", touched families only" if plan.families_only else "")
@@ -283,6 +333,9 @@ def main(argv=None) -> int:
           + (f", core cases only: {', '.join(sorted(ctx.core_only_models))}" if ctx.core_only_models else "")
           + (", case tiers off" if args.case_tiers == "off" else "")
           + (f", API modules in full: {', '.join(ctx.api_modules)}" if ctx.api_modules else "")
+          + (f", broad change: api capped on {len(plan.api_capped())} picks"
+             if "api" in names and args.case_tiers != "off"
+             and os.environ.get("FLM_CASE_TIERS", "on") != "off" and plan.api_capped() else "")
           + (f", backend: {args.backend}" if args.backend else "")
           + (f", new models: {', '.join(required)}" if required else ""))
     if plan.families_only and catalog and not plan.planned(names):
@@ -337,13 +390,15 @@ def main(argv=None) -> int:
                                       f"not pulled: verified {when}, and neither its pins nor "
                                       f"its files changed since", data={"cached": True}))
                 missing = [m for m in missing if m not in verified]
-            # The models the change adds first, with no budget: a large new
-            # model must not go untested because it is new to the runner.
+            # The models the change requires (those it adds, its kernel picks)
+            # first, with no budget: a large new model must not go untested
+            # because it is new to the runner, nor changed kernels because
+            # their pick is.
             new = [m for m in missing if m in plan.required]
             missing = [m for m in missing if m not in plan.required]
             if new:
                 limit = args.required_pull_budget * 60
-                print(f"\n== setup: download the models this change adds "
+                print(f"\n== setup: download the models this change requires "
                       f"({args.required_pull_budget:g} min for all): {', '.join(new)}", flush=True)
                 started_pull = time.monotonic()
                 ctx.pull(new, limit, limit, required=True)

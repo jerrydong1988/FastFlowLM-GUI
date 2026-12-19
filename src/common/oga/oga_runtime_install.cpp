@@ -56,6 +56,11 @@ const HipEpRuntimeRelease& BuiltInRelease() {
         369553542ULL,
         "575d5c092e71a257179344362c170bb20a0004d1ef94b14bda70e9677845002b",
         FileVersion{0, 5, 4, 0},
+        std::nullopt,
+        // hip-ep v0.5.6 (hipgpu.dll 0.5.6.0) crashes in OgaGenerator_SetInputs on a prompt with two
+        // images and changes greedy output, among other regressions (#1586 to #1589), so automatic
+        // discovery passes over it while an older package qualifies.
+        {FileVersion{0, 5, 6, 0}},
     };
     return release;
 }
@@ -311,11 +316,27 @@ UniqueHandle AcquireLock(const ManagedPaths& paths, const Hooks& hooks) {
     }
 }
 
+bool SameVersion(FileVersion a, FileVersion b) { return AtLeast(a, b) && AtLeast(b, a); }
+
+/// \brief whether discovery passes over `package`: its hip-ep is one of `skipped`, and
+///        `minimum_ep_version` (a model's minimum among them) does not ask for that version or later
+bool Skipped(const Package& package, std::optional<FileVersion> minimum_ep_version,
+             const std::vector<FileVersion>& skipped) {
+    if (!package.ep_version) return false;
+    for (const FileVersion version : skipped) {
+        if (!SameVersion(*package.ep_version, version)) continue;
+        if (!minimum_ep_version || !AtLeast(*minimum_ep_version, version)) return true;
+    }
+    return false;
+}
+
 std::optional<Package> FirstUsablePackage(const PackageSearch& search,
-                                          std::optional<FileVersion> minimum_ep_version) {
+                                          std::optional<FileVersion> minimum_ep_version,
+                                          const std::vector<FileVersion>& skipped = {}) {
     for (const PackageCandidate& candidate : search.candidates) {
         auto inspected = InspectPackage(candidate, minimum_ep_version);
-        if (auto* package = std::get_if<Package>(&inspected)) return *package;
+        auto* package = std::get_if<Package>(&inspected);
+        if (package && !Skipped(*package, minimum_ep_version, skipped)) return *package;
     }
     return std::nullopt;
 }
@@ -458,7 +479,10 @@ Package InstallManagedPackage(const PackageEnvironment& environment, const Hooks
     EnsureNotReparseIfExists(std::filesystem::path(paths.archive_path.native() + L".part"), "installer archive part");
     UniqueHandle lock = AcquireLock(paths, hooks);
 
-    if (auto package = FirstUsablePackage(SearchPackages(environment), hooks.release.minimum_ep_version)) return *package;
+    if (auto package = FirstUsablePackage(SearchPackages(environment), hooks.release.minimum_ep_version,
+                                          hooks.release.skipped_ep_versions)) {
+        return *package;
+    }
 
     PrepareExistingTarget(paths, hooks);
     EnsureSpaceBudget(paths, hooks);
@@ -657,7 +681,10 @@ Package EnsureHipEpPackageForTest(const PackageEnvironment& environment, const H
     if (!search.candidates.empty() && search.candidates.front().source == "HIPEP_PKG_ROOT") {
         return FindPackage(search.candidates, search.notes, model_minimum);
     }
-    if (auto package = FirstUsablePackage(search, hooks.release.minimum_ep_version)) return *package;
+    if (auto package = FirstUsablePackage(search, hooks.release.minimum_ep_version,
+                                          hooks.release.skipped_ep_versions)) {
+        return *package;
+    }
     try {
         const FileVersion fallback_minimum = model_minimum && AtLeast(*model_minimum, kLegacyHipEpVersion)
             ? *model_minimum : kLegacyHipEpVersion;
@@ -672,6 +699,11 @@ Package EnsureHipEpPackageForTest(const PackageEnvironment& environment, const H
         }
         throw std::runtime_error(message);
     }
+}
+
+std::string BuiltInHipEpVersion() {
+    const HipEpRuntimeRelease& release = BuiltInRelease();
+    return release.minimum_ep_version ? VersionText(*release.minimum_ep_version) : release.version;
 }
 
 Package EnsureHipEpPackage(const PackageEnvironment& environment, std::optional<FileVersion> model_minimum) {

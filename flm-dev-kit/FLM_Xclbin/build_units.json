@@ -1,6 +1,30 @@
 {
   "_doc": "Every FLM_Xclbin build unit (a directory owning a Makefile, path relative to FLM_Xclbin/) -> model_types: the MODEL_TYPE values it is built for, one build each (make bitstream MODEL_TYPE=<t>; [] = built once, no MODEL_TYPE); artifacts: the CI artifact names those builds produce, xclbins-<unit with / as _>[_<MODEL_TYPE>], the names kernel_assignment.json refers to. Checked by .github/script/ci/devkit_check.py.",
   "units": {
+    "Bonsai/decoding": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Bonsai_decoding"
+      ]
+    },
+    "Bonsai/prefill_attn": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Bonsai_prefill_attn"
+      ]
+    },
+    "Bonsai/prefill_mm": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Bonsai_prefill_mm"
+      ]
+    },
+    "Bonsai/prefill_overlay": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Bonsai_prefill_overlay"
+      ]
+    },
     "Dequant_Q4_0_w128x512": {
       "model_types": [],
       "artifacts": [
@@ -103,6 +127,30 @@
       ],
       "artifacts": [
         "xclbins-Embedding_Gemma2_mm_eg2_TEXT_W16_GEGLU"
+      ]
+    },
+    "Flint/dense_decoding": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Flint_dense_decoding"
+      ]
+    },
+    "Flint/lm_head_npu_bin": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Flint_lm_head_npu_bin"
+      ]
+    },
+    "Flint/moe_decoding": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Flint_moe_decoding"
+      ]
+    },
+    "Flint/prefill_overlay": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Flint_prefill_overlay"
       ]
     },
     "GPTOSS/gpt_dequant_mxfp4_npu_bin": {
@@ -377,6 +425,30 @@
       "model_types": [],
       "artifacts": [
         "xclbins-Gemma4_12B_QAT_sliding_attention_decoding"
+      ]
+    },
+    "Gemma4_26B_A4B/decode_switches": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Gemma4_26B_A4B_decode_switches"
+      ]
+    },
+    "Gemma4_26B_A4B/lm_head_npu_bin": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Gemma4_26B_A4B_lm_head_npu_bin"
+      ]
+    },
+    "Gemma4_26B_A4B/moe_decoding": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Gemma4_26B_A4B_moe_decoding"
+      ]
+    },
+    "Gemma4_26B_A4B/prefill_overlay": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Gemma4_26B_A4B_prefill_overlay"
       ]
     },
     "Hy_MT2_1.8B/attention_prefill": {
@@ -839,14 +911,16 @@
         "QWEN3_5_2B",
         "QWEN3_5_4B",
         "QWEN3_5_4B_Q4K",
-        "QWEN3_5_9B"
+        "QWEN3_5_9B",
+        "QWEN3_5_9B_Q4K"
       ],
       "artifacts": [
         "xclbins-Qwen3_5_lm_head_npu_bin_QWEN3_5_0_8B",
         "xclbins-Qwen3_5_lm_head_npu_bin_QWEN3_5_2B",
         "xclbins-Qwen3_5_lm_head_npu_bin_QWEN3_5_4B",
         "xclbins-Qwen3_5_lm_head_npu_bin_QWEN3_5_4B_Q4K",
-        "xclbins-Qwen3_5_lm_head_npu_bin_QWEN3_5_9B"
+        "xclbins-Qwen3_5_lm_head_npu_bin_QWEN3_5_9B",
+        "xclbins-Qwen3_5_lm_head_npu_bin_QWEN3_5_9B_Q4K"
       ]
     },
     "Qwen3_5/prefill_switches": {
@@ -865,6 +939,12 @@
       "model_types": [],
       "artifacts": [
         "xclbins-Qwen3_5_verify_switches"
+      ]
+    },
+    "Qwen3_5/verify_switches_9b": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Qwen3_5_verify_switches_9b"
       ]
     },
     "Qwen3_5/vision_switches": {
@@ -1179,6 +1259,20 @@
       "artifacts": [
         "xclbins-VisionAttention_hostWindowAttention_while_array_QWEN2_5-VISION-WINDOW",
         "xclbins-VisionAttention_hostWindowAttention_while_array_QWEN3_5-OMNI-VISION-WINDOW"
+      ]
+    },
+    "Sweep_Next_Edit/decoding": {
+      "model_types": [
+        "SWEEP_NEXT_EDIT_1_5B"
+      ],
+      "artifacts": [
+        "xclbins-Sweep_Next_Edit_decoding_SWEEP_NEXT_EDIT_1_5B"
+      ]
+    },
+    "Sweep_Next_Edit/prefill_switches": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Sweep_Next_Edit_prefill_switches"
       ]
     },
     "Whisper/decoder_mv_dequant_mv": {

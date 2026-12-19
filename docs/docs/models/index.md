@@ -17,7 +17,7 @@ has_children: true
 
 - [LLaMA](llama/)
 - [DeepSeek](deepseek/)
-- [Qwen](qwen/) (`qwen4-lowmem:35b-a3b` and `qwen4-dflash2:35b-a3b` FLM v1.0.16 or later)
+- [Qwen](qwen/) (`qwen4-lowmem:35b-a3b` and `qwen4-dflash2:35b-a3b` FLM v1.0.16 or later; `qwen3.5-dflash2:9b` v1.0.17 or later)
 - [Gemma](gemma/)
 - [Gemma 4 MTP](gemma4-mtp/) (FLM v1.0.16 or later)
 - [MedGemma](medgemma/)
@@ -43,4 +43,8 @@ has_children: true
 - [Parakeet-TDT](parakeet-tdt-v2/) (FLM v1.0.17 or later)
 - [Qwen3-Reranker](qwen3-reranker/) (FLM v1.0.17 or later)
 - [EmbeddingGemma 2](embeddinggemma2/) (FLM v1.0.17 or later)
+- [Sweep Next-Edit](sweep-next-edit/) (FLM v1.0.17 or later)
 - [Inkling](inkling/) (FLM v1.0.14 or later; `inkling-2-dflash2:mini` v1.0.15 or later)
+- [Bonsai](bonsai/) (`bonsai:8b` FLM v1.0.17 or later)
+- [Flint](flint/) (FLM v1.0.17 or later)
+- [Ornith](ornith1.5/) (FLM v1.0.17 or later)

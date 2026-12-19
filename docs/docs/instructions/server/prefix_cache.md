@@ -37,7 +37,7 @@ The other supported models gain the same way. Measured on shorter prompts (about
 
 | | Prefix cache |
 |---|---|
-| Models | **Qwen:** `qwen3.5:0.8b` / `2b` / `4b` / `9b`, `qwen3.5-dflash2:4b`, `qwen3.6-moe:35b-a3b`, `qwen3:0.6b` / `1.7b` / `4b` / `8b`, `qwen3-it:4b`, `qwen3-tk:4b`, `qwen2.5-it:3b`, `qwen3vl-it:4b`, `qwen2.5vl-it:3b`, `qwen3.8-mtp:27b` and `qwen3.8-dflash2:27b` (the shared start only, see below)<br>**Llama and DeepSeek:** `llama3.2:1b` / `3b`, `llama3.1:8b`, `deepseek-r1:8b`, `deepseek-r1-0528:8b`<br>**Phi and Nanbeige:** `phi4-mini-it:4b`, `nanbeige4.1:3b`<br>**LFM:** `lfm2:1.2b`, `lfm2:2.6b`, `lfm2-trans:2.6b`, `lfm2.5-it:1.2b`, `lfm2.5-tk:1.2b`, `lfm3:1.7b`, `lfm3-dspark:1.7b`<br>**gpt-oss:** `gpt-oss:20b`, `gpt-oss-sg:20b`<br>**Gemma:** `gemma3:1b`, `gemma3:4b`, `medgemma:4b`, `medgemma1.5:4b`, `translategemma:4b`, `gemma4-it:e2b` / `e4b` / `12b`, `gemma4-mtp:e4b`, `nemotron3.5-bolt:e4b`<br>**MiniCPM:** `minicpm-v-4.7:1b`, `minicpm-v-4.7-moe:35b-a3b` |
+| Models | **Qwen:** `qwen3.5:0.8b` / `2b` / `4b` / `9b`, `qwen3.5-dflash2:4b` / `9b`, `qwen3.6-moe:35b-a3b`, `qwen3:0.6b` / `1.7b` / `4b` / `8b`, `qwen3-it:4b`, `qwen3-tk:4b`, `qwen2.5-it:3b`, `qwen3vl-it:4b`, `qwen2.5vl-it:3b`, `qwen3.8-mtp:27b` and `qwen3.8-dflash2:27b` (the shared start only, see below)<br>**Llama and DeepSeek:** `llama3.2:1b` / `3b`, `llama3.1:8b`, `deepseek-r1:8b`, `deepseek-r1-0528:8b`<br>**Phi and Nanbeige:** `phi4-mini-it:4b`, `nanbeige4.1:3b`<br>**LFM:** `lfm2:1.2b`, `lfm2:2.6b`, `lfm2-trans:2.6b`, `lfm2.5-it:1.2b`, `lfm2.5-tk:1.2b`, `lfm3:1.7b`, `lfm3-dspark:1.7b`<br>**gpt-oss:** `gpt-oss:20b`, `gpt-oss-sg:20b`<br>**Gemma:** `gemma3:1b`, `gemma3:4b`, `medgemma:4b`, `medgemma1.5:4b`, `translategemma:4b`, `gemma4-it:e2b` / `e4b` / `12b`, `gemma4-mtp:e4b`, `nemotron3.5-bolt:e4b`<br>**MiniCPM:** `minicpm-v-4.7:1b`, `minicpm-v-4.7-moe:35b-a3b` |
 | Endpoint | `POST /v1/chat/completions` of `flm serve` (what Hermes, Open WebUI and most agents use), streaming or not |
 | Not covered | `flm run` (CLI mode) and the Ollama endpoints `/api/chat` and `/api/generate`, which keep the older single-checkpoint reuse. A request on an Ollama endpoint also empties the prefix cache, so a client that mixes both APIs loses its cached prompts. |
 
@@ -59,6 +59,8 @@ flm serve qwen3.5:4b --prefix-cache-mb 8192 --prefix-slots 16
 | `--prefix-slots N` | `8` (at most `32`) | How many saved prompts to keep. `0` turns the prefix cache off. |
 | `--prefix-min-gain N` | `128` | After a request, its prompt is saved only if it is at least `N` tokens longer than a saved prompt that already covers it; otherwise the next request resumes from the older one and re-reads the difference. `0` saves every prompt. See [Tuning `--prefix-min-gain`](#tuning---prefix-min-gain). |
 | `--prefix-min-boundary N` | `512` | The system prompt and tools get a saved copy of their own, which every request that starts with them resumes from, only when they are at least `N` tokens long. `0`: any length. See [Single requests that share a long text](#single-requests-that-share-a-long-text). |
+| `--kv-spill-dir PATH` | off | When the server unloads a model to load another one, write its saved prompts to this folder, and read them back when the model is loaded again. See [Switching models](#switching-models---kv-spill-dir). |
+| `--kv-spill-max-gb N` | `8` | The most disk space, in GB, that the files in `--kv-spill-dir` may take. |
 | `FLM_DISABLE_PREFIX_SLOTS=1` | off | Environment variable that also turns it off (useful to compare against a cold run). |
 
 When the first prompt is saved, the server logs what a prompt costs and the limits in force:
@@ -119,7 +121,7 @@ A saved prompt costs a fixed amount per model plus an amount per token:
 | Model | Per saved token | Fixed per saved prompt | One 15k-token conversation |
 |---|---|---|---|
 | `qwen3.5:0.8b` / `2b` | 12 KiB | 18 MiB | about 195 MiB |
-| `qwen3.5:4b` / `9b`, `qwen3.5-dflash2:4b` | 32 KiB | 49 MiB | about 511 MiB |
+| `qwen3.5:4b` / `9b`, `qwen3.5-dflash2:4b` / `9b` | 32 KiB | 49 MiB | about 511 MiB |
 | `qwen3.6-moe:35b-a3b` | 20 KiB | 61 MiB | about 350 MiB |
 
 The other models:
@@ -163,6 +165,42 @@ Measured with four unrelated 15k-token conversations taking turns and default op
 
 When a limit is reached, FLM drops the least useful saved prompt first: older replies of a conversation that has a newer one, then the least recently used reply, and only then a shared start that nothing depends on (a system-prompt copy, or a history shared by prompts which differ in their last message, see How it works below). A history is kept over every reply, so a workload with many different histories (edited messages, agents which branch) leaves fewer slots for replies; raise `--prefix-slots` (and `--prefix-cache-mb`) for it.
 
+### Switching models (`--kv-spill-dir`)
+
+The saved prompts live in the memory of the loaded model. When a request names another model, the server unloads the current one (with the default `--max-loaded-models 1`) and its saved prompts are lost, so an agent that switches between two models reads its whole system prompt again after every switch. With `--kv-spill-dir` the server writes them to a folder when it unloads the model, and reads them back when the model is loaded again. The folder is created if it does not exist.
+
+Linux:
+
+```shell
+flm serve qwen3:0.6b --kv-spill-dir /var/tmp/flm-kv --kv-spill-max-gb 16
+```
+
+Windows:
+
+```powershell
+flm serve qwen3:0.6b --kv-spill-dir C:\flm-kv --kv-spill-max-gb 16
+```
+
+The log calls the saved prompts *prompt snapshots*:
+
+```text
+[FLM]  KV spill: an unloaded model's prompt snapshots wait in /var/tmp/flm-kv (up to 16 GB)
+[FLM]  KV spill: wrote 2 prompt snapshots of qwen3:0.6b (998 MiB) in 409 ms
+[FLM]  KV spill: read back 2 prompt snapshots of qwen3:0.6b (998 MiB) in 689 ms
+```
+
+In a test with a 9,400-token system prompt and tools, switching between `qwen3:0.6b` and `qwen3.5:0.8b` on every request, the first token of each request after a switch came in 3.9 s instead of 10.2 s (`qwen3:0.6b`) and 2.3 s instead of 6.7 s (`qwen3.5:0.8b`), with the same replies.
+
+To check that it works, switch to another model and back, then send the next message of the same chat. The log shows `KV spill: read back ...` when the model loads, and the response's `usage.prompt_tokens_details.cached_tokens` is close to the length of the previous prompt instead of 0 (see [How to see that it works](#-how-to-see-that-it-works)).
+
+- **What is kept.** Every saved prompt of the unloaded model up to `--kv-spill-max-gb`: the shared starts (system prompt + tools) first, then the conversations, most recently used first; the ones that do not fit are left out and the log says how many. When the files of several models go over the budget, the oldest files are deleted first.
+- **Same model and settings only.** A file is read back only by the same model, from the same model files, with the same `--ctx-len` and the same FLM version. Otherwise it is ignored (the log says why) and the model starts with an empty cache, as without the option. A damaged snapshot is skipped and the others are still read back.
+- **Read once.** A file is deleted when it is read back; the next unload writes a new one.
+- **Kept only while the server runs.** The files go in a folder of their own (`flm-<process id>` inside `--kv-spill-dir`), which the server deletes when it stops. A folder left by a server that crashed is deleted by the next server started with the same `--kv-spill-dir`. Only the `.kvspill` files are deleted; anything else in the folder is left alone.
+- **Disk.** Writing and reading the files takes time in proportion to their size, so a fast local SSD is best. The files hold the model's state for your prompts, from which their text can partly be recovered: use a folder that only your user can read.
+- **Which models.** Every model listed in [Where it applies](#-where-it-applies), and any mix of them (each model has its own file). Models outside that list, and the `-oga-hipep` models (GPU), have no prefix cache, so there is nothing to write. A model whose engine cannot write its state (an older engine library) logs a warning when it is unloaded and starts with an empty cache when it comes back.
+- **Several models loaded.** A model is written to the folder only when the server unloads it. With `--max-loaded-models 2`, a model that stays loaded keeps its saved prompts in memory and nothing is written for it.
+
 ---
 
 ## 🔍 How to see that it works
@@ -185,7 +223,7 @@ The server log shows each decision:
 [FLM]  Prefix cache: dropping slot 134, the least recently used end snapshot (1097 tokens)
 ```
 
-Each `/v1/chat/completions` response also carries what the cache did for it in `usage.flm_prefix_cache` (an FLM extension that OpenAI clients ignore): `lookup` (`hit` or `miss`), the `slot` and `slot_type` it resumed from (`boundary` is a shared start, `end` a whole earlier prompt) and `matched_tokens`, or the `miss_reason`; the snapshots it `saved` and `dropped`, how full the cache is, and a `hint` when the cache could serve requests like it better.
+Each `/v1/chat/completions` response also carries what the cache did for it in `usage.flm_prefix_cache` (an FLM extension that OpenAI clients ignore): `lookup` (`hit` or `miss`), the `slot` and `slot_type` it resumed from (`boundary` is a shared start, `end` a whole earlier prompt) and `matched_tokens`, or the `miss_reason`; the snapshots it `saved` and `dropped`, how full the cache is, and a `hint` when the cache could serve requests like it better. Models that save the shared start only (`qwen3.8-mtp:27b`, `qwen3.8-dflash2:27b`) add `"end_snapshots": false`.
 
 ---
 
@@ -232,6 +270,7 @@ In the multi-agent runs the first sub-agent reads the shared system prompt and i
 |---|---|---|
 | `cached_tokens` is always `0` | The start of the prompt changes between requests, or the request went to an Ollama endpoint / `flm run` | Compare two requests' system prompt and tools; use `/v1/chat/completions` |
 | Every request logs `No saved prefix matches` after a few conversations | More conversations than `--prefix-slots` or `--prefix-cache-mb` allow | Raise `--prefix-slots` (up to 32) and `--prefix-cache-mb` |
+| After switching back to a model, its first request reads the whole prompt again | The saved prompts are dropped when a model is unloaded | Start the server with `--kv-spill-dir` (see [Switching models](#switching-models---kv-spill-dir)), or keep both models loaded with `--max-loaded-models 2` if one is on the GPU |
 | Single requests log `no snapshot is a prefix of the prompt (longest common prefix N tokens)`, or resume at the system prompt while sharing much more | The shared text is in the user message, or the system prompt is shorter than `--prefix-min-boundary` (512 tokens) | Move the shared text into the system message; or lower `--prefix-min-boundary`. See [Single requests that share a long text](#single-requests-that-share-a-long-text) |
 | `[WARNING] Prefix cache: a N-token prompt needs ...` | One prompt alone is bigger than `--prefix-cache-mb` | Raise `--prefix-cache-mb` |
 | Want to compare against no cache | | `flm serve <model> --prefix-slots 0` |

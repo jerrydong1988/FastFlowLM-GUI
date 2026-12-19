@@ -7,9 +7,12 @@ test instead of building its own.
     reuse_main.py --repository <owner/name> [--head HEAD] [--max-commits N]
                   [--github-output]
 
-Build and Test's changes job runs it on a pull request whose changed files
-no product package is built from (changes.py build "false": the npu_test
-harness, its suites, CI scripts no build uses, docs, ...), while the
+Build and Test's changes job runs main's copy of it (git archive
+origin/main, python3 -I, --repo the job's checkout), never the pull
+request's, on a pull request whose changed files no product package is
+built from as main's copy of changes.py judges them (changes.py
+--build-judge build "false": the npu_test harness, its suites, CI scripts
+no build uses, the code that decides the reuse, docs, ...), while the
 repository variable CI_REUSE_MAIN_PACKAGES is "on". The run tests
 refs/pull/<n>/merge: main as it is now plus the pull request. Main's
 packages stand in for its own only when the two would be the same bytes,
@@ -18,8 +21,11 @@ commit (main's, newest first, at most --max-commits of them) such that:
 
   - no file a package is built from changed between C and the merge commit
     (changes.binary_files on git diff C HEAD: the pull request's files and
-    whatever main gained since C). The walk stops at the first C that
-    fails this, since every older commit is behind that change too;
+    whatever main gained since C, judged as main's copy judges them: the
+    code that decides the reuse is none, nor is the CI no build runs,
+    build-and-test.yml one only when a job that builds a package changed).
+    The walk stops at the first C that fails this, since every older
+    commit is behind that change too;
   - a Build and Test run of this repository (not a fork's), on branch
     main, for a push or the schedule (the nightly, the weekly run), has
     head_sha C;
@@ -111,12 +117,12 @@ class Api:
                 time.sleep(pause)
         raise ReuseError(f"GitHub API {path}: no answer")
 
-    def _paged(self, path: str, key: str, params: dict, pages: int) -> list:
+    def _paged(self, path: str, key: str, params: dict, pages: int, per_page: int = 100) -> list:
         out = []
         for page in range(1, pages + 1):
-            items = self._get(path, {**params, "per_page": 100, "page": page}).get(key, [])
+            items = self._get(path, {**params, "per_page": per_page, "page": page}).get(key, [])
             out += items
-            if len(items) < 100:
+            if len(items) < per_page:
                 break
         return out
 
@@ -125,7 +131,9 @@ class Api:
         return self._paged(f"actions/workflows/{WORKFLOW}/runs", "workflow_runs", {"branch": "main"}, 2)
 
     def jobs(self, run_id: int) -> list:
-        return self._paged(f"actions/runs/{run_id}/jobs", "jobs", {"filter": "latest"}, 5)
+        # 30 a page: GitHub answers 502 to 100 of a large run's jobs
+        # (devkit_swap.py JOBS_PER_PAGE).
+        return self._paged(f"actions/runs/{run_id}/jobs", "jobs", {"filter": "latest"}, 20, per_page=30)
 
     def artifacts(self, run_id: int) -> list:
         return self._paged(f"actions/runs/{run_id}/artifacts", "artifacts", {}, 5)
@@ -149,11 +157,13 @@ def first_parents(repo: Path, head: str, count: int) -> Optional[list]:
 
 def build_inputs_since(repo: Path, commit: str, head: str) -> Optional[list]:
     """The files a package is built from that changed between commit and
-    head; None when git cannot tell."""
+    head, as main's copy judges them (this script runs as main's copy);
+    None when git cannot tell."""
     out = git(repo, "diff", "--name-only", "--no-renames", commit, head)
     if out is None:
         return None
-    return changes.binary_files([l for l in out.splitlines() if l.strip()], repo)
+    return changes.binary_files([l for l in out.splitlines() if l.strip()], repo, judged=True,
+                                git=changes.Git(repo, commit, head))
 
 
 def _time(text: str) -> Optional[datetime]:

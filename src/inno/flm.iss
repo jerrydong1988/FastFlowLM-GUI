@@ -2,7 +2,7 @@
 ; Unified Windows installer for FastFlowLM (CLI + Native Desktop GUI)
 AppId={{8D6B5E2E-7C91-4E53-A1C9-6E93E8A44B21}
 AppName=FastFlowLM
-AppVersion=1.0.17.1
+AppVersion=1.0.17.2
 AppPublisher=FastFlowLM
 AppPublisherURL=https://www.fastflowlm.com
 AppSupportURL=https://github.com/ROCm/FastFlowLM
@@ -14,7 +14,6 @@ OutputDir=output
 OutputBaseFilename=FastFlowLM-Setup
 Compression=lzma2/normal
 SolidCompression=yes
-LicenseFile=terms.txt
 ChangesEnvironment=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -27,6 +26,11 @@ UninstallDisplayName=FastFlowLM
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+; Earlier releases shipped these license files; remove them on upgrade.
+[InstallDelete]
+Type: files; Name: "{app}\LICENSE_BINARY.txt"
+Type: files; Name: "{app}\LICENSE_RUNTIME.txt"
+
 [Files]
 ; Staged runtime directory (populated by build_installer.ps1 or get_files.bat from src\out)
 Source: "stage\FastFlowLM.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -36,8 +40,6 @@ Source: "stage\model_list.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "stage\model_info.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "logo.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\LICENSE_RUNTIME.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\LICENSE_BINARY.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\xclbins\*"; DestDir: "{app}\xclbins"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
