@@ -97,6 +97,8 @@
       'server.unexpectedExit': '推理服务异常退出：{error}',
       'server.quickRoutedAsr': '已自动配置为语音识别服务 (--asr {tag})',
       'server.quickRoutedDecision': '已自动配置为决策模型服务 (--decision {tag})',
+      'server.rerankCtxReset': '重排模型默认上下文为 {ctx}，已自动将过大的 --ctx-len ({prev}) 重置为模型默认以避免 NPU 内存不足',
+      'server.ctxOversizeWarn': '当前模型默认上下文为 {def}，设为 {cur} 可能占用大量 NPU 共享内存；与伴生模型并行时建议选“模型默认”。',
       'server.modelAndPerf': '模型与 NPU 性能',
       'server.useLocalDir': '加载本地模型目录 (--model-dir)',
       'server.initialModel': '默认初始模型',
@@ -232,6 +234,7 @@
       'pg.decEmptyErr': '请先填写待判定上下文和候选项。',
       'pg.noneActive': '未启用',
       'pg.running': '运行中…',
+      'pg.serverOffline': '本地推理服务尚未启动，启动后即可开始测试。',
       'logs.all': '全部',
       'logs.serve': '服务',
       'logs.pull': '下载',
@@ -366,6 +369,8 @@
       'server.unexpectedExit': 'Server exited unexpectedly: {error}',
       'server.quickRoutedAsr': 'Configured as standalone ASR service (--asr {tag})',
       'server.quickRoutedDecision': 'Configured as standalone Decision service (--decision {tag})',
+      'server.rerankCtxReset': 'Rerank model defaults to {ctx} context; automatically reset oversized --ctx-len ({prev}) to Model Default to prevent NPU memory exhaustion.',
+      'server.ctxOversizeWarn': 'Selected model defaults to {def} context; {cur} may reserve large NPU shared memory (use Model Default when pairing companion models).',
       'server.modelAndPerf': 'Model & NPU Performance',
       'server.useLocalDir': 'Load local model folder (--model-dir)',
       'server.initialModel': 'Initial Model',
@@ -501,6 +506,7 @@
       'pg.decEmptyErr': 'Please enter context and criteria options first.',
       'pg.noneActive': 'none',
       'pg.running': 'Running…',
+      'pg.serverOffline': 'The local inference server is stopped. Start it to run tests.',
       'logs.all': 'All',
       'logs.serve': 'Server',
       'logs.pull': 'Downloads',
@@ -1436,6 +1442,19 @@
   async function updateServeCmdPreview() {
     const cfg = readServerForm();
     renderEndpointChips();
+    const ctxWarn = $('srvCtxWarn');
+    if (ctxWarn) {
+      const m = !cfg.useLocalDir && cfg.modelTag ? state.models.find((x) => x.name === cfg.modelTag) : null;
+      const defCtx = Number(m?.default_context_length) || 0;
+      const showWarn = Boolean(m && cfg.ctxLen > 0 && defCtx > 0 && cfg.ctxLen >= defCtx * 4 && cfg.ctxLen >= 32768);
+      ctxWarn.classList.toggle('hidden', !showWarn);
+      if (showWarn) {
+        ctxWarn.textContent = t('server.ctxOversizeWarn', {
+          def: defCtx.toLocaleString(),
+          cur: cfg.ctxLen.toLocaleString(),
+        });
+      }
+    }
     try {
       const res = await rpc('preview_serve_cmd', cfg);
       $('srvCmdPreview').textContent = res.command;
@@ -1824,6 +1843,21 @@
     }
   }
 
+  function clampRerankCtx(cfg, modelObj) {
+    if (!modelObj || !isRerankModel(modelObj) || !(cfg.ctxLen > 0)) {
+      return { cfg, notice: '' };
+    }
+    const defCtx = Number(modelObj.default_context_length) || 8192;
+    if (cfg.ctxLen > defCtx) {
+      const prev = cfg.ctxLen;
+      return {
+        cfg: { ...cfg, ctxLen: 0 },
+        notice: t('server.rerankCtxReset', { ctx: defCtx.toLocaleString(), prev: prev.toLocaleString() }),
+      };
+    }
+    return { cfg, notice: '' };
+  }
+
   async function quickServeModel(tag) {
     const model = state.models.find((m) => m.name === tag);
     const baseCfg = readServerForm();
@@ -1843,6 +1877,10 @@
         modelTag: tag,
         embedTag: baseCfg.embedTag === tag ? '' : baseCfg.embedTag,
       };
+    } else if (model && isRerankModel(model)) {
+      const adjusted = clampRerankCtx(cfg, model);
+      cfg = adjusted.cfg;
+      notice = adjusted.notice;
     }
 
     loadServerForm(cfg);
@@ -1897,7 +1935,7 @@
       !asrReady, starting,
       starting
         ? t('chat.serverStarting')
-        : (!running ? t('chat.serverOffline') : t('pg.asrNeedService', { active: activeAsr || t('pg.noneActive') }))
+        : (!running ? t('pg.serverOffline') : t('pg.asrNeedService', { active: activeAsr || t('pg.noneActive') }))
     );
     const asrStreamChk = $('asrStreamCheck');
     if (asrStreamChk) {
@@ -1917,7 +1955,7 @@
     setBanner(
       'embedStatusBanner', 'embedBannerSpinner', 'embedBannerText', 'embedQuickStartBtn',
       !embedReady, starting,
-      starting ? t('chat.serverStarting') : (!running ? t('chat.serverOffline') : t('pg.embedNeedService'))
+      starting ? t('chat.serverStarting') : (!running ? t('pg.serverOffline') : t('pg.embedNeedService'))
     );
 
     // Rerank Banner
@@ -1925,7 +1963,7 @@
     setBanner(
       'rerankStatusBanner', 'rerankBannerSpinner', 'rerankBannerText', 'rerankQuickStartBtn',
       !rerankReady, starting,
-      starting ? t('chat.serverStarting') : (!running ? t('chat.serverOffline') : t('pg.rerankNeedService'))
+      starting ? t('chat.serverStarting') : (!running ? t('pg.serverOffline') : t('pg.rerankNeedService'))
     );
 
     // Decision Banner
@@ -1937,7 +1975,7 @@
       !decReady, starting,
       starting
         ? t('chat.serverStarting')
-        : (!running ? t('chat.serverOffline') : t('pg.decNeedService', { active: activeDec || t('pg.noneActive') }))
+        : (!running ? t('pg.serverOffline') : t('pg.decNeedService', { active: activeDec || t('pg.noneActive') }))
     );
   }
 
@@ -3166,9 +3204,11 @@
     $('rerankRunBtn').onclick = () => runRerankTest();
     $('rerankQuickStartBtn').onclick = async () => {
       const tag = $('rerankModelSelect').value;
-      const cfg = { ...readServerForm(), useLocalDir: false, modelTag: tag };
-      loadServerForm(cfg);
-      await startServeWithLock(cfg);
+      const model = state.models.find((m) => m.name === tag);
+      const adjusted = clampRerankCtx({ ...readServerForm(), useLocalDir: false, modelTag: tag }, model);
+      loadServerForm(adjusted.cfg);
+      const ok = await startServeWithLock(adjusted.cfg);
+      if (ok && adjusted.notice) toast(adjusted.notice, 'info');
     };
 
     // Decision Playground controls

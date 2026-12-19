@@ -12,17 +12,30 @@ namespace flm_gui {
 
 namespace {
 
-bool looks_like_error_line(const std::string& line) {
-    std::string low = line;
-    std::transform(low.begin(), low.end(), low.begin(), [](unsigned char c) {
+std::string lower_ascii(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
         return static_cast<char>(std::tolower(c));
     });
+    return s;
+}
+
+bool looks_like_error_line(const std::string& line) {
+    const std::string low = lower_ascii(line);
     return low.find("[error]") != std::string::npos ||
            low.find("error:") != std::string::npos ||
            low.find("failed to ") != std::string::npos ||
            low.find("is not ") != std::string::npos ||
            low.find("cannot ") != std::string::npos ||
-           low.find("port ") != std::string::npos && low.find("use") != std::string::npos;
+           low.find("could not ") != std::string::npos ||
+           (low.find("port ") != std::string::npos && low.find("use") != std::string::npos);
+}
+
+bool is_log_prefix_line(const std::string& line) {
+    return line.rfind("[FLM]", 0) == 0 ||
+           line.rfind("[LOG]", 0) == 0 ||
+           line.rfind("[INFO]", 0) == 0 ||
+           line.rfind("====", 0) == 0 ||
+           line.rfind("flm.http_", 0) == 0;
 }
 
 std::string first_loaded_model_from_ps(const nlohmann::json& ps) {
@@ -33,13 +46,6 @@ std::string first_loaded_model_from_ps(const nlohmann::json& ps) {
         if (!name.empty() && name != "model-faker") return name;
     }
     return {};
-}
-
-std::string lower_ascii(std::string s) {
-    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
-        return static_cast<char>(std::tolower(c));
-    });
-    return s;
 }
 
 std::string guess_mime_from_ext(const std::string& ext_lower) {
@@ -503,14 +509,34 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
         push_event("log", {{"source", "system"}, {"text", "$ " + spec.display}});
 
         auto self = shared_from_this();
+        auto err_follow_lines = std::make_shared<int>(0);
         const bool ok = serve_proc_.start(
             opts,
-            [self](const std::string& raw_line) {
+            [self, err_follow_lines](const std::string& raw_line) {
                 const std::string clean = ProgressParser::strip_ansi(raw_line);
                 if (clean.empty()) return;
-                if (looks_like_error_line(clean)) {
+                {
                     std::lock_guard lock(self->state_mutex_);
-                    self->last_serve_error_ = clean;
+                    if (looks_like_error_line(clean)) {
+                        if (self->last_serve_error_.empty()) {
+                            self->last_serve_error_ = clean;
+                        } else if (self->last_serve_error_.size() < 480 &&
+                                   self->last_serve_error_.find(clean) == std::string::npos) {
+                            self->last_serve_error_ += "\n" + clean;
+                        }
+                        *err_follow_lines = 4;
+                    } else if (*err_follow_lines > 0) {
+                        if (is_log_prefix_line(clean)) {
+                            *err_follow_lines = 0;
+                        } else if (self->last_serve_error_.size() < 520) {
+                            const char sep = (!self->last_serve_error_.empty() && self->last_serve_error_.back() == ':') ? '\n' : ' ';
+                            self->last_serve_error_ += sep;
+                            self->last_serve_error_ += clean;
+                            --(*err_follow_lines);
+                        } else {
+                            *err_follow_lines = 0;
+                        }
+                    }
                 }
                 self->logs_.append("serve", clean);
                 self->push_event("log", {{"source", "serve"}, {"text", clean}});
