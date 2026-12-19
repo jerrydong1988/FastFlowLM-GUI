@@ -1,4 +1,5 @@
 #include "backend_bridge.hpp"
+#include "../app_version.hpp"
 #include "../core/utf8_win.hpp"
 
 #include <algorithm>
@@ -820,6 +821,7 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
                     {"effectiveDark", eff_dark},
                     {"env", self->env_.to_json()},
                     {"version", self->flm_version_},
+                    {"appVersion", FLM_GUI_VERSION_STR},
                     {"models", self->cached_models_},
                     {"lastValidate", self->last_validate_},
                 };

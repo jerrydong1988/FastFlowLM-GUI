@@ -1,5 +1,6 @@
 #include <windows.h>
 #include "resource.h"
+#include "app_version.hpp"
 
 IDI_APP_ICON       ICON   "../inno/logo.ico"
 IDR_WEB_INDEX_HTML RCDATA "web/index.html"
@@ -7,8 +8,8 @@ IDR_WEB_STYLES_CSS RCDATA "web/styles.css"
 IDR_WEB_APP_JS     RCDATA "web/app.js"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,0,17,1
- PRODUCTVERSION 1,0,17,1
+ FILEVERSION FLM_GUI_VERSION_MAJOR,FLM_GUI_VERSION_MINOR,FLM_GUI_VERSION_PATCH,FLM_GUI_VERSION_BUILD
+ PRODUCTVERSION FLM_GUI_VERSION_MAJOR,FLM_GUI_VERSION_MINOR,FLM_GUI_VERSION_PATCH,FLM_GUI_VERSION_BUILD
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS 0x40004L
@@ -21,11 +22,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "FastFlowLM"
             VALUE "FileDescription", "FastFlowLM Desktop"
-            VALUE "FileVersion", "1.0.17.1"
+            VALUE "FileVersion", FLM_GUI_VERSION_STR
             VALUE "InternalName", "FastFlowLM"
             VALUE "OriginalFilename", "FastFlowLM.exe"
             VALUE "ProductName", "FastFlowLM"
-            VALUE "ProductVersion", "1.0.17.1"
+            VALUE "ProductVersion", FLM_GUI_VERSION_STR
         END
     END
     BLOCK "VarFileInfo"

@@ -1,0 +1,7 @@
+#pragma once
+
+#define FLM_GUI_VERSION_MAJOR 1
+#define FLM_GUI_VERSION_MINOR 0
+#define FLM_GUI_VERSION_PATCH 17
+#define FLM_GUI_VERSION_BUILD 1
+#define FLM_GUI_VERSION_STR "1.0.17.1"

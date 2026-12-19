@@ -558,6 +558,7 @@
     settings: null,
     env: null,
     version: '',
+    appVersion: '',
     models: [],
     modelFilter: 'installed',
     modelFilterTouched: false,
@@ -832,7 +833,8 @@
     $('dashEndpoint').textContent = endpoint;
     $('dashPowerMode').textContent = s.powerMode || state.settings?.server?.powerMode || 'performance';
     $('dashModelDir').textContent = state.env?.modelPath || '—';
-    $('railVersion').textContent = state.version ? `v${state.version} · Ryzen AI` : 'Ryzen AI';
+    const displayAppVer = state.appVersion || state.version;
+    $('railVersion').textContent = displayAppVer ? `v${displayAppVer} · Ryzen AI` : 'Ryzen AI';
 
     // Server View Hero
     $('srvStatusDot').className = `status-dot lg ${dotClass}`;
@@ -3373,6 +3375,7 @@
       state.settings = data.settings;
       state.env = data.env;
       state.version = data.version || '';
+      state.appVersion = data.appVersion || '';
       state.models = Array.isArray(data.models) ? data.models : [];
       state.server = data.server || state.server;
       state.pull = data.pull || state.pull;
