@@ -7,6 +7,27 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <dialog id="generation" class="engine-dialog">
+    <div class="card-head"><h3 data-i18n="test.options"></h3><button class="btn btn-primary btn-sm" id="saveGeneration" data-i18n="test.done"></button></div>
+    <div class="engine-options">
+      <div class="field"><label for="effort" data-i18n="test.sampling"></label><select id="effort"><option value="" data-i18n="eng.default"></option><option>none</option><option>low</option><option>medium</option><option>high</option></select></div>
+      <div class="field"><label for="top_p">top_p</label><input type="number" id="top_p" min="0" max="1" step="0.01" data-i18n-placeholder="eng.default"></div>
+      <div class="field"><label for="min_p">min_p</label><input type="number" id="min_p" min="0" max="1" step="0.01" data-i18n-placeholder="eng.default"></div>
+      <div class="field"><label for="top_k">top_k</label><input type="number" id="top_k" min="0" max="100000" step="1" data-i18n-placeholder="eng.default"></div>
+      <div class="field full-width"><label for="chatExtras" data-i18n="test.hint"></label><textarea class="mono" id="chatExtras" rows="6" placeholder='{"response_format":{"type":"json_object"}}'></textarea></div>
+    </div>
+  </dialog>
+  <dialog id="apiDialog" class="engine-dialog">
+    <div class="card-head"><h3 data-i18n="test.diagnose"></h3><button class="btn btn-secondary btn-sm" id="apiClose" data-i18n="test.done"></button></div>
+    <div class="btn-row">
+      <select id="apiPath" class="mono"><option>/v1/models</option><option>/v1/route</option><option>/v1/chat/completions</option><option>/v1/systemone</option><option>/v1/flm/devices</option><option>/v1/systemone/models</option><option>/v1/version</option><option>/api/ps</option><option>/tokenize</option><option>/detokenize</option><option>/apply-template</option><option>/v1/responses</option><option>/v1/messages</option><option>/v1/completions</option><option>/api/chat</option><option>/api/generate</option></select>
+      <button id="apiBench" class="btn btn-secondary hidden" data-i18n="test.bench"></button>
+      <button id="apiSend" class="btn btn-primary" data-i18n="test.run"></button>
+    </div>
+    <textarea id="apiBody" class="mono" rows="7" aria-label="JSON"></textarea>
+    <pre class="mono" id="apiReply" aria-live="polite"></pre>
+  </dialog>
+
   <div class="app-shell">
     <!-- Left Navigation Rail -->
     <aside class="sidebar">
@@ -25,7 +46,7 @@
         </div>
         <div class="brand-text">
           <div class="brand-name">FastFlowLM</div>
-          <div class="brand-sub" id="railVersion">v1.0.17.2 · Ryzen AI</div>
+          <div class="brand-sub" id="railVersion">v1.0.17.3 · Ryzen AI</div>
         </div>
       </div>
 
@@ -254,6 +275,7 @@
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input type="text" id="modelSearchInput" data-i18n-placeholder="models.searchPlaceholder" placeholder="搜索模型名称、家族或能力..." />
             </div>
+            <button id="scanUpdates" class="btn btn-secondary btn-sm" data-i18n="eng.scan"></button>
             <div class="chip-filter-row" id="modelCapFilters">
               <button class="chip-btn active" data-cap="all" data-i18n="models.capAll">全部</button>
               <button class="chip-btn" data-cap="chat">Chat</button>
@@ -309,6 +331,7 @@
                 </div>
 
                 <div class="inspector-actions">
+                  <button class="btn btn-primary w-full hidden" id="updateModel" data-i18n="eng.upgrade"></button>
                   <button class="btn btn-primary w-full" id="inspDownloadBtn" data-i18n="models.download">下载模型</button>
                   <button class="btn btn-danger w-full hidden" id="inspCancelBtn" data-i18n="models.cancelDownload">取消下载</button>
                   <div class="btn-row w-full">
@@ -396,6 +419,7 @@
               <div class="field">
                 <label data-i18n="server.powerMode">NPU 功耗模式 (--pmode)</label>
                 <div class="seg-control full" id="srvPmodeGroup">
+                  <button class="seg-btn" data-pmode="default" data-i18n="pmode.default">默认</button>
                   <button class="seg-btn" data-pmode="powersaver" data-i18n="pmode.powersaver">节能</button>
                   <button class="seg-btn" data-pmode="balanced" data-i18n="pmode.balanced">平衡</button>
                   <button class="seg-btn active" data-pmode="performance" data-i18n="pmode.performance">性能</button>
@@ -506,6 +530,45 @@
                 </div>
               </details>
 
+              <details class="advanced-box">
+                <summary data-i18n="eng.group0">执行与智能路由</summary>
+                <p class="muted" data-i18n="eng.hint"></p>
+                <div class="engine-options">
+                  <div class="field" title="--backend"><label for="opt-backend" data-i18n="eng.backend">执行后端</label><select id="opt-backend" data-engine="backend"><option value="" data-i18n="eng.default"></option></select></div>
+                  <div class="field" title="--kv-cache-bits"><label for="opt-kv-cache-bits" data-i18n="eng.kv-cache-bits">Core KV 位宽</label><select id="opt-kv-cache-bits" data-engine="kv-cache-bits"><option value="" data-i18n="eng.default"></option><option value="16">16</option><option value="8">8</option></select></div>
+                  <div class="field" title="--prefill-chunk-len"><label for="opt-prefill-chunk-len" data-i18n="eng.prefill-chunk-len">预填充分块长度</label><input type="number" id="opt-prefill-chunk-len" data-engine="prefill-chunk-len" min="1" step="1" placeholder="" /></div>
+                  <div class="field" title="--auto-model"><label for="opt-auto-model" data-i18n="eng.auto-model">自动选模（实验性）</label><input type="checkbox" id="opt-auto-model" data-engine="auto-model" placeholder="" /></div>
+                  <div class="field full-width" title="--auto-models"><label for="opt-auto-models" data-i18n="eng.auto-models">路由候选模型（英文逗号分隔）</label><input type="text" id="opt-auto-models" data-engine="auto-models" placeholder="llama3.2:1b,gemma4-it:e4b" /></div>
+                  <div class="field" title="--think"><label for="opt-think" data-i18n="eng.think">本地目录 · 思考</label><select id="opt-think" data-engine="think"><option value="" data-i18n="eng.default"></option><option value="on">on</option><option value="off">off</option></select></div>
+                  <div class="field" title="--tools"><label for="opt-tools" data-i18n="eng.tools">本地目录 · 工具</label><select id="opt-tools" data-engine="tools"><option value="" data-i18n="eng.default"></option><option value="on">on</option><option value="off">off</option></select></div>
+                  <div class="field full-width" title="--model-extension"><label for="opt-model-extension" data-i18n="eng.model-extension">模型扩展清单（每行一个可信本地路径）</label><textarea rows="2" id="opt-model-extension" data-engine="model-extension"></textarea></div>
+                </div>
+              </details>
+              <details class="advanced-box">
+                <summary data-i18n="eng.group1">缓存与磁盘</summary>
+
+                <div class="engine-options">
+                  <div class="field" title="--prefix-min-gain"><label for="opt-prefix-min-gain" data-i18n="eng.prefix-min-gain">快照最小增量（token）</label><input type="number" id="opt-prefix-min-gain" data-engine="prefix-min-gain" min="0" step="1" placeholder="128" /></div>
+                  <div class="field" title="--prefix-min-boundary"><label for="opt-prefix-min-boundary" data-i18n="eng.prefix-min-boundary">最小共享前缀（token）</label><input type="number" id="opt-prefix-min-boundary" data-engine="prefix-min-boundary" min="0" step="1" placeholder="512" /></div>
+                  <div class="field full-width" title="--kv-spill-dir"><label for="opt-kv-spill-dir" data-i18n="eng.kv-spill-dir">会话缓存目录（停止服务时清理）</label><div class="btn-row"><input type="text" id="opt-kv-spill-dir" data-engine="kv-spill-dir" placeholder="" /><button class="btn btn-secondary btn-sm" data-directory="kv-spill-dir" data-i18n="eng.select"></button></div></div>
+                  <div class="field" title="--kv-spill-max-gb"><label for="opt-kv-spill-max-gb" data-i18n="eng.kv-spill-max-gb">缓存限额（GB）</label><input type="number" id="opt-kv-spill-max-gb" data-engine="kv-spill-max-gb" min="0.01" step="0.01" placeholder="8" /></div>
+                </div>
+              </details>
+              <details class="advanced-box">
+                <summary data-i18n="eng.group2">多媒体与连接</summary>
+
+                <div class="engine-options">
+                  <div class="field" title="--img-pre-resize"><label for="opt-img-pre-resize" data-i18n="eng.img-pre-resize">图像预缩放高度</label><select id="opt-img-pre-resize" data-engine="img-pre-resize"><option value="" data-i18n="eng.default"></option><option value="0" data-i18n="eng.original">0</option><option value="1">480</option><option value="2">720</option><option value="3">1080</option><option value="4">1440</option><option value="5">2160</option><option value="6">2880</option><option value="7">3240</option><option value="8">4320</option></select></div>
+                  <div class="field" title="--max-raw-frames"><label for="opt-max-raw-frames" data-i18n="eng.max-raw-frames">原始帧数量上限</label><input type="number" id="opt-max-raw-frames" data-engine="max-raw-frames" min="1" step="1" placeholder="128" /></div>
+                  <div class="field" title="--max-raw-mb"><label for="opt-max-raw-mb" data-i18n="eng.max-raw-mb">原始图像上限（MiB）</label><input type="number" id="opt-max-raw-mb" data-engine="max-raw-mb" min="1" step="1" placeholder="128" /></div>
+                  <div class="field full-width" title="--allow-raw-path"><label for="opt-allow-raw-path" data-i18n="eng.allow-raw-path">原始帧读取目录（留空禁用）</label><div class="btn-row"><input type="text" id="opt-allow-raw-path" data-engine="allow-raw-path" placeholder="" /><button class="btn btn-secondary btn-sm" data-directory="allow-raw-path" data-i18n="eng.select"></button></div></div>
+                  <div class="field" title="--idle-timeout"><label for="opt-idle-timeout" data-i18n="eng.idle-timeout">空闲超时（秒）</label><input type="number" id="opt-idle-timeout" data-engine="idle-timeout" min="1" step="1" placeholder="5" /></div>
+                  <div class="field" title="--read-timeout"><label for="opt-read-timeout" data-i18n="eng.read-timeout">读取超时（秒）</label><input type="number" id="opt-read-timeout" data-engine="read-timeout" min="1" step="1" placeholder="30" /></div>
+                  <div class="field" title="--write-timeout"><label for="opt-write-timeout" data-i18n="eng.write-timeout">写入超时（秒）</label><input type="number" id="opt-write-timeout" data-engine="write-timeout" min="1" step="1" placeholder="30" /></div>
+                  <div class="field" title="--max-requests-per-connection"><label for="opt-max-requests-per-connection" data-i18n="eng.max-requests-per-connection">单连接请求上限</label><input type="number" id="opt-max-requests-per-connection" data-engine="max-requests-per-connection" min="1" step="1" placeholder="100" /></div>
+                  <div class="field" title="--allow-request-half-close"><label for="opt-allow-request-half-close" data-i18n="eng.allow-request-half-close">允许客户端半关闭连接</label><input type="checkbox" id="opt-allow-request-half-close" data-engine="allow-request-half-close" placeholder="" /></div>
+                </div>
+              </details>
               <div class="endpoints-box">
                 <div class="eyebrow" data-i18n="server.endpoints">兼容接口地址</div>
                 <div class="endpoint-chips" id="srvEndpointChips"></div>
@@ -517,6 +580,7 @@
         <!-- 4. ALL-MODEL PLAYGROUND VIEW -->
         <section class="view" id="view-chat">
           <div class="pg-mode-bar">
+            <button id="apiOpen" class="btn btn-secondary btn-sm" data-i18n="test.diagnose"></button>
             <div class="seg-control" id="pgModeTabs" role="tablist">
               <button class="seg-btn active" data-pg-mode="chat" data-i18n="pg.tabChat">对话 / 多模态</button>
               <button class="seg-btn" data-pg-mode="asr" data-i18n="pg.tabAsr">语音转写 (ASR)</button>
@@ -532,6 +596,10 @@
               <div class="chat-toolbar-left">
                 <label class="inline-label" for="chatModelSelect" data-i18n="chat.model">模型</label>
                 <select id="chatModelSelect" class="mono"></select>
+                <button class="btn btn-ghost btn-sm" id="openGeneration" data-i18n="test.options"></button>
+                <button class="btn btn-secondary btn-sm hidden" id="routePreview" data-i18n="test.route"></button>
+                <span id="singleNotice" class="muted hidden" data-i18n="test.once"></span>
+                <button class="btn btn-secondary btn-sm hidden" id="sweepSample" data-i18n="test.example"></button>
                 <button class="btn btn-ghost btn-sm" id="chatSysPromptToggle" data-i18n="chat.systemPrompt">系统提示词</button>
               </div>
               <div class="chat-toolbar-right">
@@ -575,6 +643,7 @@
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                     <span data-i18n="chat.imgShort">图片</span>
                   </button>
+                  <button class="btn btn-secondary btn-sm hidden" id="chatAttachVideoBtn" data-i18n="test.video"></button>
                   <button class="btn btn-ghost btn-sm" id="chatAttachAudioBtn" data-i18n-title="chat.attachAudio" title="附加音频">
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
                     <span data-i18n="chat.audioShort">音频</span>
@@ -674,6 +743,8 @@
               <div class="chat-toolbar-left">
                 <label class="inline-label" for="embedModelSelect" data-i18n="pg.embedModel">向量模型</label>
                 <select id="embedModelSelect" class="mono"></select>
+                <input type="number" min="1" max="65536" class="compact-num" id="embedDim" data-i18n-placeholder="test.dims" />
+                <select id="embedEncoding"><option>float</option><option>base64</option></select>
               </div>
               <div class="chat-toolbar-right">
                 <button class="btn btn-secondary btn-sm" id="embedSampleBtn" data-i18n="pg.fillSample">填入示例</button>

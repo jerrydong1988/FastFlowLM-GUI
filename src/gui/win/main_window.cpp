@@ -402,6 +402,9 @@ std::optional<std::string> MainWindow::show_file_picker(const std::string& title
             { L"All Files (*.*)", L"*.*" },
         };
         dialog->SetFileTypes(2, filters);
+    } else if (filter_kind == "video") {
+        const COMDLG_FILTERSPEC filters[] = {{L"Video (*.mp4;*.webm;*.mov)", L"*.mp4;*.webm;*.mov"}};
+        dialog->SetFileTypes(1, filters);
     } else if (filter_kind == "audio") {
         const COMDLG_FILTERSPEC filters[] = {
             { L"Audio (*.wav;*.mp3;*.m4a;*.flac;*.ogg;*.opus;*.webm)", L"*.wav;*.mp3;*.m4a;*.flac;*.ogg;*.opus;*.webm" },

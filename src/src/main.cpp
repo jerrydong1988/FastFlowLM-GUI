@@ -1191,6 +1191,13 @@ static int run_flm(int argc, char* argv[]) {
                     if ((parsed_args.list_filter == "installed") == is_present || parsed_args.list_filter == "all") {
                         nlohmann::json model_entry = model;
                         model_entry["installed"] = is_present;
+                        if (std::getenv("FLM_DESKTOP_METADATA")) {
+                            const auto& entry = availble_models.get_model_info(model["name"].get<std::string>()).second;
+                            const auto family = entry.at("details").at("family").get<std::string>();
+                            model_entry["available_backends"] = flm::backend::BackendRegistry::instance().available(family);
+                            model_entry["can_update"] = flm::model_update::tracks_updates(entry);
+                            model_entry["platform"] = std::string(utils::platform_id(platform));
+                        }
                         output_json["models"].push_back(model_entry);
                     }
                 }

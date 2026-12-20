@@ -22,7 +22,11 @@ std::wstring get_webview_user_data_dir() {
     } else {
         base = std::filesystem::temp_directory_path();
     }
+#ifdef FLM_GUI_TEST_INSTANCE
+    const auto dir = std::filesystem::temp_directory_path() / L"FLMWebViewTest";
+#else
     const auto dir = base / L"FastFlowLM" / L"WebView2";
+#endif
     std::error_code ec;
     std::filesystem::create_directories(dir, ec);
     return dir.wstring();

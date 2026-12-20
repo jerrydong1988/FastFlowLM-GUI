@@ -9,6 +9,8 @@
 #include <chrono>
 #include <fstream>
 #include <future>
+#include <sstream>
+#include <map>
 #include <shellapi.h>
 
 namespace flm_gui {
@@ -303,9 +305,9 @@ nlohmann::json BackendBridge::build_server_state_json() {
         {"baseUrl", "http://" + connect_host + ":" + std::to_string(active_serve_cfg_.port)},
         {"localDir", managed && active_serve_cfg_.use_local_dir},
         {"modelTag", managed && !active_serve_cfg_.use_local_dir ? active_serve_cfg_.model_tag : ""},
-        {"asrTag", active_serve_cfg_.asr_tag},
-        {"embedTag", active_serve_cfg_.embed_tag},
-        {"decisionTag", active_serve_cfg_.decision_tag},
+        {"asrTag", managed ? active_serve_cfg_.asr_tag : ""},
+        {"embedTag", managed ? active_serve_cfg_.embed_tag : ""},
+        {"decisionTag", managed ? active_serve_cfg_.decision_tag : ""},
         {"powerMode", active_serve_cfg_.power_mode},
         {"command", serve_command_},
         {"lastError", last_serve_error_},
@@ -333,7 +335,9 @@ void BackendBridge::sync_tray_state() {
         st.server_running = (serve_mode_ == "running" || serve_mode_ == "starting" || serve_mode_ == "external");
         st.external_server = (serve_mode_ == "external");
         st.port = active_serve_cfg_.port;
-        if (const auto live = first_loaded_model_from_ps(last_ps_); !live.empty()) {
+        if (!st.server_running) {
+            st.model_tag.clear();
+        } else if (const auto live = first_loaded_model_from_ps(last_ps_); !live.empty()) {
             st.model_tag = live;
         } else if (active_serve_cfg_.use_local_dir) {
             st.model_tag = active_serve_cfg_.family;
@@ -390,6 +394,16 @@ nlohmann::json BackendBridge::fetch_models_internal() {
     ProcessLaunchOptions opts;
     opts.executable = utf8_to_wide(exe);
     opts.args = CommandBuilder::build_list("all").args;
+    opts.env_overrides["FLM_DESKTOP_METADATA"] = "1";
+    {
+        std::lock_guard lock(state_mutex_);
+        const auto& options = settings_.server.advanced;
+        if (options.contains("model-extension") && options.at("model-extension").is_string()) {
+            std::istringstream paths(options.at("model-extension").get<std::string>());
+            for (std::string path; std::getline(paths, path); )
+                if (!path.empty() && path.front() != '-') opts.args.insert(opts.args.end(), {"--model-extension", path});
+        }
+    }
     opts.env_overrides["FLM_DISABLE_UPDATE_CHECK"] = "1";
     if (!model_path.empty()) opts.env_overrides["FLM_MODEL_PATH"] = model_path;
 
@@ -481,6 +495,10 @@ void BackendBridge::telemetry_loop() {
                 rollback_.reset();
                 auto next = settings_;
                 next.server = active_serve_cfg_;
+                if (restoring_) {
+                    push_event("server_restored", next.to_json().at("server"));
+                    restoring_ = false;
+                }
                 if (next.save(settings_path_)) {
                     settings_ = next;
                     push_event("server_saved", settings_.to_json().at("server"));
@@ -585,6 +603,7 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
         {
             std::lock_guard lock(state_mutex_);
             rollback_ = fallback;
+            restoring_ = restore_generation != 0;
             active_serve_cfg_ = cfg;
             serve_command_ = spec.display;
             serve_mode_ = "starting";
@@ -640,7 +659,7 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
                     self->serve_mode_ = "stopped";
                     self->last_ps_ = nullptr;
                     self->last_devices_ = nullptr;
-                    if (!intentional && exit_code != 0) {
+                    if (!intentional && (exit_code != 0 || restore)) {
                         if (self->last_serve_error_.empty()) {
                             self->last_serve_error_ = "flm serve exited with code " + std::to_string(exit_code);
                         }
@@ -654,7 +673,7 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
                 self->push_event("log", {{"source", "system"}, {"text", msg}});
                 self->sync_tray_state();
                 self->push_event("server_state", self->build_server_state_json());
-                if (!intentional && exit_code != 0) {
+                if (!intentional && (exit_code != 0 || restore)) {
                     if (restore) self->run_async([old = *restore, generation](auto bridge) {
                         bridge->start_serve_internal(old, nullptr, generation);
                     });
@@ -713,9 +732,9 @@ void BackendBridge::stop_serve_internal() {
 
 void BackendBridge::start_pull_internal(const std::string& tag,
                                         bool force,
-                                        bool modelscope,
+                                        bool modelscope, bool update,
                                         std::function<void(bool, std::string, std::string)> done) {
-    const auto spec = CommandBuilder::build_pull(tag, force, modelscope, false);
+    const auto spec = CommandBuilder::build_pull(tag, force, modelscope, false, update);
     if (!spec.ok) {
         if (done) done(false, spec.error_code, spec.error_message);
         return;
@@ -987,11 +1006,31 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
         const std::string tag = payload.value("tag", std::string());
         const bool force = payload.value("force", false);
         const bool modelscope = payload.value("modelscope", false);
-        run_async([id, tag, force, modelscope](std::shared_ptr<BackendBridge> self) {
-            self->start_pull_internal(tag, force, modelscope, [&](bool ok, std::string code, std::string err) {
+        const bool update = payload.value("update", false);
+        run_async([id, tag, force, modelscope, update](std::shared_ptr<BackendBridge> self) {
+            self->start_pull_internal(tag, force, modelscope, update, [&](bool ok, std::string code, std::string err) {
                 if (ok) self->reply_ok(id, self->build_pull_state_json());
                 else self->reply_err(id, code, err);
             });
+        });
+        return;
+    }
+
+    if (action == "check_updates") {
+        run_async([id](auto self) {
+            ProcessLaunchOptions opts;
+            {
+                std::lock_guard lock(self->state_mutex_);
+                opts.executable = utf8_to_wide(self->env_.flm_exe_path);
+                if (!self->env_.model_path.empty()) opts.env_overrides["FLM_MODEL_PATH"] = self->env_.model_path;
+            }
+            opts.args = {"list", "--json", "--check-updates"};
+            opts.env_overrides["FLM_DISABLE_UPDATE_CHECK"] = "1";
+            const auto result = ProcessRunner::run_capture(opts, 120000);
+            const auto data = parse_json_lenient(result.output);
+            if (!result.started || result.exit_code || !data.is_object() || !data.contains("models"))
+                self->reply_err(id, "check-updates", "Could not query installed hip-ep models.");
+            else self->reply_ok(id, data);
         });
         return;
     }
@@ -1179,6 +1218,34 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
         return;
     }
 
+    if (action == "diagnose") {
+        const auto path = payload.value("path", "");
+        const bool get = path == "/v1/models" || path == "/v1/systemone/models" ||
+                         path == "/v1/version" || path == "/api/ps" || path == "/v1/flm/devices";
+        if (!get && path != "/v1/chat/completions" && path != "/v1/systemone" && path != "/v1/route" && path != "/tokenize" && path != "/detokenize" &&
+            path != "/apply-template" && path != "/v1/responses" && path != "/v1/messages" &&
+            path != "/v1/completions" && path != "/api/chat" && path != "/api/generate") {
+            reply_err(id, "unsupported", "Unknown diagnostic route");
+            return;
+        }
+        run_async([id, path, get, payload](auto self) {
+            ServerConfig active;
+            {
+                std::lock_guard lock(self->state_mutex_);
+                active = self->active_serve_cfg_;
+            }
+            auto body = payload.value("body", nlohmann::json::object());
+            if (!body.is_object()) { self->reply_err(id, "invalid", "Expected a JSON object"); return; }
+            if (path.starts_with("/api/") || path == "/v1/chat/completions" || path == "/v1/responses" || path == "/v1/completions" || path == "/v1/messages")
+                body["stream"] = false;
+            const auto response = get ? HttpClient::get(active.host, active.port, path, 5000)
+                                      : HttpClient::post_json(active.host, active.port, path, body.dump(), 90000);
+            if (!response.ok) self->reply_err(id, "diagnostic", extract_http_error_message(response));
+            else self->reply_ok(id, {{"body", response.body}, {"elapsedMs",response.elapsed_ms}});
+        });
+        return;
+    }
+
     if (action == "chat_send") {
         run_async([id, payload](std::shared_ptr<BackendBridge> self) {
             std::string host;
@@ -1204,8 +1271,18 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
                 {"temperature", payload.value("temperature", 0.7)},
                 {"max_tokens", payload.value("maxTokens", 2048)},
                 {"stream", true},
+                {"stream_options", {{"include_usage", true}}},
             };
-
+            if (payload.contains("options") && payload["options"].is_object()) {
+                const auto& options = payload["options"];
+                for (const auto key : {"top_p", "top_k", "min_p", "reasoning_effort", "tools", "tool_choice", "response_format"})
+                    if (options.contains(key)) req_body[key] = options[key];
+            }
+            nlohmann::json usage = nullptr;
+            std::string actual_model, api_error;
+            std::map<int, std::pair<std::string, std::string>> tool_calls;
+            const auto started = std::chrono::steady_clock::now();
+            double first_content_ms = 0;
             self->reply_ok(id, {{"streamId", req_seq}});
 
             int chunk_count = 0;
@@ -1216,7 +1293,10 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
                     if (data_line == "[DONE]") return;
                     const auto j = nlohmann::json::parse(data_line, nullptr, false);
                     if (!j.is_object()) return;
+                    if (j.contains("model") && j["model"].is_string()) actual_model = j["model"].get<std::string>();
+                    if (j.contains("error") && !j["error"].is_null()) api_error = j["error"].dump();
                     if (j.contains("usage") && j.at("usage").is_object()) {
+                        usage = j["usage"];
                         completion_tokens = j.at("usage").value("completion_tokens", completion_tokens);
                     }
                     if (!j.contains("choices") || !j.at("choices").is_array() || j.at("choices").empty()) return;
@@ -1227,7 +1307,18 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
                         ? delta.at("content").get<std::string>() : "";
                     const std::string reasoning = delta.contains("reasoning_content") && delta.at("reasoning_content").is_string()
                         ? delta.at("reasoning_content").get<std::string>() : "";
+                    if (delta.contains("tool_calls") && delta["tool_calls"].is_array()) {
+                        for (const auto& call : delta["tool_calls"]) {
+                            if (!call.is_object() || !call.contains("function") || !call["function"].is_object()) continue;
+                            const auto& fn = call["function"];
+                            auto& [name, arguments] = tool_calls[call.value("index", 0)];
+                            if (fn.contains("name") && fn["name"].is_string()) name += fn["name"].get<std::string>();
+                            if (fn.contains("arguments") && fn["arguments"].is_string()) arguments += fn["arguments"].get<std::string>();
+                        }
+                    }
                     if (!content.empty() || !reasoning.empty()) {
+                        if (!first_content_ms)
+                            first_content_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now()-started).count();
                         ++chunk_count;
                         self->push_event("chat_delta", {
                             {"streamId", req_seq},
@@ -1237,16 +1328,20 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
                     }
                 });
 
-            const int approx_tokens = completion_tokens > 0 ? completion_tokens : chunk_count;
-            const double gen_sec = std::max(0.001, (result.total_ms - result.ttft_ms) / 1000.0);
+            auto calls = nlohmann::json::array();
+            for (const auto& [index, fn] : tool_calls)
+                calls.push_back({{"index", index}, {"name", fn.first}, {"arguments", fn.second}});
+            const int approx_tokens = usage.is_object() ? completion_tokens : chunk_count;
+            const double gen_sec = std::max(0.001, (result.total_ms - first_content_ms) / 1000.0);
             const double tps = approx_tokens > 0 ? (static_cast<double>(approx_tokens) / gen_sec) : 0.0;
 
             self->push_event("chat_done", {
                 {"streamId", req_seq},
-                {"ok", result.ok},
+                {"ok", result.ok && api_error.empty()},
                 {"cancelled", result.cancelled},
-                {"error", result.error},
-                {"ttftMs", result.ttft_ms},
+                {"error", api_error.empty() ? result.error : api_error},
+                {"calls", calls}, {"usage", usage}, {"actualModel", actual_model},
+                {"ttftMs", first_content_ms},
                 {"totalMs", result.total_ms},
                 {"tokens", approx_tokens},
                 {"tps", tps},
@@ -1284,7 +1379,12 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
                 return;
             }
             const std::string ext = lower_ascii(wide_to_utf8(fpath.extension().wstring()));
-            const std::string mime = guess_mime_from_ext(ext);
+            const std::string mime = kind == "video" ? (ext == ".mp4" ? "video/mp4" :
+                ext == ".webm" ? "video/webm" : ext == ".mov" ? "video/quicktime" : "") : guess_mime_from_ext(ext);
+            if (kind == "video" && (mime.empty() || fsize == 0 || fsize > max_b64_bytes)) {
+                self->reply_err(id, "video-size", "MP4, MOV or WebM, up to 25 MiB.");
+                return;
+            }
             const std::string fname = wide_to_utf8(fpath.filename().wstring());
             std::string b64;
             if (include_b64 && fsize > 0 && fsize <= max_b64_bytes) {
@@ -1347,6 +1447,14 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
 
             std::vector<MultipartField> fields;
             const std::string model = payload.value("model", std::string("whisper-v3:turbo"));
+            if (audio_bytes.size() >= 46 && audio_bytes.compare(0,4,"RIFF")==0 &&
+                audio_bytes.compare(8,4,"WAVE")==0 && audio_bytes.compare(12,4,"fmt ")==0 &&
+                audio_bytes[20] == 1 && audio_bytes[21] == 0 && audio_bytes[34] == 16 &&
+                audio_bytes.compare(36,4,"data")==0 &&
+                audio_bytes.find_first_not_of('\0',44) == std::string::npos) {
+                self->reply_ok(id, {{"silent",true},{"streaming",false},{"elapsedMs",0},{"data",{{"text",""}}}});
+                return;
+            }
             if (!model.empty()) fields.push_back({"model", model});
             const std::string response_format = payload.value("responseFormat", std::string("verbose_json"));
             fields.push_back({"response_format", response_format});
@@ -1503,6 +1611,9 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
                 {"model", payload.value("model", std::string())},
                 {"input", payload.contains("input") ? payload.at("input") : nlohmann::json::array()},
             };
+            if (payload.contains("dimensions") && payload["dimensions"].is_number_integer() && payload["dimensions"].get<int>() > 0)
+                body["dimensions"] = payload["dimensions"];
+            body["encoding_format"] = payload.value("encoding", "float");
             const auto resp = HttpClient::post_json(host, port, "/v1/embeddings", body.dump(), 180000);
             if (!resp.ok) {
                 self->reply_err(id, "embed-failed", extract_http_error_message(resp));

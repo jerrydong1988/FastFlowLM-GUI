@@ -165,6 +165,11 @@ std::pair<std::string, std::string> Whisper::generate(whisper_task_type_t task, 
         return std::make_pair("", "");
     }
     const int requested_language = language.empty() ? -1 : this->_language_token(language);
+    // Skip only digital silence after decoding. A noise gate would discard quiet speech.
+    if (length > 0 && std::all_of(audio_buffer.begin(), audio_buffer.end(),
+                                  [](float sample) { return sample == 0.0f; })) {
+        return {"", language};
+    }
     std::vector<int> prompt_tokens;
     if (!prompt.empty()) {
         // As openai-whisper: leading space, and at most half the context.

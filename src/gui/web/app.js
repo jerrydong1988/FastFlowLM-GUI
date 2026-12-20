@@ -4,6 +4,61 @@
   // ---- Bilingual Dictionary (zh-CN / en-US) ----
   const I18N = {
     zh: {
+      'pmode.default': '默认',
+      'test.bench': '基准测试 ×3',
+      'test.changed': '已恢复原服务，请核对服务配置。',
+      'test.wait': '正在核实已加载的模型',
+      'test.options': '生成选项',
+      'test.diagnose': '接口诊断',
+      'test.route': '预览路由',
+      'test.run': '发送请求',
+      'test.silent': '检测到静音，未提交转写。',
+      'test.details': '引擎用量',
+      'test.tools': '工具调用（仅展示）',
+      'test.video': '视频',
+      'test.unsupported': '所选模型不支持该附件，或附件总量过大。',
+      'test.once': '此模型仅使用当前输入',
+      'test.example': '填入示例',
+      'test.done': '完成',
+      'test.dims': '维度',
+      'test.hint': '可选。填写 JSON 对象以测试 tools、tool_choice 或 response_format。不会执行工具。',
+      'test.sampling': '推理强度',
+      'test.invalid': '选项无效，请检查数值与 JSON。',
+      'test.noSpeech': '未识别到语音',
+      'test.unsaved': '设置写入失败，请检查配置目录。',
+      'eng.default': '引擎默认',
+      'eng.original': '原始尺寸',
+      'eng.scan': '检查模型更新',
+      'eng.upgrade': '更新模型文件',
+      'eng.none': '未发现可更新项，仅支持符合条件的已安装 OGA hip-ep 模型。',
+      'eng.scanError': '有模型无法核实更新，请检查网络后重试。',
+      'eng.available': '可更新',
+      'eng.select': '选择',
+      'eng.hint': '留空沿用引擎默认值。自动选模启用后，可在对话页选择 auto 或预览路由。',
+      'eng.group0': '执行与智能路由',
+      'eng.backend': '执行后端',
+      'eng.kv-cache-bits': 'Core KV 位宽',
+      'eng.prefill-chunk-len': '预填充分块长度',
+      'eng.auto-model': '自动选模（实验性）',
+      'eng.auto-models': '路由候选模型（英文逗号分隔）',
+      'eng.think': '本地目录 · 思考',
+      'eng.tools': '本地目录 · 工具',
+      'eng.model-extension': '模型扩展清单（每行一个可信本地路径）',
+      'eng.group1': '缓存与磁盘',
+      'eng.prefix-min-gain': '快照最小增量（token）',
+      'eng.prefix-min-boundary': '最小共享前缀（token）',
+      'eng.kv-spill-dir': '会话缓存目录（停止服务时清理）',
+      'eng.kv-spill-max-gb': '缓存限额（GB）',
+      'eng.group2': '多媒体与连接',
+      'eng.img-pre-resize': '图像预缩放高度',
+      'eng.max-raw-frames': '原始帧数量上限',
+      'eng.max-raw-mb': '原始图像上限（MiB）',
+      'eng.allow-raw-path': '原始帧读取目录（留空禁用）',
+      'eng.idle-timeout': '空闲超时（秒）',
+      'eng.read-timeout': '读取超时（秒）',
+      'eng.write-timeout': '写入超时（秒）',
+      'eng.max-requests-per-connection': '单连接请求上限',
+      'eng.allow-request-half-close': '允许客户端半关闭连接',
       'slot.external': '外部服务未确认此模型就绪。请在外部服务配置对应模型后重试。',
       'slot.mismatch': '当前服务与所选模型不匹配，请先启动对应服务。',
       'slot.base': '依赖 {tag}（{size}）· 预计需下载 {need}，以预览为准',
@@ -279,6 +334,61 @@
       'settings.diskFmt': '所在磁盘可用 {free} / 共 {total}',
     },
     en: {
+      'pmode.default': 'Default',
+      'test.bench': 'Benchmark ×3',
+      'test.changed': 'Previous service restored. Review its configuration.',
+      'test.wait': 'Checking loaded models',
+      'test.options': 'Generation',
+      'test.diagnose': 'API diagnostics',
+      'test.route': 'Preview route',
+      'test.run': 'Send request',
+      'test.silent': 'Silent audio detected. Transcription skipped.',
+      'test.details': 'Engine usage',
+      'test.tools': 'Tool calls (display only)',
+      'test.video': 'Video',
+      'test.unsupported': 'Unsupported media or attachment size exceeded.',
+      'test.once': 'Single turn only',
+      'test.example': 'Example',
+      'test.done': 'Done',
+      'test.dims': 'Dimensions',
+      'test.hint': 'Optional JSON object for tools, tool_choice or response_format. Tools are never executed.',
+      'test.sampling': 'Reasoning effort',
+      'test.invalid': 'Invalid options. Check values and JSON.',
+      'test.noSpeech': 'No speech detected',
+      'test.unsaved': 'Settings were not saved. Check the configuration folder.',
+      'eng.default': 'Engine default',
+      'eng.original': 'Original',
+      'eng.scan': 'Check model updates',
+      'eng.upgrade': 'Update model files',
+      'eng.none': 'No eligible updates. Only supported installed OGA hip-ep models can be checked.',
+      'eng.scanError': 'Some revisions could not be verified. Check connectivity and retry.',
+      'eng.available': 'Update available',
+      'eng.select': 'Browse',
+      'eng.hint': 'Blank fields use engine defaults. Enable routing to select auto or preview a route in Chat.',
+      'eng.group0': 'Execution and routing',
+      'eng.backend': 'Backend',
+      'eng.kv-cache-bits': 'Core KV bits',
+      'eng.prefill-chunk-len': 'Prefill chunk length',
+      'eng.auto-model': 'Automatic routing (experimental)',
+      'eng.auto-models': 'Route allowlist (comma-separated tags)',
+      'eng.think': 'Local folder · thinking',
+      'eng.tools': 'Local folder · tools',
+      'eng.model-extension': 'Extension manifests (trusted paths, one per line)',
+      'eng.group1': 'Cache and storage',
+      'eng.prefix-min-gain': 'Minimum gain (tokens)',
+      'eng.prefix-min-boundary': 'Minimum boundary (tokens)',
+      'eng.kv-spill-dir': 'Snapshot folder (cleared on shutdown)',
+      'eng.kv-spill-max-gb': 'Storage limit (GB)',
+      'eng.group2': 'Media and connections',
+      'eng.img-pre-resize': 'Image resize height',
+      'eng.max-raw-frames': 'Raw frame limit',
+      'eng.max-raw-mb': 'Raw image limit (MiB)',
+      'eng.allow-raw-path': 'Raw frame folder (empty disables access)',
+      'eng.idle-timeout': 'Idle timeout (s)',
+      'eng.read-timeout': 'Read timeout (s)',
+      'eng.write-timeout': 'Write timeout (s)',
+      'eng.max-requests-per-connection': 'Requests per connection',
+      'eng.allow-request-half-close': 'Allow client half-close',
       'slot.external': 'Model not confirmed on the external server. Configure it there first.',
       'slot.mismatch': 'Start the selected model before testing.',
       'slot.base': 'Requires {tag} ({size}) · estimated download {need}, see preview',
@@ -566,6 +676,7 @@
     version: '',
     appVersion: '',
     models: [],
+    updates: new Map(),
     modelFilter: 'installed',
     modelFilterTouched: false,
     modelCap: 'all',
@@ -807,8 +918,7 @@
     const loadedFirst = Array.isArray(s.ps?.models)
       ? s.ps.models.map((m) => m.name || m.model).find((n) => n && n !== 'model-faker')
       : '';
-    const activeLabel = s.ps?.current || loadedFirst || loadedModels()[0]?.name || (s.running && s.modelTag) || (s.asrTag ? `ASR: ${s.asrTag}` : '') ||
-      (s.embedTag ? `Embed: ${s.embedTag}` : '') || (s.decisionTag ? `Decision: ${s.decisionTag}` : '');
+    const activeLabel = running ? (s.ps?.current || loadedFirst || loadedModels()[0]?.name || '') : '';
     const modelLabel = activeLabel ? ` · ${activeLabel}` : '';
     $('railServerMeta').textContent = `:${s.port || 52625}${modelLabel}`;
 
@@ -1165,6 +1275,7 @@
         const selected = m.name === state.selectedTag;
         const pullingThis = state.pull.active && state.pull.tag === m.name;
         const pills = [];
+        if (state.updates.get(m.name)?.status === 'update_available') pills.push('<span class="pill pill-success">'+t('eng.available')+'</span>');
         if (m.vlm) pills.push('<span class="pill pill-accent">Vision</span>');
         if (isPureAsrModel(m)) {
           pills.push('<span class="pill pill-warning">ASR</span>');
@@ -1227,6 +1338,7 @@
     pill.textContent = model.installed ? t('models.installed') : t('models.notInstalled');
     pill.className = `pill ${model.installed ? 'pill-success' : 'pill-muted'}`;
 
+    $('updateModel').classList.toggle('hidden', state.updates.get(model.name)?.status !== 'update_available' || state.pull.active);
     const badges = [];
     const covered = new Set();
     if (model.vlm) { badges.push('<span class="pill pill-accent">Vision</span>'); covered.add('vision'); }
@@ -1336,7 +1448,7 @@
 
     // Chat model selector
     const chatSel = $('chatModelSelect');
-    const prevChat = chatSel.value || state.server?.ps?.current || state.server?.modelTag || '';
+    const prevChat = state.selectLiveChat ? (state.server?.ps?.current || state.server?.modelTag) : chatSel.value || state.server?.ps?.current || state.server?.modelTag || '';
     const chatCandidates = chatChoices();
     const chatOpts = chatCandidates.map((m) => `<option value="${escapeHtml(m.name)}">${m.installed ? '✓ ' : ''}${escapeHtml(m.name)}</option>`);
     chatSel.innerHTML = chatOpts.join('');
@@ -1346,6 +1458,8 @@
       chatSel.value = chatCandidates[0].name;
     }
 
+    if (state.server?.running && chatCandidates.length) state.selectLiveChat=false;
+    syncChatFeatures();
     // Playground specialized selectors (ASR, Embed, Rerank, Decision)
     const fillPgSelect = (el, list, preferred) => {
       if (!el) return;
@@ -1355,10 +1469,10 @@
       else if (list.length > 0) el.value = list[0].name;
     };
     const rerankModels = sortInstalledFirst(state.models.filter((m) => isRerankModel(m)));
-    fillPgSelect($('asrModelSelect'), asrModels, state.server?.asrTag || state.settings?.server?.asrTag);
-    fillPgSelect($('embedModelSelect'), embedModels, state.server?.embedTag || state.settings?.server?.embedTag);
-    fillPgSelect($('rerankModelSelect'), rerankModels, state.server?.modelTag);
-    fillPgSelect($('decModelSelect'), decisionModels, state.server?.decisionTag || state.settings?.server?.decisionTag);
+    fillPgSelect($('asrModelSelect'), asrModels, slots().asr || state.server?.asrTag || state.settings?.server?.asrTag);
+    fillPgSelect($('embedModelSelect'), embedModels, slots().embed || state.server?.embedTag || state.settings?.server?.embedTag);
+    fillPgSelect($('rerankModelSelect'), rerankModels, slots().rerank || state.server?.modelTag);
+    fillPgSelect($('decModelSelect'), decisionModels, slots().decision || state.server?.decisionTag || state.settings?.server?.decisionTag);
     renderPlaygroundBanners();
   }
 
@@ -1395,6 +1509,38 @@
     return Number.isFinite(n) ? n : fallback;
   }
 
+  function reconcileEngineFields() {
+    const local = $('srvUseLocalDir').checked;
+    const model = !local && state.models.find(m => m.name === $('srvModelSelect').value);
+    const backend = $('opt-backend');
+    const options = model && model.backend_provider !== 'builtin' ? [model.backend] :
+      model?.available_backends || (model ? [model.backend] : state.models.flatMap(m=>m.available_backends || [m.backend]));
+    const names = [...new Set(options.filter(Boolean))];
+    const current = backend.value || backend.dataset.pending || '';
+    backend.innerHTML = '<option value="">' + escapeHtml(t('eng.default')) + '</option>' +
+        names.map(name=>'<option>'+escapeHtml(name)+'</option>').join('');
+    if (names.includes(current)) backend.value = current;
+    if (state.models.length) delete backend.dataset.pending;
+    const bits = $('opt-kv-cache-bits');
+    bits.disabled = (backend.value || model?.backend) !== 'core';
+    bits.querySelector('option[value="8"]').disabled = (model?.platform || state.lastValidate?.npu_platform) !== 'aie4';
+    if (bits.selectedOptions[0]?.disabled) bits.value = '';
+    $('opt-auto-models').disabled = !$('opt-auto-model').checked;
+    $('opt-think').disabled = $('opt-tools').disabled = !local;
+    $('opt-kv-spill-max-gb').disabled = !$('opt-kv-spill-dir').value.trim();
+    $('srvEmbedTag').disabled = !!model && isEmbedModel(model);
+  }
+
+  function readEngineFields() {
+    const entries = {};
+    document.querySelectorAll('[data-engine]').forEach(el => {
+      if (el.disabled) return;
+      const value = el.type === 'checkbox' ? (el.checked ? '1' : '') : el.value.trim();
+      if (value) entries[el.dataset.engine] = value;
+    });
+    return entries;
+  }
+
   function loadServerForm(cfg) {
     if (!cfg) return;
     state.pendingServerSelects = {
@@ -1403,6 +1549,13 @@
       embedTag: cfg.embedTag || '',
       decisionTag: cfg.decisionTag || '',
     };
+    document.querySelectorAll('[data-engine]').forEach(el => {
+      const value = cfg.advanced?.[el.dataset.engine] || '';
+      if (el.type === 'checkbox') el.checked = value === '1';
+      else el.value = value;
+      if (el.id === 'opt-backend') el.dataset.pending = value;
+      if (value) el.closest('details').open = true;
+    });
     $('srvUseLocalDir').checked = Boolean(cfg.useLocalDir);
     $('srvCatalogModelBlock').classList.toggle('hidden', Boolean(cfg.useLocalDir));
     $('srvLocalDirBlock').classList.toggle('hidden', !cfg.useLocalDir);
@@ -1456,6 +1609,7 @@
   }
 
   function readServerForm() {
+    reconcileEngineFields();
     const activePmode = $('srvPmodeGroup').querySelector('.seg-btn.active')?.dataset.pmode || 'performance';
     const ctxPreset = $('srvCtxLenPreset').value;
     const ctxLen = ctxPreset === 'custom'
@@ -1463,6 +1617,7 @@
       : parseIntOr(ctxPreset, 0);
 
     return {
+      advanced: readEngineFields(),
       modelTag: $('srvModelSelect').value || '',
       useLocalDir: $('srvUseLocalDir').checked,
       modelDir: $('srvModelDir').value.trim(),
@@ -1477,7 +1632,7 @@
       corsOrigins: $('srvCorsOrigins').value.trim(),
       preemption: $('srvPreemption').checked,
       asrTag: $('srvAsrTag').value || '',
-      embedTag: $('srvEmbedTag').value || '',
+      embedTag: $('srvEmbedTag').disabled ? '' : $('srvEmbedTag').value || '',
       decisionTag: $('srvDecisionTag').value || '',
       prefixSlots: parseIntOr($('srvPrefixSlots').value, -1),
       prefixCacheMb: parseIntOr($('srvPrefixMb').value, -1),
@@ -1722,7 +1877,10 @@
     const bodyHtml = visible
       ? `<div class="md-body">${renderMarkdown(visible)}</div>`
       : (m.streaming ? '<span class="spinner"></span>' : '');
-    return `${thinkHtml}${bodyHtml}`;
+    const extra = [[m.calls?.length && m.calls,'test.tools'], [m.usage,'test.details']]
+      .filter(([v])=>v).map(([v,k])=>'<details class="usage-detail"><summary>'+escapeHtml(t(k))+'</summary><pre>'+
+        escapeHtml(JSON.stringify(v,null,2))+'</pre></details>').join('');
+    return thinkHtml + bodyHtml + extra;
   }
 
   function buildAssistantMetaHtml(m, idx) {
@@ -1816,7 +1974,7 @@
           ? `<div class="user-msg-media">${m.attachments.map((a) => (
               a.kind === 'image'
                 ? `<img class="user-msg-img" src="${a.dataUrl}" alt="${escapeHtml(a.name)}" />`
-                : `<span class="user-msg-audio-pill mono">🎙 ${escapeHtml(a.name)}</span>`
+                : `<span class="user-msg-audio-pill mono">${a.kind === 'video' ? '▶' : '🎙'} ${escapeHtml(a.name)}</span>`
             )).join('')}</div>`
           : '';
         const textHtml = m.content ? `<div>${escapeHtml(m.content).replace(/\n/g, '<br>')}</div>` : '';
@@ -1851,6 +2009,17 @@
     state.serverBusy = true;
     renderServerChrome();
     try {
+      // Drop overrides which apply only to a previous local folder/backend.
+      cfg = {...cfg, advanced:{...cfg.advanced}};
+      if (!cfg.useLocalDir) {
+        delete cfg.advanced.think;
+        delete cfg.advanced.tools;
+        const primary = state.models.find(m=>m.name===cfg.modelTag);
+        if (primary && isEmbedModel(primary)) cfg.embedTag = '';
+        if (primary && cfg.advanced.backend && !primary.available_backends?.includes(cfg.advanced.backend))
+          delete cfg.advanced.backend;
+        if ((cfg.advanced.backend || primary?.backend) !== 'core') delete cfg.advanced['kv-cache-bits'];
+      }
       const res = await rpc('start_serve', cfg);
       applyServerResult(res);
       return true;
@@ -1954,7 +2123,44 @@
     return Boolean(lower) && !lower.startsWith('whisper');
   }
 
+  async function syncDecisionCapabilities() {
+    const tag = slots().decision;
+    const key = tag ? state.server.baseUrl + '/' + tag : '';
+    if (key === state.decisionKey) return;
+    state.decisionKey = key;
+    state.decisionCaps = null;
+    $('decAttachImgBtn').disabled = false;
+    if (!key) {
+      const select=$('decTypeSelect');
+      select.querySelectorAll('[data-extra]').forEach(el=>el.remove());
+      for (const opt of select.options) opt.disabled=false;
+      updateDecisionTypeUi();
+      return;
+    }
+    try {
+      const result = await rpc('get_systemone_models');
+      if (state.decisionKey !== key) return;
+      const model = result.models?.find(m=>m.id===tag);
+      if (!model) return;
+      state.decisionCaps=model;
+      $('decAttachImgBtn').disabled = Array.isArray(model.modalities) && !model.modalities.includes('image');
+      const types = model.question_types || ['choice','noul','score'];
+      const select=$('decTypeSelect');
+      const previous=select.value;
+      select.querySelectorAll('[data-extra]').forEach(el=>el.remove());
+      for (const opt of select.options) opt.disabled=!types.includes(opt.value);
+      for (const kind of types.filter(x=>!['choice','score','noul'].includes(x))) {
+        const opt=new Option(kind,kind);
+        opt.dataset.extra='true';
+        select.add(opt);
+      }
+      select.value=types.includes(previous)?previous:types[0];
+      updateDecisionTypeUi();
+    } catch(e) { if (state.decisionKey===key) state.decisionKey=null; }
+  }
+
   function renderPlaygroundBanners() {
+    syncDecisionCapabilities();
     const s = state.server || {};
     const running = s.mode === 'running' || s.mode === 'external';
     const starting = s.mode === 'starting';
@@ -2139,7 +2345,7 @@
     strip.innerHTML = state.chatAttachments.map((a, idx) => (
       a.kind === 'image'
         ? `<div class="attach-chip"><img class="attach-thumb" src="${a.dataUrl}" alt="${escapeHtml(a.name)}" /><span class="truncate">${escapeHtml(a.name)}</span><button class="attach-remove" data-rm-att="${idx}">×</button></div>`
-        : `<div class="attach-chip mono"><span>🎙</span><span class="truncate">${escapeHtml(a.name)}</span><button class="attach-remove" data-rm-att="${idx}">×</button></div>`
+        : `<div class="attach-chip mono"><span>${a.kind === 'video' ? '▶' : '🎙'}</span><span class="truncate">${escapeHtml(a.name)}</span><button class="attach-remove" data-rm-att="${idx}">×</button></div>`
     )).join('');
     strip.querySelectorAll('[data-rm-att]').forEach((btn) => {
       btn.onclick = () => {
@@ -2249,7 +2455,7 @@
         textOut = typeof d === 'string' ? d : (res.raw || '');
       }
       state.asrText = textOut;
-      $('asrOutputText').textContent = textOut || '(empty)';
+      $('asrOutputText').textContent = res.silent ? t('test.silent') : textOut || t('test.noSpeech');
       $('asrMetrics').innerHTML = metrics.map((m) => `<span class="pill pill-accent mono">${escapeHtml(m)}</span>`).join('');
       $('asrMetrics').classList.remove('hidden');
     } catch (e) {
@@ -2309,10 +2515,10 @@
     $('embedRunBtn').disabled = true;
     $('embedRunBtn').textContent = t('pg.running');
     try {
-      const res = await rpc('run_embeddings', { model, input: lines });
+      const res = await rpc('run_embeddings', { model, input: lines, dimensions:Number($('embedDim').value)||0, encoding:$('embedEncoding').value });
       state.embedLastJson = res.data;
       const items = (res.data?.data || []).slice().sort((a, b) => a.index - b.index);
-      const vecs = items.map((it) => it.embedding || []);
+      const vecs = items.map((it) => decodeEmbedding(it.embedding || []));
       const dim = vecs[0]?.length || 0;
       const ms = Number(res.elapsedMs) || 0;
       const tokens = res.data?.usage?.prompt_tokens || res.data?.usage?.total_tokens || 0;
@@ -2436,6 +2642,7 @@
 
   function updateDecisionTypeUi() {
     const kind = $('decTypeSelect').value;
+    $('decCriteriaField').classList.toggle('hidden', !['choice','noul','score'].includes(kind));
     const label = $('decCriteriaLabel');
     if (kind === 'choice') label.textContent = t('pg.decCriteriaChoice');
     else if (kind === 'noul') label.textContent = t('pg.decCriteriaNoul');
@@ -2510,6 +2717,8 @@
       toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
       return;
     }
+    if (state.decImages.length && $('decAttachImgBtn').disabled) return toast(t('test.unsupported'),'error');
+    $('decProbBars').textContent='';
     const stateText = $('decStateInput').value.trim();
     const instructions = $('decQuestionInput').value.trim();
     const kind = $('decTypeSelect').value;
@@ -2618,6 +2827,7 @@
         }).join('');
       }
 
+      if (!entries.length && !ans.error) $('decProbBars').textContent = JSON.stringify(ans,null,2);
       $('decRawBox').textContent = JSON.stringify(res.data, null, 2);
       $('decRawDetails').classList.remove('hidden');
     } catch (e) {
@@ -2652,12 +2862,126 @@
       return;
     }
     $('chatModelSelect').value = tag;
+    syncChatFeatures();
     switchPgMode('chat');
     if (!state.server.running && !state.server.starting) {
       const cfg = { ...readServerForm(), useLocalDir: false, modelTag: tag };
       loadServerForm(cfg);
       await startServeWithLock(cfg);
     }
+  }
+
+  function generationOptions() {
+    const opts = JSON.parse($('chatExtras').value.trim() || '{}');
+    if (!opts || Array.isArray(opts) || typeof opts !== 'object' ||
+        Object.keys(opts).some(k=>!['tools','tool_choice','response_format'].includes(k))) throw Error(t('test.invalid'));
+    for (const key of ['top_p', 'top_k', 'min_p']) {
+      const el = $(key);
+      if (!el.checkValidity()) throw Error(t('test.invalid'));
+      if (el.value !== '') opts[key] = Number(el.value);
+    }
+    if ($('effort').value) opts.reasoning_effort = $('effort').value;
+    return opts;
+  }
+
+  function previewBody() {
+    const path = $('apiPath').value;
+    const model = $('chatModelSelect').value;
+    const text = $('chatInput').value.trim() || 'Hello';
+    const messages = [{role:'user', content:text}];
+    $('apiBench').classList.toggle('hidden',path!=='/v1/chat/completions');
+    const examples = {
+      '/v1/chat/completions':{model,messages,max_tokens:64,temperature:0},
+      '/v1/systemone':{state:text,questions:{q1:{type:'choice',instructions:'Topic?',criteria:{help:'Support',other:'Other'}}}},
+      '/v1/route':{model:'auto',messages},
+      '/tokenize':{content:text}, '/detokenize':{tokens:[1,2]}, '/apply-template':{messages},
+      '/v1/responses':{model,input:text,max_output_tokens:64},
+      '/v1/messages':{model,messages,max_tokens:64}, '/v1/completions':{model,prompt:text,max_tokens:64},
+      '/api/chat':{model,messages,options:{num_predict:64}}, '/api/generate':{model,prompt:text,options:{num_predict:64}},
+    };
+    $('apiBody').hidden = !examples[path];
+    $('apiBody').value = JSON.stringify(examples[path] || {},null,2);
+    $('apiReply').textContent = '';
+  }
+
+  function syncChatFeatures() {
+    const selected = state.models.find(m=>m.name === $('chatModelSelect').value);
+    const caps = selected ? modelCaps(selected) : [];
+    $('chatAttachVideoBtn').classList.toggle('hidden',!caps.includes('video'));
+    $('singleNotice').classList.toggle('hidden',!caps.includes('single-turn'));
+    $('routePreview').classList.toggle('hidden',!slots().auto);
+    $('sweepSample').classList.toggle('hidden',selected?.details?.family !== 'sweep-next-edit');
+  }
+
+  function setupPlayground() {
+    $('chatModelSelect').onchange = syncChatFeatures;
+    $('sweepSample').onclick = () => {
+      $('chatInput').value = 'Complete the next edit in this Python function:\n\ndef add(a, b):\n    return a +';
+    };
+    $('openGeneration').onclick = () => $('generation').showModal();
+    $('saveGeneration').onclick = () => {
+      try { generationOptions(); $('generation').close(); }
+      catch(e) { $('chatExtras').setCustomValidity(t('test.invalid')); $('chatExtras').reportValidity(); }
+    };
+    $('generation').oninput = () => $('chatExtras').setCustomValidity('');
+    $('apiOpen').onclick = () => { previewBody(); $('apiDialog').showModal(); };
+    $('apiClose').onclick = () => $('apiDialog').close();
+    $('apiPath').onchange = previewBody;
+    $('apiBench').onclick = async () => {
+      if ($('apiPath').value !== '/v1/chat/completions') return;
+      const controls = ['apiBench','apiSend','apiPath','apiBody'].map($);
+      controls.forEach(x=>x.disabled=true);
+      const rows=[];
+      try {
+        const body=JSON.parse($('apiBody').value);
+        for (let i=1;i<=3 && $('apiDialog').open;i++) {
+          $('apiReply').textContent=t('pg.running')+' '+i+'/3';
+          const res=await rpc('diagnose',{path:'/v1/chat/completions',body});
+          const {model,usage}=JSON.parse(res.body);
+          rows.push({run:i,model,elapsed_ms:Math.round(res.elapsedMs),usage});
+        }
+        $('apiReply').textContent=JSON.stringify(rows,null,2);
+      } catch(e) { $('apiReply').textContent=e.message; }
+      finally { controls.forEach(x=>x.disabled=false); }
+    };
+    $('apiSend').onclick = async () => {
+      $('apiSend').disabled = $('apiBench').disabled = $('apiPath').disabled = true;
+      $('apiReply').textContent = t('pg.running');
+      try {
+        const res = await rpc('diagnose',{path:$('apiPath').value,body:JSON.parse($('apiBody').value)});
+        let text = res.body;
+        try { text = JSON.stringify(JSON.parse(text),null,2); } catch {}
+        $('apiReply').textContent = Math.round(res.elapsedMs)+' ms\n'+text;
+      } catch(e) { $('apiReply').textContent=e.message; }
+      finally { $('apiSend').disabled=$('apiBench').disabled=$('apiPath').disabled=false; }
+    };
+    $('routePreview').onclick = () => {
+      $('apiPath').value='/v1/route';
+      $('apiOpen').click();
+      $('apiSend').click();
+    };
+    $('chatAttachVideoBtn').onclick = async () => {
+      try {
+        const r = await rpc('pick_file',{kind:'video',title:t('test.video')+' · 25 MiB'});
+        if (!r.base64) return;
+        state.chatAttachments.push({kind:'video', name:r.name, dataUrl:'data:'+r.mime+';base64,'+r.base64});
+        renderChatAttachments();
+      } catch(e) { toast(e.message,'error'); }
+    };
+  }
+
+  function mediaPart(att) {
+    if (att.kind === 'image') return {type:'image_url',image_url:{url:att.dataUrl}};
+    if (att.kind === 'video') return {type:'video_url',video_url:{url:att.dataUrl}};
+    return {type:'input_audio',input_audio:{data:att.base64,format:att.format || 'wav'}};
+  }
+
+  function decodeEmbedding(v) {
+    if (Array.isArray(v)) return v;
+    const bytes=Uint8Array.from(atob(v),c=>c.charCodeAt(0));
+    if (bytes.length % 4) throw Error('Invalid float32 embedding');
+    const view=new DataView(bytes.buffer);
+    return Array.from({length:bytes.length/4},(_,i)=>view.getFloat32(4*i,true));
   }
 
   async function sendChatMessage() {
@@ -2674,6 +2998,14 @@
       return;
     }
 
+    let options;
+    try { options=generationOptions(); } catch { toast(t('test.invalid'),'error');return; }
+    const meta = state.models.find(m=>m.name===model);
+    const caps = meta ? modelCaps(meta) : [];
+    if (attachments.some(a=>a.kind==='video' && !caps.includes('video')) ||
+        attachments.reduce((n,a)=>n+(a.dataUrl?.length || a.base64?.length || 0),0)>36*1024*1024) {
+      toast(t('test.unsupported'),'error');return;
+    }
     $('chatInput').value = '';
     state.chatAttachments = [];
     renderChatAttachments();
@@ -2689,7 +3021,7 @@
     const apiMessages = [];
     const sys = $('chatSysPromptInput').value.trim();
     if (sys) apiMessages.push({ role: 'system', content: sys });
-    for (const m of state.chatHistory.slice(0, -1)) {
+    for (const m of state.chatHistory.slice(caps.includes('single-turn') ? -2 : 0, -1)) {
       if (m.error) continue;
       if (m.role === 'assistant') {
         const clean = extractThinkTags(m.content, m.reasoning).visible.trim();
@@ -2698,11 +3030,8 @@
       } else if (Array.isArray(m.attachments) && m.attachments.length > 0) {
         const parts = [];
         for (const att of m.attachments) {
-          if (att.kind === 'image') {
-            parts.push({ type: 'image_url', image_url: { url: att.dataUrl } });
-          } else if (att.kind === 'audio') {
-            parts.push({ type: 'input_audio', input_audio: { data: att.base64, format: att.format || 'wav' } });
-          }
+          if (att.kind === 'video' && !caps.includes('video')) continue;
+          parts.push(mediaPart(att));
         }
         if (m.content) parts.push({ type: 'text', text: m.content });
         apiMessages.push({ role: 'user', content: parts });
@@ -2716,7 +3045,7 @@
 
     try {
       const res = await rpc('chat_send', {
-        model,
+        model, options,
         messages: apiMessages,
         temperature: Number.isFinite(tempVal) ? tempVal : 0.7,
         maxTokens: Number.isFinite(maxTokVal) && maxTokVal > 0 ? maxTokVal : 2048,
@@ -2737,13 +3066,21 @@
   function handleBackendEvent(event, data) {
     switch (event) {
       case 'server_state':
+        if (data.running && !state.server.running) {
+          state.selectLiveChat=true;
+          for (const id of ['asrModelSelect','embedModelSelect','rerankModelSelect','decModelSelect']) $(id).value='';
+        }
         state.server = data;
         populateModelSelects();
         renderServerChrome();
         break;
 
       case 'server_saved':
-        state.settings.server = data;
+        if (state.settings) state.settings.server = data;
+        break;
+      case 'server_restored':
+        loadServerForm(data);
+        toast(t('test.changed'),'info');
         break;
       case 'operation_error':
         toast(data.message, 'error');
@@ -2800,6 +3137,7 @@
         break;
 
       case 'pull_done':
+        if (data.ok) state.updates.delete(data.tag);
         state.pull.active = false;
         renderPullBanner();
         renderModels();
@@ -2836,9 +3174,16 @@
             last.content += (last.content ? '\n\n' : '') + `⚠️ ${data.error}`;
           } else {
             const parts = [];
-            if (data.tps > 0) parts.push(`${data.tps.toFixed(1)} tok/s`);
+            last.usage = data.usage;
+            last.calls = data.calls;
+            const rate = data.usage?.decoding_speed_tps;
+            if (data.actualModel) parts.push(data.actualModel);
+            if (rate > 0) parts.push(rate.toFixed(1)+' tok/s');
+            else if (data.tps > 0) parts.push('≈'+data.tps.toFixed(1)+(data.usage?' tok/s':' chunks/s'));
+            if (data.usage?.prompt_tokens_details?.cached_tokens != null)
+              parts.push('KV '+data.usage.prompt_tokens_details.cached_tokens+'/'+data.usage.prompt_tokens);
             if (data.ttftMs > 0) parts.push(`TTFT ${Math.round(data.ttftMs)} ms`);
-            if (data.tokens > 0) parts.push(`${data.tokens} tok`);
+            if (data.tokens > 0) parts.push(data.tokens+(data.usage?' tok':' chunks'));
             if (data.cancelled) parts.push(t('chat.stopped'));
             last.meta = parts.join(' · ');
           }
@@ -2918,6 +3263,7 @@
 
   // ---- Wire DOM Listeners ----
   function wireEvents() {
+    setupPlayground();
     // Nav
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.onclick = () => switchView(btn.dataset.view);
@@ -2989,6 +3335,42 @@
       renderModels();
     };
     $('modelsRefreshBtn').onclick = () => refreshModels();
+
+    document.querySelectorAll('[data-engine]').forEach(el => el.addEventListener('change', updateServeCmdPreview));
+    document.querySelectorAll('[data-directory]').forEach(btn => btn.onclick = async () => {
+      const input = $('opt-' + btn.dataset.directory);
+      try {
+        const result = await rpc('pick_folder', {initialDir:input.value});
+        if (result.path) input.value = result.path;
+        updateServeCmdPreview();
+      } catch(e) { toast(e.message,'error'); }
+    });
+    $('scanUpdates').onclick = async () => {
+      $('scanUpdates').disabled = true;
+      try {
+        const result = await rpc('check_updates');
+        state.updates = new Map(result.models.map(m=>[m.name,m.update]));
+        const changed = result.models.filter(m=>m.update?.status==='update_available');
+        if (changed.length) {
+          state.modelFilter = 'installed';
+          state.modelCap = 'all';
+          state.modelSearch = $('modelSearchInput').value = '';
+          state.selectedTag = changed[0].name;
+          toast(t('eng.available')+' · '+changed.length,'info');
+        } else toast(t(result.models.some(m=>m.update?.status!=='up_to_date') ? 'eng.scanError' : 'eng.none'),'info');
+        renderModels();
+      } catch(e) { toast(e.message,'error'); }
+      finally { $('scanUpdates').disabled = false; }
+    };
+    $('updateModel').onclick = async () => {
+      const tag=state.selectedTag;
+      if (state.updates.get(tag)?.status !== 'update_available') return;
+      if (!await showConfirmModal(t('eng.upgrade'),tag+' · Hugging Face')) return;
+      try {
+        await rpc('start_pull',{tag,update:true,force:false,modelscope:false});
+        renderModelInspector();
+      } catch(e) { toast(e.message,'error'); }
+    };
 
     // Model inspector actions
     $('inspDownloadBtn').onclick = async () => {

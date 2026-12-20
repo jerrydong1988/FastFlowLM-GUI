@@ -30,6 +30,9 @@ bool has_minimized_flag(LPWSTR cmdline) {
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR cmdline, int) {
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
+#ifdef FLM_GUI_TEST_INSTANCE
+    HANDLE single_mutex = nullptr;
+#else
     HANDLE single_mutex = CreateMutexW(nullptr, FALSE, L"Local\\FastFlowLM_Desktop_SingleInstance_v1");
     if (single_mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
         AllowSetForegroundWindow(ASFW_ANY);
@@ -41,11 +44,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR cmdline, int) {
         return 0;
     }
 
+#endif
     const HRESULT com_hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     INITCOMMONCONTROLSEX icc{sizeof(icc), ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
 
+#ifdef FLM_GUI_TEST_INSTANCE
+    const auto settings_path = std::filesystem::temp_directory_path() / L"flm-desktop-probe.json";
+#else
     const auto settings_path = flm_gui::AppSettings::default_path();
+#endif
     const flm_gui::AppSettings settings = flm_gui::AppSettings::load(settings_path);
     const bool start_minimized = has_minimized_flag(cmdline);
 

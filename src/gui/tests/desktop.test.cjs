@@ -11,10 +11,10 @@ function mock() {
     if (!els.has(id)) els.set(id,{ value:'',style:{},classList:{add(){},remove(){},toggle(k,on){this[k]=on}},closest(){return null},querySelectorAll(){return []} });
     return els.get(id);
   }
-  const context = {document:{getElementById:get},window:{},send:(...args)=>calls.push(args), console};
+  const context = {atob,document:{getElementById:get},window:{},send:(...args)=>calls.push(args), console};
   vm.runInNewContext(source.replace("document.addEventListener('DOMContentLoaded', boot);", `
     rpc=async (...args)=>{send(...args);return {data:{}}};toast=()=>{};
-    globalThis.api={state,loadedModels,slotReady,chatChoices,modelCaps,runDecisionTest};
+    globalThis.api={state,loadedModels,slotReady,chatChoices,modelCaps,runDecisionTest,mediaPart,decodeEmbedding,cosineSim,encodePcm16Wav,renderMarkdown,I18N};
   `), context);
   return {...context.api,get,calls};
 }
@@ -43,4 +43,38 @@ test('local folder cannot silently fall back to the catalog',()=>{
   assert.equal(chatChoices().length,0);
   state.server.ps.models.push({name:'mypackage:local'});
   assert.equal(chatChoices()[0].name,'mypackage:local');
+});
+test('new catalog roles and video payload',()=>{
+  const {modelCaps,mediaPart}=mock();
+  const {models}=require('../../model_list.json');
+  assert.ok(modelCaps(models['sweep-next-edit']['0.5b']).includes('single-turn'));
+  assert.ok(modelCaps(models['ornith1.5-dflash']['9b']).includes('speculative'));
+  assert.ok(modelCaps(models['muse-glimmer1.5']['30b']).includes('video'));
+  const video=mediaPart({kind:'video',dataUrl:'data:video/mp4;base64,AAAA'});
+  assert.equal(video.type,'video_url');
+  assert.equal(video.video_url.url, 'data:video/mp4;base64,AAAA');
+});
+test('DOM, translation and bridge contract',()=>{
+  const {I18N}=mock();
+  const html=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
+  const bridge=fs.readFileSync(path.join(__dirname,'../win/backend_bridge.cpp'),'utf8');
+  const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+  assert.equal(ids.length,new Set(ids).size);
+  for(const [,id] of source.matchAll(/\$\('([^']+)'\)/g)) assert.ok(ids.includes(id),id);
+  assert.deepEqual(Object.keys(I18N.zh).sort(),Object.keys(I18N.en).sort());
+  for(const [,key] of html.matchAll(/data-i18n(?:-placeholder|-title)?="([^"]+)"/g)) assert.ok(I18N.en[key],key);
+  for(const [,action] of source.matchAll(/\brpc\('([^']+)'/g)) assert.ok(bridge.includes('action == "'+action+'"'),action);
+  const version=fs.readFileSync(path.join(__dirname,'../app_version.hpp'),'utf8').match(/FLM_GUI_VERSION_STR "([^"]+)"/)[1];
+  for(const [name,prefix] of [['flm.iss','AppVersion='],['flm.wxs','Version="']]){
+    const folder=name==='flm.iss'?'inno':'wix';
+    assert.ok(fs.readFileSync(path.join(__dirname,'../../',folder,name),'utf8').includes(prefix+version));
+  }
+  assert.ok(html.includes('v'+version+' · Ryzen AI'));
+});
+test('audio, base64 vectors, Markdown and cosine similarity',()=>{
+  const ui=mock();
+  assert.equal(ui.encodePcm16Wav(new Float32Array(4800),48000,16000).byteLength,3244);
+  const v=ui.decodeEmbedding('AACAPwAAAAA=');
+  assert.equal(ui.cosineSim(v,[1,0]),1);
+  assert.ok(ui.renderMarkdown('#### Title').includes('<h4>Title</h4>'));
 });

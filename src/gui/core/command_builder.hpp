@@ -30,7 +30,7 @@ public:
     static CommandSpec build_version();
     static CommandSpec build_validate();
     static CommandSpec build_list(std::string_view filter);
-    static CommandSpec build_pull(std::string_view tag, bool force, bool modelscope, bool dry_run = false);
+    static CommandSpec build_pull(std::string_view tag, bool force, bool modelscope, bool dry_run = false, bool update = false);
     static CommandSpec build_remove(std::string_view tag);
     static CommandSpec build_check(std::string_view tag, bool modelscope = false);
     static CommandSpec build_serve(const ServerConfig& config, bool modelscope = false);

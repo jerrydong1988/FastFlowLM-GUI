@@ -2,6 +2,8 @@
 #include "utf8_win.hpp"
 
 #include <cctype>
+#include <sstream>
+#include <charconv>
 
 namespace flm_gui {
 
@@ -99,12 +101,14 @@ CommandSpec CommandBuilder::build_list(std::string_view filter) {
     return succeed({"list", "--json", "--filter", std::string(filter)});
 }
 
-CommandSpec CommandBuilder::build_pull(std::string_view tag, bool force, bool modelscope, bool dry_run) {
+CommandSpec CommandBuilder::build_pull(std::string_view tag, bool force, bool modelscope, bool dry_run, bool update) {
+    if (update && (dry_run || modelscope)) return fail("bad-update", "Updates require Hugging Face and cannot use dry run.");
     if (!is_valid_tag(tag)) {
         return fail("bad-tag", "Invalid model tag.");
     }
     std::vector<std::string> args = {"pull", std::string(tag)};
     if (force) args.push_back("--force");
+    if (update) args.push_back("--update");
     if (modelscope) {
         args.push_back("--modelscope");
         args.push_back("1");
@@ -201,6 +205,63 @@ CommandSpec CommandBuilder::build_serve(const ServerConfig& config, bool modelsc
         args.push_back("--preemption");
         args.push_back("1");
     }
+
+    // Only explicitly supported switches cross the WebView boundary.
+    const auto& ext = config.advanced;
+    if (!ext.is_object()) return fail("bad-options", "Expected an object of engine settings.");
+    for (const auto& [key, raw] : ext.items()) {
+        if (!raw.is_string()) return fail("bad-option", key);
+        const auto value = raw.get<std::string>();
+        if (value.empty()) continue;
+        const auto flag = "--" + key;
+        auto invalid = [&]() { return fail("invalid-option", "Invalid value for " + flag); };
+        if (value.find('\0') != value.npos || value.size() > 8192) return invalid();
+        if (key == "auto-model" || key == "allow-request-half-close") {
+            if (value != "1") return invalid();
+            args.push_back(flag);
+            continue;
+        }
+        if (key == "auto-models") {
+            if (!ext.contains("auto-model") || ext.at("auto-model") != "1" || value.back() == ',') return invalid();
+            std::istringstream tags(value);
+            std::string tag;
+            while (std::getline(tags, tag, ',')) if (!is_valid_tag(tag)) return invalid();
+        } else if (key == "model-extension") {
+            std::istringstream paths(value);
+            std::string path;
+            while (std::getline(paths, path)) {
+                if (path.empty()) continue;
+                if (path.front() == '-') return invalid();
+                args.insert(args.end(), {flag, path});
+            }
+            continue;
+        } else if (key == "backend") {
+            if (!is_valid_family(value)) return invalid();
+        } else if (key == "kv-cache-bits") {
+            if (value != "8" && value != "16") return invalid();
+        } else if (key == "think" || key == "tools") {
+            if (!config.use_local_dir || (value != "on" && value != "off")) return invalid();
+        } else if (key == "kv-spill-dir" || key == "allow-raw-path") {
+            if (value.front() == '-') return invalid();
+        } else if (key == "kv-spill-max-gb") {
+            double gb = 0;
+            const auto result = std::from_chars(value.data(), value.data()+value.size(), gb);
+            if (result.ec != std::errc{} || result.ptr != value.data()+value.size() ||
+                !(gb > 0 && gb <= 1048576) || !ext.contains("kv-spill-dir") || ext.at("kv-spill-dir") == "") return invalid();
+        } else {
+            const bool allow_zero = key == "prefix-min-boundary" || key == "prefix-min-gain" || key == "img-pre-resize";
+            if (!allow_zero && key != "prefill-chunk-len" && key != "max-raw-frames" && key != "max-raw-mb" &&
+                key != "idle-timeout" && key != "read-timeout" && key != "write-timeout" &&
+                key != "max-requests-per-connection") return invalid();
+            int number = 0;
+            auto result = std::from_chars(value.data(), value.data()+value.size(), number);
+            if (result.ec != std::errc{} || result.ptr != value.data()+value.size() ||
+                number < (allow_zero ? 0 : 1) || (key == "img-pre-resize" && number > 8)) return invalid();
+        }
+        args.insert(args.end(), {flag, value});
+    }
+    if (config.prefix_slots > 32 || config.prefix_slots < -1 || config.prefix_cache_mb < -1)
+        return fail("bad-prefix", "Prefix slots must be -1..32 and cache size cannot be below -1.");
 
     if (!config.asr_tag.empty()) {
         if (!is_valid_tag(config.asr_tag)) {

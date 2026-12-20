@@ -61,6 +61,7 @@ void test_settings_roundtrip_and_resilience() {
     s.server.power_mode = "turbo";
     s.server.ctx_len = 16384;
     s.server.max_loaded_models = 2;
+    s.server.advanced = {{"auto-model","1"}, {"kv-spill-dir","C:/temp/flm snapshots"}};
     s.server.model_dir = "D:\\模型\\Qwen3.5";
     s.chat.system_prompt = "你好，请简洁回答。";
     s.chat.temperature = 0.3;
@@ -77,6 +78,7 @@ void test_settings_roundtrip_and_resilience() {
     CHECK(loaded.server.power_mode == "turbo");
     CHECK(loaded.server.ctx_len == 16384);
     CHECK(loaded.server.max_loaded_models == 2);
+    CHECK(loaded.server.advanced == s.server.advanced);
     CHECK(loaded.server.model_dir == "D:\\模型\\Qwen3.5");
     CHECK(loaded.chat.system_prompt == "你好，请简洁回答。");
     CHECK(std::abs(loaded.chat.temperature - 0.3) < 1e-6);
@@ -135,6 +137,23 @@ void test_command_builder() {
     CHECK(srv.display.find("--preemption 1") != std::string::npos);
     CHECK(srv.display.find("--asr whisper-v3:turbo") != std::string::npos);
     CHECK(srv.display.find("--embed embed-gemma:300m") != std::string::npos);
+
+    ServerConfig options;
+    options.advanced = {{"auto-model","1"},{"auto-models","llama3.2:1b,gemma4-it:e4b"},
+        {"kv-spill-dir","D:/FLM Test"}, {"kv-spill-max-gb","2.5"}, {"prefix-min-gain","0"},
+        {"backend","flm"}, {"model-extension","a.json\nb.json"}, {"allow-request-half-close","1"}};
+    const auto advanced = CommandBuilder::build_serve(options);
+    CHECK(advanced.ok);
+    CHECK(advanced.display.find("--auto-model --auto-models llama3.2:1b,gemma4-it:e4b") != std::string::npos);
+    CHECK(advanced.display.find("--model-extension a.json --model-extension b.json") != std::string::npos);
+    CHECK(advanced.display.find("--kv-spill-dir \"D:/FLM Test\"") != std::string::npos);
+    for (const auto& bad : { "auto-models", "think", "unknown", "idle-timeout", "kv-spill-max-gb", "kv-cache-bits" }) {
+        options.advanced = {{bad,"0"}};
+        CHECK(!CommandBuilder::build_serve(options).ok);
+    }
+    CHECK(CommandBuilder::build_pull("model:1b", false, false, false, true).display == "flm pull model:1b --update");
+    CHECK(!CommandBuilder::build_pull("model:1b", false, true, false, true).ok);
+    CHECK(!CommandBuilder::build_pull("model:1b", false, false, true, true).ok);
 
     // Local dir requires family
     ServerConfig local_cfg;

@@ -7,6 +7,7 @@
 namespace flm_gui {
 
 struct ServerConfig {
+    nlohmann::json advanced = nlohmann::json::object();
     std::string model_tag;
     bool use_local_dir = false;
     std::string model_dir;

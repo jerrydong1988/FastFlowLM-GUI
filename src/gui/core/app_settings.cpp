@@ -52,6 +52,7 @@ nlohmann::json AppSettings::to_json() const {
         {"preferModelscope", prefer_modelscope},
         {"trayHintShown", tray_hint_shown},
         {"server", {
+            {"advanced", server.advanced},
             {"modelTag", server.model_tag},
             {"useLocalDir", server.use_local_dir},
             {"modelDir", server.model_dir},
@@ -100,6 +101,8 @@ AppSettings AppSettings::from_json(const nlohmann::json& j) {
 
     if (j.contains("server") && j.at("server").is_object()) {
         const auto& srv = j.at("server");
+        if (srv.contains("advanced") && srv.at("advanced").is_object())
+            s.server.advanced = srv.at("advanced");
         s.server.model_tag = read_or<std::string>(srv, "modelTag", "");
         s.server.use_local_dir = read_or<bool>(srv, "useLocalDir", false);
         s.server.model_dir = read_or<std::string>(srv, "modelDir", "");

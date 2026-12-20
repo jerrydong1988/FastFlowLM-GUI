@@ -959,6 +959,13 @@ input.switch:checked::after { transform: translateX(18px); }
   font-size: 12.5px;
   color: var(--ink-secondary);
 }
+.engine-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:14px; margin-top:14px; }
+.engine-options .full-width { grid-column:1 / -1; }
+.engine-options .field { min-width:0; }
+.engine-options input:not([type="checkbox"]), .engine-options textarea { min-width:0; flex:1; width:100%; }
+.engine-options .field:has(input[type="checkbox"]) { flex-direction:row-reverse; align-items:center; justify-content:flex-end; }
+.engine-options :disabled { opacity:.55; cursor:not-allowed; }
+.engine-options input[type="checkbox"] { accent-color:var(--accent); }
 .advanced-inner { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .companion-hint {
   font-size: 12px;
@@ -989,7 +996,21 @@ input.switch:checked::after { transform: translateX(18px); }
 #view-chat {
   gap: 12px;
 }
+.engine-dialog {
+  width:min(650px,90vw); max-height:85vh; padding:22px; margin:auto;
+  border:1px solid var(--border); border-radius:16px; background:var(--bg-surface);
+  color:var(--ink-primary); box-shadow:0 22px 60px #0003;
+}
+.engine-dialog::backdrop { background:rgba(10,20,40,.38); }
+.engine-dialog .card-head { margin-bottom:15px; }
+.engine-dialog textarea, #apiReply, .usage-detail pre { width:100%; overflow:auto; resize:vertical; margin-top:10px; }
+#apiReply, .usage-detail pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:36vh; font-size:12px; }
+.usage-detail { margin-top:6px; font-size:12px; color:var(--ink-secondary); }
+.usage-detail summary { cursor:pointer; }
+#apiPath { flex:1; }
+#embedDim { width:90px; }
 .pg-mode-bar {
+  gap:10px;
   display: flex;
   align-items: center;
   justify-content: flex-start;

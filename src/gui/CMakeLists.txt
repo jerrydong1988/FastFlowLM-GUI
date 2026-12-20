@@ -48,6 +48,9 @@ add_library(flm_gui_core STATIC
 )
 
 target_compile_features(flm_gui_core PUBLIC cxx_std_20)
+if(MSVC)
+    target_compile_options(flm_gui_core PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:/utf-8>")
+endif()
 target_include_directories(flm_gui_core PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${CMAKE_SOURCE_DIR}/include"
@@ -99,7 +102,7 @@ message(STATUS "FastFlowLM GUI WebView2 SDK: ${FLM_WEBVIEW2_SDK_DIR}")
 
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/resource.rc" PROPERTIES
     OBJECT_DEPENDS
-        "${CMAKE_CURRENT_SOURCE_DIR}/resource.h;${CMAKE_CURRENT_SOURCE_DIR}/web/index.html;${CMAKE_CURRENT_SOURCE_DIR}/web/styles.css;${CMAKE_CURRENT_SOURCE_DIR}/web/app.js;${CMAKE_SOURCE_DIR}/inno/logo.ico"
+        "${CMAKE_CURRENT_SOURCE_DIR}/app_version.hpp;${CMAKE_CURRENT_SOURCE_DIR}/resource.h;${CMAKE_CURRENT_SOURCE_DIR}/web/index.html;${CMAKE_CURRENT_SOURCE_DIR}/web/styles.css;${CMAKE_CURRENT_SOURCE_DIR}/web/app.js;${CMAKE_SOURCE_DIR}/inno/logo.ico"
 )
 
 add_executable(FastFlowLM WIN32
@@ -142,4 +145,12 @@ add_custom_command(TARGET FastFlowLM POST_BUILD
         "${CMAKE_SOURCE_DIR}/out/FastFlowLM.exe"
 )
 
+# Integration harness runs beside an installed desktop without opening its profile.
+add_executable(flm_gui_probe WIN32 EXCLUDE_FROM_ALL
+    win/main.cpp win/main_window.cpp win/webview_host.cpp win/backend_bridge.cpp resource.rc app.manifest)
+target_compile_definitions(flm_gui_probe PRIVATE FLM_GUI_TEST_INSTANCE)
+target_include_directories(flm_gui_probe PRIVATE "${FLM_WEBVIEW2_SDK_DIR}/include")
+target_link_libraries(flm_gui_probe PRIVATE flm_gui_core
+    "${FLM_WEBVIEW2_SDK_DIR}/x64/WebView2LoaderStatic.lib" comctl32 dwmapi shlwapi version)
+set_target_properties(flm_gui_probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 install(TARGETS FastFlowLM RUNTIME DESTINATION bin)

@@ -2,7 +2,7 @@
 ; Unified Windows installer for FastFlowLM (CLI + Native Desktop GUI)
 AppId={{8D6B5E2E-7C91-4E53-A1C9-6E93E8A44B21}
 AppName=FastFlowLM
-AppVersion=1.0.17.2
+AppVersion=1.0.17.3
 AppPublisher=FastFlowLM
 AppPublisherURL=https://www.fastflowlm.com
 AppSupportURL=https://github.com/ROCm/FastFlowLM
@@ -184,6 +184,12 @@ begin
 end;
 
 // Only inspect files in this installation. Never kill another copy by image name.
+function OpenInstalledFile(FileName: String; Access, Share, Security, Disposition,
+    Flags, Template: LongWord): Integer;
+  external 'CreateFileW@kernel32.dll stdcall';
+function ReleaseFile(Handle: Integer): Boolean;
+  external 'CloseHandle@kernel32.dll stdcall';
+
 function InUse(const Name: String): Boolean;
 var
   FileName: String;
@@ -192,9 +198,9 @@ begin
   FileName := ExpandConstant('{app}\') + Name;
   Result := FileExists(FileName);
   if Result then begin
-    Handle := FileOpen(FileName, fmOpenReadWrite or fmShareExclusive);
+    Handle := OpenInstalledFile(FileName, $40000000, 0, 0, 3, 0, 0);
     Result := Handle = -1;
-    if not Result then FileClose(Handle);
+    if not Result then ReleaseFile(Handle);
   end;
 end;
 

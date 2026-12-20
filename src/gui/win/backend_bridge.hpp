@@ -55,7 +55,7 @@ private:
     void start_serve_internal(const ServerConfig& cfg, std::function<void(bool, std::string, std::string)> done,
                               uint64_t restore_generation = 0);
     void stop_serve_internal();
-    void start_pull_internal(const std::string& tag, bool force, bool modelscope,
+    void start_pull_internal(const std::string& tag, bool force, bool modelscope, bool update,
                              std::function<void(bool, std::string, std::string)> done);
     void open_terminal_internal();
     static nlohmann::json parse_json_lenient(const std::string& raw);
@@ -81,6 +81,7 @@ private:
     std::string last_serve_error_;
     ServerConfig active_serve_cfg_;
     std::optional<ServerConfig> rollback_;
+    bool restoring_ = false;
     std::atomic<uint64_t> generation_{0};
     std::mutex tasks_mutex_;
     std::vector<std::future<void>> tasks_;
