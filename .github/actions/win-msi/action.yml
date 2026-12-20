@@ -45,6 +45,8 @@ runs:
         $ErrorActionPreference = "Stop"
         New-Item -ItemType Directory -Force src\build | Out-Null
         Copy-Item -Path $env:FLM_EXE -Destination src\build\flm.exe -Force
+        $desktop = Join-Path (Split-Path -Parent (Resolve-Path $env:FLM_EXE)) 'FastFlowLM.exe'
+        Copy-Item -LiteralPath $desktop -Destination src\build\FastFlowLM.exe -Force
 
     # get_files.bat (inno and wix) stage the DLLs from src\lib and src\lib\xrt.
     # Put the package's copies there first, so the MSI ships the same DLLs as

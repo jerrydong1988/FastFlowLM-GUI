@@ -294,6 +294,7 @@ private:
     std::unique_ptr<AutoDecisionModel> decision_engine;
 #ifndef FLM_NO_AUDIO
     std::unique_ptr<Whisper> whisper_engine;
+    std::string whisper_tag;
 #endif
     /// \brief the --asr model when it is an r2t2 (Qwen3-ASR) one: a second engine beside the chat model, used only for transcription
     flm::frontend::FrontendPtr asr_sidecar_engine;

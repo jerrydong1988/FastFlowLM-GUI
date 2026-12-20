@@ -4,6 +4,9 @@
   // ---- Bilingual Dictionary (zh-CN / en-US) ----
   const I18N = {
     zh: {
+      'slot.external': '外部服务未确认此模型就绪。请在外部服务配置对应模型后重试。',
+      'slot.mismatch': '当前服务与所选模型不匹配，请先启动对应服务。',
+      'slot.base': '依赖 {tag}（{size}）· 预计需下载 {need}，以预览为准',
       'nav.dashboard': '总览',
       'nav.models': '模型库',
       'nav.server': '服务配置',
@@ -276,6 +279,9 @@
       'settings.diskFmt': '所在磁盘可用 {free} / 共 {total}',
     },
     en: {
+      'slot.external': 'Model not confirmed on the external server. Configure it there first.',
+      'slot.mismatch': 'Start the selected model before testing.',
+      'slot.base': 'Requires {tag} ({size}) · estimated download {need}, see preview',
       'nav.dashboard': 'Dashboard',
       'nav.models': 'Models',
       'nav.server': 'Server',
@@ -801,7 +807,7 @@
     const loadedFirst = Array.isArray(s.ps?.models)
       ? s.ps.models.map((m) => m.name || m.model).find((n) => n && n !== 'model-faker')
       : '';
-    const activeLabel = s.modelTag || loadedFirst || (s.asrTag ? `ASR: ${s.asrTag}` : '') ||
+    const activeLabel = s.ps?.current || loadedFirst || loadedModels()[0]?.name || (s.running && s.modelTag) || (s.asrTag ? `ASR: ${s.asrTag}` : '') ||
       (s.embedTag ? `Embed: ${s.embedTag}` : '') || (s.decisionTag ? `Decision: ${s.decisionTag}` : '');
     const modelLabel = activeLabel ? ` · ${activeLabel}` : '';
     $('railServerMeta').textContent = `:${s.port || 52625}${modelLabel}`;
@@ -928,10 +934,45 @@
     renderSparkline($('sparkGpu'), state.gpuHistory, '--accent');
   }
 
+  function slots() {
+    const s = state.server || {};
+    if (!s.running) return {};
+    return s.ps?.slots || (s.managed ? { asr: s.asrTag, decision: s.decisionTag, embed: s.embedTag } : {});
+  }
+
+  function loadedModels() {
+    const raw = state.server?.ps?.models;
+    const list = (Array.isArray(raw) ? raw : []).filter(m => m && (m.name || m.model) && (m.name || m.model) !== 'model-faker');
+    const live = slots();
+    for (const role of ['asr', 'embed', 'decision', 'rerank']) {
+      const tag = live[role];
+      if (!tag || list.some(m => (m.name || m.model) === tag)) continue;
+      const meta = state.models.find(m => m.name === tag);
+      list.push({name:tag, details:{family:role.toUpperCase(),parameter_size:meta?.details?.parameter_size || ''}});
+    }
+    return list;
+  }
+
+  function slotReady(role, tag) {
+    if (!state.server?.running || !tag) return false;
+    const live = slots();
+    if (role === 'embed') return !!(live.embeddingEnabled || live.embed ||
+      state.models.some(m => m.name === state.server.modelTag && isEmbedModel(m)));
+    return (live[role] || (role === 'rerank' && state.server.managed && state.server.modelTag)) === tag;
+  }
+
+  function chatChoices() {
+    const s = state.server || {};
+    const local = (s.ps?.models || []).map(m => m.name || m.model).filter(name => name?.endsWith(':local'));
+    if ((s.localDir && (s.running || s.starting)) || local.length)
+      return local.map(name => ({name,installed:true}));
+    const chat = state.models.filter(isChatModel);
+    return [...(slots().auto ? [{name:'auto',installed:true}] : []),
+            ...chat.filter(m=>m.installed), ...chat.filter(m=>!m.installed)];
+  }
+
   function renderLoadedModels() {
-    const ps = state.server?.ps;
-    const rawList = ps && Array.isArray(ps.models) ? ps.models : [];
-    const list = rawList.filter((m) => (m.name || m.model) !== 'model-faker');
+    const list = loadedModels();
     $('dashLoadedCount').textContent = String(list.length);
     const box = $('dashLoadedList');
     if (list.length === 0) {
@@ -1045,6 +1086,8 @@
     if (embed) caps.push('embed');
     if (rerank) caps.push('rerank');
     if (decision) caps.push('decision');
+    for (const kind of ['tool-calling','speculative','single-turn']) if (labels.includes(kind)) caps.push(kind);
+    if (m.details?.family === 'muse-glimmer1.5') caps.push('video');
     if (m.details?.think || labels.includes('reasoning')) caps.push('think');
     if (!embed && !rerank && !decision && !pureAsr) caps.push('chat');
     return caps;
@@ -1221,7 +1264,10 @@
     $('inspParams').textContent = model.details?.parameter_size || '—';
     $('inspQuant').textContent = model.details?.quantization_level || '—';
     $('inspCtx').textContent = model.default_context_length ? Number(model.default_context_length).toLocaleString() : '—';
-    $('inspSize').textContent = model.size ? formatBytes(model.size) : '—';
+    const base = state.models.find(m => m.name === model.base_model);
+    const required = (model.installed ? 0 : Number(model.size || 0)) + (base && !base.installed ? Number(base.size || 0) : 0);
+    $('inspSize').textContent = (model.size ? formatBytes(model.size) : '—') +
+      (model.base_model ? ' · ' + t('slot.base', {tag:model.base_model,size:base ? formatBytes(base.size) : '?', need:base ? formatBytes(required) : '?'}) : '');
     $('inspBackend').textContent = model.backend || 'flm';
 
     const pullingThis = state.pull.active && state.pull.tag === model.name;
@@ -1290,9 +1336,8 @@
 
     // Chat model selector
     const chatSel = $('chatModelSelect');
-    const prevChat = chatSel.value || state.server?.modelTag || '';
-    const allChat = state.models.filter((m) => isChatModel(m));
-    const chatCandidates = [...allChat.filter((m) => m.installed), ...allChat.filter((m) => !m.installed)];
+    const prevChat = chatSel.value || state.server?.ps?.current || state.server?.modelTag || '';
+    const chatCandidates = chatChoices();
     const chatOpts = chatCandidates.map((m) => `<option value="${escapeHtml(m.name)}">${m.installed ? '✓ ' : ''}${escapeHtml(m.name)}</option>`);
     chatSel.innerHTML = chatOpts.join('');
     if (prevChat && chatCandidates.some((m) => m.name === prevChat)) {
@@ -1796,10 +1841,8 @@
   // ---- Actions ----
   function applyServerResult(res) {
     if (!res) return;
-    if (res.savedServer && state.settings) {
-      state.settings.server = res.savedServer;
-    }
     state.server = res;
+    populateModelSelects();
     renderServerChrome();
   }
 
@@ -1923,15 +1966,15 @@
       b.classList.toggle('hidden', !show);
       if (!show) return;
       $(spinnerId).classList.toggle('hidden', !isStarting);
-      $(textId).textContent = msg;
+      $(textId).textContent = external ? t('slot.external') : msg;
       $(btnId).classList.toggle('hidden', isStarting);
-      $(btnId).disabled = state.serverBusy;
+      $(btnId).disabled = state.serverBusy || external;
     };
 
     // ASR Banner + Stream capability toggle
     const selAsr = $('asrModelSelect')?.value || '';
-    const activeAsr = s.asrTag || '';
-    const asrReady = running && (external || (activeAsr && (!selAsr || activeAsr === selAsr)));
+    const activeAsr = slots().asr || '';
+    const asrReady = slotReady('asr',selAsr);
     setBanner(
       'asrStatusBanner', 'asrBannerSpinner', 'asrBannerText', 'asrQuickStartBtn',
       !asrReady, starting,
@@ -1952,8 +1995,8 @@
     }
 
     // Embed Banner
-    const activeMainObj = state.models.find((m) => m.name === s.modelTag);
-    const embedReady = running && (external || Boolean(s.embedTag) || Boolean(activeMainObj && isEmbedModel(activeMainObj)));
+
+    const embedReady = slotReady('embed', $('embedModelSelect').value);
     setBanner(
       'embedStatusBanner', 'embedBannerSpinner', 'embedBannerText', 'embedQuickStartBtn',
       !embedReady, starting,
@@ -1961,7 +2004,7 @@
     );
 
     // Rerank Banner
-    const rerankReady = running && (external || Boolean(activeMainObj && isRerankModel(activeMainObj)));
+    const rerankReady = slotReady('rerank', $('rerankModelSelect').value);
     setBanner(
       'rerankStatusBanner', 'rerankBannerSpinner', 'rerankBannerText', 'rerankQuickStartBtn',
       !rerankReady, starting,
@@ -1970,8 +2013,8 @@
 
     // Decision Banner
     const selDec = $('decModelSelect')?.value || '';
-    const activeDec = s.decisionTag || '';
-    const decReady = running && (external || (activeDec && (!selDec || activeDec === selDec)));
+    const activeDec = slots().decision || '';
+    const decReady = slotReady('decision',selDec);
     setBanner(
       'decStatusBanner', 'decBannerSpinner', 'decBannerText', 'decQuickStartBtn',
       !decReady, starting,
@@ -2136,6 +2179,10 @@
   }
 
   async function runAsrTest() {
+    if (!slotReady('asr', $('asrModelSelect').value)) {
+      toast(t(state.server.mode === 'external' ? 'slot.external' : 'slot.mismatch'), 'error');
+      return;
+    }
     if (state.asrRunning) return;
     if (!state.server.running) {
       toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
@@ -2245,6 +2292,10 @@
   }
 
   async function runEmbedTest() {
+    if (!slotReady('embed', $('embedModelSelect').value)) {
+      toast(t(state.server.mode === 'external' ? 'slot.external' : 'slot.mismatch'), 'error');
+      return;
+    }
     if (!state.server.running) {
       toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
       return;
@@ -2329,6 +2380,10 @@
   }
 
   async function runRerankTest() {
+    if (!slotReady('rerank', $('rerankModelSelect').value)) {
+      toast(t(state.server.mode === 'external' ? 'slot.external' : 'slot.mismatch'), 'error');
+      return;
+    }
     if (!state.server.running) {
       toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
       return;
@@ -2447,6 +2502,10 @@
   }
 
   async function runDecisionTest() {
+    if (!slotReady('decision', $('decModelSelect').value)) {
+      toast(t(state.server.mode === 'external' ? 'slot.external' : 'slot.mismatch'), 'error');
+      return;
+    }
     if (!state.server.running) {
       toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
       return;
@@ -2498,7 +2557,7 @@
       questions: { q1: qObj },
     };
     if (state.decImages.length > 0) {
-      const activeDecTag = (state.server?.decisionTag || $('decModelSelect').value || '').toLowerCase();
+      const activeDecTag = (slots().decision || $('decModelSelect').value || '').toLowerCase();
       if (activeDecTag.startsWith('d1')) {
         body.media = state.decImages.map((im) => ({ type: 'image', data: im.dataUrl }));
       } else {
@@ -2610,7 +2669,7 @@
       return;
     }
     const model = $('chatModelSelect').value;
-    if (!model) {
+    if (!chatChoices().some(m=>m.name===model)) {
       toast(t('chat.noModelSelected'), 'error');
       return;
     }
@@ -2679,9 +2738,16 @@
     switch (event) {
       case 'server_state':
         state.server = data;
+        populateModelSelects();
         renderServerChrome();
         break;
 
+      case 'server_saved':
+        state.settings.server = data;
+        break;
+      case 'operation_error':
+        toast(data.message, 'error');
+        break;
       case 'server_exited':
         if (data?.unexpected) {
           toast(t('server.unexpectedExit', { error: data.error || `code ${data.exitCode}` }), 'error');
@@ -2689,7 +2755,12 @@
         break;
 
       case 'telemetry':
+        const previous = JSON.stringify([state.server.ps?.slots, state.server.ps?.current]);
         state.server.ps = data.ps;
+        if (previous !== JSON.stringify([data.ps?.slots,data.ps?.current])) {
+          populateModelSelects();
+          renderServerChrome();
+        }
         state.server.devices = data.devices;
         if (data.devices && Array.isArray(data.devices.devices)) {
           const npu = data.devices.devices.find((d) => d.device === 'npu');

@@ -29,7 +29,7 @@
 
   <Package Name="FLM"
            Manufacturer="FastFlowLM"
-           Version="1.0.17"
+           Version="1.0.17.3"
            UpgradeCode="5A5B2872-1E63-4934-9F57-088554CF4959"
            Language="1033"
            Scope="perMachine"
@@ -295,6 +295,9 @@
       </Component>
       <Component Id="Comp_q4_npu_eXpress.dll" Guid="*">
         <File Id="File_q4_npu_eXpress.dll" Source="$(SourceDir)\q4_npu_eXpress.dll" KeyPath="yes" />
+      </Component>
+      <Component Id="Comp_pkgconf7.dll" Guid="*">
+        <File Id="File_pkgconf7.dll" Source="$(SourceDir)\pkgconf-7.dll" KeyPath="yes" />
       </Component>
       <Component Id="Comp_mha.dll" Guid="*">
         <File Id="File_mha.dll" Source="$(SourceDir)\mha.dll" KeyPath="yes" />

@@ -17,8 +17,7 @@ SolidCompression=yes
 ChangesEnvironment=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-CloseApplications=force
-CloseApplicationsFilter=FastFlowLM.exe,flm.exe,*.dll
+CloseApplications=no
 SetupIconFile=logo.ico
 UninstallDisplayIcon={app}\FastFlowLM.exe
 UninstallDisplayName=FastFlowLM
@@ -184,24 +183,42 @@ begin
     Result := '52625';
 end;
 
-procedure StopRunningProcesses;
+// Only inspect files in this installation. Never kill another copy by image name.
+function InUse(const Name: String): Boolean;
 var
-  ResultCode: Integer;
+  FileName: String;
+  Handle: Integer;
 begin
-  Exec('taskkill.exe', '/F /IM FastFlowLM.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-  Exec('taskkill.exe', '/F /IM flm.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  FileName := ExpandConstant('{app}\') + Name;
+  Result := FileExists(FileName);
+  if Result then begin
+    Handle := FileOpen(FileName, fmOpenReadWrite or fmShareExclusive);
+    Result := Handle = -1;
+    if not Result then FileClose(Handle);
+  end;
+end;
+
+function CheckInstallation: Boolean;
+begin
+  Result := True;
+  while InUse('FastFlowLM.exe') or InUse('flm.exe') do begin
+    if SuppressibleMsgBox('Please exit FastFlowLM from the tray and stop the CLI in ' +
+      ExpandConstant('{app}') + ' before continuing.', mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then begin
+      Result := False;
+      Exit;
+    end;
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopRunningProcesses;
   Result := '';
+  if not CheckInstallation then Result := 'FastFlowLM files are in use or not writable.';
 end;
 
 function InitializeUninstall(): Boolean;
 begin
-  StopRunningProcesses;
-  Result := True;
+  Result := CheckInstallation;
 end;
 
 procedure InitializeWizard;
@@ -279,9 +296,7 @@ begin
 
     // Store FLM_MODEL_PATH per-user (HKCU) so user profile paths resolve cleanly
     RegWriteStringValue(HKEY_CURRENT_USER, 'Environment', 'FLM_MODEL_PATH', CustomModelPath);
-    RegWriteStringValue(HKEY_LOCAL_MACHINE,
-      'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
-      'FLM_SERVE_PORT', CustomPort);
+    RegWriteStringValue(HKEY_CURRENT_USER, 'Environment', 'FLM_SERVE_PORT', CustomPort);
   end;
 end;
 
@@ -307,9 +322,7 @@ begin
       end;
     end;
 
-    RegDeleteValue(HKEY_LOCAL_MACHINE,
-      'SYSTEM\CurrentControlSet\Control\Session Manager\Environment',
-      'FLM_SERVE_PORT');
+    // Preserve the user's port and model path across reinstallation.
     RegDeleteValue(HKEY_CURRENT_USER,
       'Software\Microsoft\Windows\CurrentVersion\Run',
       'FastFlowLM');

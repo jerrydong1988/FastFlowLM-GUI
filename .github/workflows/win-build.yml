@@ -162,6 +162,11 @@ jobs:
 
           # Main executable
           Copy-Item -Path $build\flm.exe -Destination $dist\ -Force
+          Copy-Item -Path $build\FastFlowLM.exe -Destination $dist\ -Force
+          & (Join-Path $build 'flm_gui_tests.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --test gui/tests/desktop.test.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           # Required data assets
           Copy-Item -Path .\xclbins -Destination $dist\ -Recurse -Force

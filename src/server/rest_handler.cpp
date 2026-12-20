@@ -1170,6 +1170,7 @@ void RestHandler::ensure_asr_model_loaded(const std::string& model_tag) {
     std::string whisper_model_path = this->supported_models.get_model_path(new_ensure_tag);
     try {
         this->whisper_engine->load_model(whisper_model_path, whisper_model_info, this->preemption);
+        whisper_tag = new_ensure_tag;
     }
     catch (const std::exception& e) {
         header_print("ERROR", "Failed to load ASR model: " + std::string(e.what()));
@@ -1953,7 +1954,25 @@ void RestHandler::handle_ps(const json& request,
                                {"size", info["size"]}, {"details", info["details"]}});
         }
         for (auto& entry : entries) entry["expires_at"] = expires_at;
-        json response = {{"models", std::move(entries)}};
+        // Preserve the Ollama chat list. Slot metadata never waits for a long inference.
+        json slots = {{"asr", ""}, {"decision", ""}, {"auto", auto_model_enabled},
+                      {"embeddingEnabled", embeddings_enabled}, {"rerankEnabled", reranking_enabled}};
+#ifndef FLM_NO_AUDIO
+        if (whisper_engine) slots["asr"] = whisper_tag;
+        if (cohere_asr_engine) slots["asr"] = cohere_asr_tag;
+        if (parakeet_asr_engine) slots["asr"] = parakeet_asr_tag;
+        if (asr_sidecar_engine) slots["asr"] = asr_sidecar_tag;
+#endif
+        if (decision_engine) slots["decision"] = decision_engine->model_tag();
+        {
+            std::unique_lock lock(embedding_mutex, std::try_to_lock);
+            if (lock.owns_lock()) slots["embed"] = current_embedding_tag;
+        }
+        {
+            std::unique_lock lock(rerank_mutex, std::try_to_lock);
+            if (lock.owns_lock()) slots["rerank"] = current_rerank_tag;
+        }
+        json response = {{"models", std::move(entries)}, {"slots", std::move(slots)}};
         send_response(response);
     } catch (const std::exception& e) {
         json error_response = ExceptionResponse(e);

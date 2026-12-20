@@ -736,7 +736,7 @@ input, textarea, select, pre, code, .log-terminal, .chat-messages, .mono, .kv-va
   outline: none;
 }
 
-.chip-filter-row { display: flex; gap: 5px; }
+.chip-filter-row { display: flex; gap: 5px; flex-wrap: wrap; }
 .chip-btn {
   height: 28px;
   padding: 0 10px;

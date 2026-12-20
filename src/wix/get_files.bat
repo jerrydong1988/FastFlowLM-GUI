@@ -6,7 +6,9 @@ if not exist package mkdir package
 REM Copy flm.exe and FastFlowLM.exe from build folder
 echo Copying flm.exe and FastFlowLM.exe...
 copy "..\build\flm.exe" "package\flm.exe"
-if exist "..\build\FastFlowLM.exe" copy "..\build\FastFlowLM.exe" "package\FastFlowLM.exe"
+if errorlevel 1 exit /b 1
+copy /y "..\build\FastFlowLM.exe" "package\FastFlowLM.exe"
+if errorlevel 1 exit /b 1
 
 REM Copy all DLL files from lib folder
 echo Copying DLL files...

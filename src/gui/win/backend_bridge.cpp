@@ -1,3 +1,5 @@
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include "backend_bridge.hpp"
 #include "../app_version.hpp"
 #include "../core/utf8_win.hpp"
@@ -12,6 +14,26 @@
 namespace flm_gui {
 
 namespace {
+
+// Probe a changed IPv4 endpoint before taking down a healthy instance.
+bool port_available(const std::string& host, int port) {
+    WSADATA data{};
+    if (WSAStartup(MAKEWORD(2, 2), &data)) return false;
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(static_cast<u_short>(port));
+    bool free = false;
+    SOCKET sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (sock != INVALID_SOCKET) {
+        BOOL exclusive = TRUE;
+        setsockopt(sock, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, reinterpret_cast<const char*>(&exclusive), sizeof(exclusive));
+        free = InetPtonA(AF_INET, host.c_str(), &addr.sin_addr) == 1 &&
+               bind(sock, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0;
+        closesocket(sock);
+    }
+    WSACleanup();
+    return free;
+}
 
 std::string lower_ascii(std::string s) {
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
@@ -195,16 +217,29 @@ void BackendBridge::shutdown() {
     if (telemetry_thread_.joinable()) {
         telemetry_thread_.join();
     }
+    std::vector<std::future<void>> pending;
+    {
+        std::lock_guard lock(tasks_mutex_);
+        pending.swap(tasks_);
+    }
+    for (auto& operation : pending) operation.wait();
 }
 
 void BackendBridge::run_async(std::function<void(std::shared_ptr<BackendBridge>)> task) {
     if (shutting_down_.load()) return;
     auto self = shared_from_this();
-    std::thread([self = std::move(self), task = std::move(task)]() {
-        if (!self->shutting_down_.load()) {
-            task(self);
+    std::lock_guard lock(tasks_mutex_);
+    if (shutting_down_.load()) return;
+    std::erase_if(tasks_, [](auto& item) {
+        return item.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    });
+    tasks_.push_back(std::async(std::launch::async, [self = std::move(self), task = std::move(task)] {
+        if (self->shutting_down_.load()) return;
+        try { task(self); }
+        catch (const std::exception& e) {
+            self->push_event("operation_error", {{"message", e.what()}});
         }
-    }).detach();
+    }));
 }
 
 void BackendBridge::push_event(const std::string& event_name, const nlohmann::json& data) {
@@ -266,7 +301,8 @@ nlohmann::json BackendBridge::build_server_state_json() {
         {"host", host},
         {"port", active_serve_cfg_.port},
         {"baseUrl", "http://" + connect_host + ":" + std::to_string(active_serve_cfg_.port)},
-        {"modelTag", active_serve_cfg_.use_local_dir ? active_serve_cfg_.model_dir : active_serve_cfg_.model_tag},
+        {"localDir", managed && active_serve_cfg_.use_local_dir},
+        {"modelTag", managed && !active_serve_cfg_.use_local_dir ? active_serve_cfg_.model_tag : ""},
         {"asrTag", active_serve_cfg_.asr_tag},
         {"embedTag", active_serve_cfg_.embed_tag},
         {"decisionTag", active_serve_cfg_.decision_tag},
@@ -297,7 +333,9 @@ void BackendBridge::sync_tray_state() {
         st.server_running = (serve_mode_ == "running" || serve_mode_ == "starting" || serve_mode_ == "external");
         st.external_server = (serve_mode_ == "external");
         st.port = active_serve_cfg_.port;
-        if (active_serve_cfg_.use_local_dir) {
+        if (const auto live = first_loaded_model_from_ps(last_ps_); !live.empty()) {
+            st.model_tag = live;
+        } else if (active_serve_cfg_.use_local_dir) {
             st.model_tag = active_serve_cfg_.family;
         } else if (!active_serve_cfg_.model_tag.empty()) {
             st.model_tag = active_serve_cfg_.model_tag;
@@ -382,6 +420,7 @@ void BackendBridge::telemetry_loop() {
         int port = 52625;
         bool managed_running = false;
         std::string prev_mode;
+        const auto generation = generation_.load();
         {
             std::lock_guard lock(state_mutex_);
             managed_running = serve_proc_.is_running();
@@ -397,6 +436,18 @@ void BackendBridge::telemetry_loop() {
         if (health.ok) {
             const auto ps_res = HttpClient::get(host, port, "/api/ps", 1200);
             if (ps_res.ok) ps_json = parse_json_lenient(ps_res.body);
+            if (ps_json.is_object()) {
+                const auto h = parse_json_lenient(health.body);
+                if (h.is_object() && h.contains("model")) ps_json["current"] = h["model"];
+                // Older servers expose decisions separately; never infer support from /health.
+                if (!ps_json.contains("slots") && !managed_running) {
+                    auto r = HttpClient::get(host, port, "/v1/systemone/models", 900);
+                    auto models = parse_json_lenient(r.body);
+                    if (r.ok && models.is_object() && models.contains("data") && models["data"].is_array() &&
+                        !models["data"].empty() && models["data"][0].is_object())
+                        ps_json["slots"]["decision"] = models["data"][0].value("id", "");
+                }
+            }
             const auto dev_res = HttpClient::get(host, port, "/v1/flm/devices", 1500);
             if (dev_res.ok) dev_json = parse_json_lenient(dev_res.body);
         }
@@ -413,13 +464,33 @@ void BackendBridge::telemetry_loop() {
         bool loaded_changed = false;
         {
             std::lock_guard lock(state_mutex_);
+            if (generation != generation_.load() || managed_running != serve_proc_.is_running() ||
+                prev_mode != serve_mode_) continue;
+            if (ps_json.is_object() && ps_json.contains("slots") && last_ps_.is_object() &&
+                last_ps_.contains("slots") && next_mode == prev_mode) {
+                for (auto k : {"embed", "rerank"}) {
+                    if (!ps_json["slots"].contains(k) && last_ps_["slots"].contains(k))
+                        ps_json["slots"][k] = last_ps_["slots"][k];
+                }
+            }
             const std::string prev_loaded = first_loaded_model_from_ps(last_ps_);
             const std::string next_loaded = first_loaded_model_from_ps(ps_json);
             loaded_changed = (prev_loaded != next_loaded);
             serve_mode_ = next_mode;
-            if (next_mode == "running") {
+            if (next_mode == "running" && prev_mode == "starting") {
+                rollback_.reset();
+                auto next = settings_;
+                next.server = active_serve_cfg_;
+                if (next.save(settings_path_)) {
+                    settings_ = next;
+                    push_event("server_saved", settings_.to_json().at("server"));
+                } else {
+                    push_event("operation_error", {{"message", "Could not save server settings."}});
+                }
                 last_serve_error_.clear();
             } else if (next_mode == "external") {
+                active_serve_cfg_ = {};
+                serve_command_.clear();
                 active_serve_cfg_.host = host;
                 active_serve_cfg_.port = port;
             }
@@ -443,7 +514,8 @@ void BackendBridge::telemetry_loop() {
 }
 
 void BackendBridge::start_serve_internal(const ServerConfig& cfg,
-                                         std::function<void(bool, std::string, std::string)> done) {
+                                         std::function<void(bool, std::string, std::string)> done,
+                                         uint64_t restore_generation) {
     bool use_modelscope = false;
     std::string exe;
     std::string model_path;
@@ -472,6 +544,21 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
             return;
         }
 
+        if (restore_generation && restore_generation != generation_.load()) return;
+        std::optional<ServerConfig> fallback;
+        const bool replacing = serve_proc_.is_running();
+        ServerConfig previous;
+        {
+            std::lock_guard lock(state_mutex_);
+            previous = active_serve_cfg_;
+            if (replacing && !restore_generation)
+                fallback = serve_mode_ == "running" ? std::optional(previous) : rollback_;
+        }
+        if ((!replacing || cfg.port != previous.port) && !port_available(cfg.host, cfg.port)) {
+            if (done) done(false, "port-in-use", "Cannot bind to " + cfg.host + ":" + std::to_string(cfg.port));
+            return;
+        }
+        const uint64_t generation = ++generation_;
         // Stop any existing managed server before launching a new one.
         if (serve_proc_.is_running()) {
             serve_stop_requested_.store(true);
@@ -480,10 +567,11 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
         }
         serve_stop_requested_.store(false);
 
-        // Check if an external server is already listening on the same port.
-        const auto existing = HttpClient::get(cfg.host, cfg.port, "/health", 600);
-        if (existing.ok) {
-            if (done) done(false, "port-in-use", "A FastFlowLM server is already responding on port " + std::to_string(cfg.port) + ".");
+        // Recheck after releasing our own port. A competing process may have won the race.
+        if (replacing && !port_available(cfg.host, cfg.port)) {
+            if (done) done(false, "port-in-use", "Cannot rebind the service port.");
+            if (fallback && fallback->port != cfg.port)
+                run_async([old = *fallback, generation](auto self) { self->start_serve_internal(old, nullptr, generation); });
             return;
         }
 
@@ -496,8 +584,7 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
 
         {
             std::lock_guard lock(state_mutex_);
-            settings_.server = cfg;
-            settings_.save(settings_path_);
+            rollback_ = fallback;
             active_serve_cfg_ = cfg;
             serve_command_ = spec.display;
             serve_mode_ = "starting";
@@ -542,11 +629,14 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
                 self->logs_.append("serve", clean);
                 self->push_event("log", {{"source", "serve"}, {"text", clean}});
             },
-            [self](int exit_code) {
+            [self, generation](int exit_code) {
+                std::optional<ServerConfig> restore;
                 const bool intentional = self->serve_stop_requested_.load() || self->shutting_down_.load();
                 std::string err_summary;
                 {
                     std::lock_guard lock(self->state_mutex_);
+                    if (!intentional && self->serve_mode_ == "starting") restore = self->rollback_;
+                    self->rollback_.reset();
                     self->serve_mode_ = "stopped";
                     self->last_ps_ = nullptr;
                     self->last_devices_ = nullptr;
@@ -565,6 +655,9 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
                 self->sync_tray_state();
                 self->push_event("server_state", self->build_server_state_json());
                 if (!intentional && exit_code != 0) {
+                    if (restore) self->run_async([old = *restore, generation](auto bridge) {
+                        bridge->start_serve_internal(old, nullptr, generation);
+                    });
                     self->push_event("server_exited", {
                         {"unexpected", true},
                         {"exitCode", exit_code},
@@ -582,6 +675,9 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
             }
             sync_tray_state();
             push_event("server_state", build_server_state_json());
+            if (fallback) run_async([old = *fallback, generation](auto bridge) {
+                bridge->start_serve_internal(old, nullptr, generation);
+            });
             if (done) done(false, "spawn-failed", spawn_err);
             return;
         }
@@ -596,6 +692,7 @@ void BackendBridge::start_serve_internal(const ServerConfig& cfg,
 void BackendBridge::stop_serve_internal() {
     {
         std::lock_guard lifecycle_lock(serve_lifecycle_mutex_);
+        ++generation_;
         if (!serve_proc_.is_running()) return;
         serve_stop_requested_.store(true);
         logs_.append("system", "Stopping flm serve...");
@@ -791,7 +888,10 @@ void BackendBridge::handle_tray_hint_shown() {
     std::lock_guard lock(state_mutex_);
     if (!settings_.tray_hint_shown) {
         settings_.tray_hint_shown = true;
-        settings_.save(settings_path_);
+        if (!settings_.save(settings_path_)) {
+            settings_.tray_hint_shown = false;
+            push_event("operation_error", {{"message", "Could not save tray settings."}});
+        }
     }
 }
 
@@ -1524,8 +1624,11 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
                 merged[k] = v;
             }
             next = AppSettings::from_json(merged);
+            if (!next.save(settings_path_)) {
+                reply_err(id, "settings-write", "Could not save settings.");
+                return;
+            }
             settings_ = next;
-            settings_.save(settings_path_);
             eff_dark = (settings_.theme == "dark") || (settings_.theme == "system" && system_dark_);
             eff_lang = AppSettings::resolve_language(settings_.language);
         }
@@ -1571,9 +1674,14 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
                 self->env_ = FlmLocator::inspect_environment(self->self_exe_);
                 if (payload.contains("defaultPort") && payload.at("defaultPort").is_number_integer() &&
                     !self->serve_proc_.is_running() && self->settings_.server.port == old_default_port) {
-                    self->settings_.server.port = self->env_.default_port;
+                    auto next = self->settings_;
+                    next.server.port = self->env_.default_port;
+                    if (!next.save(self->settings_path_)) {
+                        self->reply_err(id, "settings-write", "Environment updated, but could not persist the server port.");
+                        return;
+                    }
+                    self->settings_ = next;
                     self->active_serve_cfg_.port = self->env_.default_port;
-                    self->settings_.save(self->settings_path_);
                 }
                 refreshed = self->env_;
                 updated_settings = self->settings_.to_json();

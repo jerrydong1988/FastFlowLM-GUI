@@ -65,6 +65,7 @@ target_link_libraries(flm_gui_core PUBLIC
     shell32
     user32
     winhttp
+    ws2_32
 )
 
 # ---------------------------------------------------------------------------
@@ -79,6 +80,16 @@ target_link_libraries(flm_gui_tests PRIVATE flm_gui_core ws2_32)
 # Native Windows Desktop GUI executable (FastFlowLM.exe)
 # ---------------------------------------------------------------------------
 if(NOT FLM_WEBVIEW2_SDK_DIR OR NOT EXISTS "${FLM_WEBVIEW2_SDK_DIR}/include/WebView2.h")
+    include(FetchContent)
+    FetchContent_Declare(flm_webview2
+        URL "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4314.35/microsoft.web.webview2.1.0.4314.35.nupkg"
+        URL_HASH SHA256=90778deb1b77e36292828b4b5833c9255c27533f40e0ddd55891ae718944edc4
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(flm_webview2)
+    set(FLM_WEBVIEW2_SDK_DIR "${flm_webview2_SOURCE_DIR}/build/native")
+endif()
+if(NOT EXISTS "${FLM_WEBVIEW2_SDK_DIR}/include/WebView2.h" OR
+   NOT EXISTS "${FLM_WEBVIEW2_SDK_DIR}/x64/WebView2LoaderStatic.lib")
     message(FATAL_ERROR
         "Microsoft Edge WebView2 native SDK not found. "
         "Provide -DFLM_WEBVIEW2_SDK_DIR=<path-to-build/native> or restore the Microsoft.Web.WebView2 NuGet package.")

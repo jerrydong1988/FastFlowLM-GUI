@@ -14,6 +14,9 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <future>
+#include <optional>
+#include <vector>
 #include <nlohmann/json.hpp>
 
 namespace flm_gui {
@@ -49,7 +52,8 @@ private:
     void run_async(std::function<void(std::shared_ptr<BackendBridge>)> task);
     void ensure_flm_version_queried();
     nlohmann::json fetch_models_internal();
-    void start_serve_internal(const ServerConfig& cfg, std::function<void(bool, std::string, std::string)> done);
+    void start_serve_internal(const ServerConfig& cfg, std::function<void(bool, std::string, std::string)> done,
+                              uint64_t restore_generation = 0);
     void stop_serve_internal();
     void start_pull_internal(const std::string& tag, bool force, bool modelscope,
                              std::function<void(bool, std::string, std::string)> done);
@@ -76,6 +80,10 @@ private:
     std::string serve_command_;
     std::string last_serve_error_;
     ServerConfig active_serve_cfg_;
+    std::optional<ServerConfig> rollback_;
+    std::atomic<uint64_t> generation_{0};
+    std::mutex tasks_mutex_;
+    std::vector<std::future<void>> tasks_;
     nlohmann::json last_ps_ = nullptr;
     nlohmann::json last_devices_ = nullptr;
 
