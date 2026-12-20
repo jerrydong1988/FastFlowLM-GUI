@@ -27,5 +27,7 @@ if exist "..\out\*.dll" (
 copy /y "..\model_list.json" "stage\model_list.json" >nul
 copy /y "..\model_info.json" "stage\model_info.json" >nul
 
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0write_payload.ps1"
+if errorlevel 1 exit /b 1
 echo Done staging src\inno\stage.
 endlocal

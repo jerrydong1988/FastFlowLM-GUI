@@ -31,15 +31,7 @@ Type: files; Name: "{app}\LICENSE_BINARY.txt"
 Type: files; Name: "{app}\LICENSE_RUNTIME.txt"
 
 [Files]
-; Staged runtime directory (populated by build_installer.ps1 or get_files.bat from src\out)
-Source: "stage\FastFlowLM.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "stage\flm.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "stage\*.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "stage\model_list.json"; DestDir: "{app}"; Flags: ignoreversion
-Source: "stage\model_info.json"; DestDir: "{app}"; Flags: ignoreversion
-Source: "logo.ico"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\..\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\xclbins\*"; DestDir: "{app}\xclbins"; Flags: ignoreversion recursesubdirs createallsubdirs
+#include "stage\files.iss"
 
 [Icons]
 Name: "{group}\FastFlowLM"; \
@@ -183,48 +175,94 @@ begin
     Result := '52625';
 end;
 
-// Only inspect files in this installation. Never kill another copy by image name.
+// Only inspect this installation. Never stop unrelated processes or services.
 function OpenInstalledFile(FileName: String; Access, Share, Security, Disposition,
     Flags, Template: LongWord): Integer;
   external 'CreateFileW@kernel32.dll stdcall';
 function ReleaseFile(Handle: Integer): Boolean;
   external 'CloseHandle@kernel32.dll stdcall';
 
-function InUse(const Name: String): Boolean;
-var
-  FileName: String;
-  Handle: Integer;
+function SamePayload(const Path, Expected: String): Boolean;
 begin
-  FileName := ExpandConstant('{app}\') + Name;
-  Result := FileExists(FileName);
-  if Result then begin
-    Handle := OpenInstalledFile(FileName, $40000000, 0, 0, 3, 0, 0);
-    Result := Handle = -1;
-    if not Result then ReleaseFile(Handle);
+  Result := False;
+  if FileExists(Path) then begin
+    try
+      Result := CompareText(GetSHA256OfFile(Path), Expected) = 0;
+    except
+      // An unreadable file must never be treated as a verified match.
+      Log('Cannot compare ' + Path + ': ' + GetExceptionMessage);
+    end;
   end;
 end;
 
-function CheckInstallation: Boolean;
+function NeedsCopy(Name, Expected: String): Boolean;
+var
+  Path: String;
 begin
-  Result := True;
-  while InUse('FastFlowLM.exe') or InUse('flm.exe') do begin
-    if SuppressibleMsgBox('Please exit FastFlowLM from the tray and stop the CLI in ' +
-      ExpandConstant('{app}') + ' before continuing.', mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then begin
-      Result := False;
+  Path := AddBackslash(ExpandConstant('{app}')) + Name;
+  Result := not SamePayload(Path, Expected);
+  if not Result then Log('Keeping identical file: ' + Path);
+end;
+
+procedure InspectTarget(const Name, Expected: String; Installing: Boolean;
+  var Problems: String; var Blocked: Integer);
+var
+  Path: String;
+  Handle, ErrorCode: Integer;
+begin
+  Path := AddBackslash(ExpandConstant('{app}')) + Name;
+  if DirExists(Path) then
+    ErrorCode := 267
+  else begin
+    if not FileExists(Path) then Exit;
+    // Always require the two application processes to exit. Other software
+    // may keep a shared DLL mapped; matching content requires no write access.
+    if Installing and (Name <> 'FastFlowLM.exe') and (Name <> 'flm.exe') then
+      if SamePayload(Path, Expected) then Exit;
+
+    // GENERIC_WRITE | DELETE, no sharing, OPEN_EXISTING. No bytes are written.
+    Handle := OpenInstalledFile(Path, $40010000, 0, 0, 3, 0, 0);
+    if Handle <> -1 then begin
+      ReleaseFile(Handle);
       Exit;
     end;
+    ErrorCode := DLLGetLastError;
   end;
+  Blocked := Blocked + 1;
+  Log(Format('Blocked before changes: %s (Windows error %d)', [Path, ErrorCode]));
+  if Blocked <= 5 then
+    Problems := Problems + #13#10 + Format('%s (Windows error %d)', [Path, ErrorCode]);
+end;
+
+function CheckInstallation(Installing: Boolean): Boolean;
+var
+  Problems: String;
+  Blocked: Integer;
+begin
+  repeat
+    Problems := '';
+    Blocked := 0;
+    #include "stage\preflight.iss"
+    Result := Blocked = 0;
+    if Result then Exit;
+    if Blocked > 5 then
+      Problems := Problems + #13#10 + Format('... and %d more.', [Blocked - 5]);
+    if SuppressibleMsgBox('FastFlowLM cannot update these files:' + #13#10 +
+      Problems + #13#10#13#10 +
+      'Exit FastFlowLM from the tray and stop its CLI. Wait for any other program using these files to release them, or check folder permissions. Retry or cancel without changing this installation.',
+      mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY then Exit;
+  until False;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  if not CheckInstallation then Result := 'FastFlowLM files are in use or not writable.';
+  if not CheckInstallation(True) then Result := 'FastFlowLM files are in use or not writable.';
 end;
 
 function InitializeUninstall(): Boolean;
 begin
-  Result := CheckInstallation;
+  Result := CheckInstallation(False);
 end;
 
 procedure InitializeWizard;

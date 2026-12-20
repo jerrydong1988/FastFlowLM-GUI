@@ -6,7 +6,7 @@
 
 从[桌面版发布页](https://github.com/jerrydong1988/FastFlowLM-GUI/releases)下载 `FastFlowLM-Setup.exe` 和对应的 `.sha256`。在 PowerShell 中运行 `Get-FileHash .\FastFlowLM-Setup.exe` 核对文件。该桌面安装包未做 Authenticode 签名。
 
-升级前在托盘菜单退出当前安装目录的 FastFlowLM，等待下载完成并停止该目录中的命令行服务。文件仍被占用时可重试或取消。安装器不会按进程名强制关闭其他副本。安装时确认模型目录和服务端口，用户级设置优先于系统级设置。已有的服务配置可以显式指定另一个端口。卸载保留用户的模型目录和端口偏好。
+升级前在托盘菜单退出当前安装目录的 FastFlowLM，等待下载完成并停止该目录中的命令行服务。升级时安装器核对文件的 SHA-256，内容一致的 DLL 即使被其他软件加载也会保留。需要更新的文件被占用时，安装器会在写入前列出路径和 Windows 错误码。等占用解除后点“重试”，或取消并稍后再装。不要跳过内容有变化的文件。安装器不会按进程名强制关闭其他副本。安装时确认模型目录和服务端口，用户级设置优先于系统级设置。已有的服务配置可以显式指定另一个端口。卸载保留用户的模型目录和端口偏好。
 
 ## 选模型和开服务
 
@@ -41,6 +41,8 @@
 
 ```powershell
 node --test src/gui/tests/desktop.test.cjs
+# PowerShell 7，需 Inno Setup 6 和已存在的独立临时目录
+.\src\inno\test_installer.ps1 -ScratchRoot $env:TEMP
 .\src\build\flm_gui_tests.exe
 .\src\out\flm.exe validate --json
 ```

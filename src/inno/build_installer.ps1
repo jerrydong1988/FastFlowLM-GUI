@@ -53,6 +53,8 @@ try {
     Copy-Item (Join-Path $SrcDir 'model_list.json') $stageDir -Force
     Copy-Item (Join-Path $SrcDir 'model_info.json') $stageDir -Force
 
+    & (Join-Path $InnoDir 'write_payload.ps1')
+
     $isccArgs = @()
     if ($OutputDir) {
         New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
