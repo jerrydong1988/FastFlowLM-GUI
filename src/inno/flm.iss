@@ -2,7 +2,7 @@
 ; Unified Windows installer for FastFlowLM (CLI + Native Desktop GUI)
 AppId={{8D6B5E2E-7C91-4E53-A1C9-6E93E8A44B21}
 AppName=FastFlowLM
-AppVersion=1.0.17.3
+AppVersion=1.0.17.4
 AppPublisher=FastFlowLM
 AppPublisherURL=https://www.fastflowlm.com
 AppSupportURL=https://github.com/ROCm/FastFlowLM

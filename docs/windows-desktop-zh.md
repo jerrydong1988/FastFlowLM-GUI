@@ -1,6 +1,6 @@
 # Windows 桌面版使用与验证
 
-桌面版本 1.0.17.3 使用 ROCm/FastFlowLM [486b77c8](https://github.com/ROCm/FastFlowLM/commit/486b77c82144c245859d6e405489a1c862eb4017) 的引擎与模型目录。侧栏显示桌面版本，概览中的引擎版本取自 `flm version`，两处数字可以不同。
+桌面版本 1.0.17.4 使用 ROCm/FastFlowLM [76c562cb](https://github.com/ROCm/FastFlowLM/commit/76c562cb3403ed374cc92bb29e764d28d5452828) 的引擎与模型目录。侧栏显示桌面版本，概览中的引擎版本取自 `flm version`，两处数字可以不同。
 
 ## 安装与升级
 

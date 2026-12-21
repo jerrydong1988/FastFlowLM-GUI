@@ -3862,8 +3862,9 @@ def drop_inert_model_info(d: Decision, files: list[str], git: Optional[Git],
 # and the nightly, which builds every engine; before the merge, the CI unit
 # tests, which run on every event whatever changed (the ci-checks job has no if:;
 # test_devkit_engine_shards.py plans shards from the seconds file itself).
-# The internal reference scan and CPU Tests (cpu-tests.yml has no paths
-# filter) run on every event too, so a comment is still checked there. The
+# The internal reference scan runs on every event too, and CPU Tests on
+# every change but one of documentation or of CI files none of its jobs
+# reads (cpu-tests.yml's paths filter), so a comment is still checked there. The
 # packaging files (BUILD_ONLY: msi_smoke.py), which select no suite anyway,
 # keep their rule.
 ENGINE_SECONDS = ".github/script/ci/devkit_engine_seconds.json"
@@ -4525,11 +4526,15 @@ def xclbin_folder_models(head_catalog: dict[str, dict]) -> dict[str, dict]:
 #              package or a package holding dspark_weight.q4nx, which
 #              lfm3:1.7b's does not: dspark.xclbin, lm_head_8.xclbin and
 #              verify.xclbin
+#   muse-glimmer1.5  muse_glimmer_npu spec_load returns without a draft
+#              package, before spec_make_verify loads verify.xclbin and
+#              muse_verify.switches
 DRAFT_ONLY_SLOTS = {
     "qwen3.5": frozenset({"verify.xclbin", "qwen3_5_verify.switches"}),
     "qwen4": frozenset({"verify.xclbin"}),
     "inkling-2": frozenset({"dflash2.xclbin", "verify.xclbin", "inkling2_verify.switches"}),
     "lfm3": frozenset({"dspark.xclbin", "lm_head_8.xclbin", "verify.xclbin"}),
+    "muse-glimmer1.5": frozenset({"verify.xclbin", "muse_verify.switches"}),
 }
 # The slots an engine loads only without a draft package, whose drafter
 # replaces what they run, by the same family, read the same way:

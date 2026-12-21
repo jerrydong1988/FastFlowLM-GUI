@@ -117,6 +117,9 @@ PR_CHAT = {
     "qwen4-dflash2": None,
     "flint1.1": None,         # 24 GB, the only model of its engine; runs when the change touches it
     "muse-glimmer1.5": None,  # 21 GB dense 30B, the only model of its engine; runs when the change touches it
+    # The muse-glimmer1.5 engine with a 1.9 GB draft that needs the same 21 GB
+    # package; runs when the change touches it, as the other dflash2 ones do.
+    "muse-glimmer1.5-dflash2": None,
     "lfm2": "lfm2:1.2b",
     "lfm3": "lfm3:1.7b",
     "lfm2.5-tk": "lfm2.5-tk:1.2b",
@@ -217,14 +220,14 @@ BACKEND_SUITES = {"api", "shutdown"}
 # reasoning, so they need a larger token budget before any content appears.
 ALWAYS_THINKS_FAMILIES = {"qwen3-tk", "lfm2.5-tk", "deepseek-r1", "deepseek-r1-0528",
                           "nanbeige", "gpt-oss", "inkling-2", "inkling-2-dflash2",
-                          "step3.5", "flint1.1", "muse-glimmer1.5"}
+                          "step3.5", "flint1.1", "muse-glimmer1.5", "muse-glimmer1.5-dflash2"}
 
 # Of those, the ones whose reasoning outgrows the API tests' default budget
 # (run_all.py --reasoning-budget, 1024 tokens): Step 3.5 Flash reasons for
 # about 2,900 tokens before a JSON schema answer; Muse Glimmer 1.5, which
 # reasons at effort xhigh unless asked otherwise, for 400 to 800 on an image,
 # about 1,100 on a video, and now and then past 1,024 on an image follow-up.
-REASONING_BUDGETS = {"step3.5": 4096, "muse-glimmer1.5": 2048}
+REASONING_BUDGETS = {"step3.5": 4096, "muse-glimmer1.5": 2048, "muse-glimmer1.5-dflash2": 2048}
 
 # Per-suite model lists for the tiers that do not derive from PR_CHAT.
 SUITE_MODELS = {
@@ -291,7 +294,20 @@ SUITE_MODELS = {
         "pr": ["whisper-v3:turbo"],
         "full": None,  # every model of TRANSCRIBE_FAMILIES
     },
+    # suites/pressure.py, 5 to 10 minutes a model (Plan.pressure): on a pull
+    # request only the chat models the change requires; nightly these too.
+    "pressure": {
+        "install": [],
+        "pr": [],
+        "full": ["gemma4-it:e4b", "qwen3.5:4b"],
+    },
 }
+
+# The pressure suite hammers at most this many models a job (the Test models
+# line's first), and switches each to the first of PRESSURE_PARTNERS that is
+# not the model itself: small models every runner keeps.
+PRESSURE_MAX_MODELS = 2
+PRESSURE_PARTNERS = ("qwen3:0.6b", "llama3.2:1b")
 
 # The api suite on the pr tier: one of its two models per OS, instead of both
 # OSes repeating both (about 6 minutes per XRT job). Most api tests run with
@@ -548,6 +564,8 @@ class Plan:
         # tier, even past --models, and downloaded whatever their size. The
         # kernel picks join them.
         self.required = list(required or [])
+        # Those given (--required-models), without the kernel picks below.
+        self.given = list(self.required)
         # The kernel picks: on the NPU pr tier the kernel models as they are,
         # bar one of a family in --families (every model of it runs) and one
         # this backend does not run; no other model of their families
@@ -735,8 +753,32 @@ class Plan:
         picked += self._touched(is_chat)
         return self._known(picked)
 
+    def _pressure_all(self) -> list[str]:
+        if self.backend or self.tier == "install":
+            return []
+        # The models the change adds or its Test models line names, not the
+        # kernel picks (each kernel's smallest model, a pressure run of which
+        # says little), then the tier's own.
+        listed = [] if self.families_only or self.panel == "model" else SUITE_MODELS["pressure"][self.tier]
+        return self._known([m for m in self.given if m in self.catalog and is_chat(self.catalog[m])] + listed)
+
+    def pressure(self) -> list[str]:
+        """The models the pressure suite hammers (SUITE_MODELS, PRESSURE_MAX_MODELS)."""
+        return self._pressure_all()[:PRESSURE_MAX_MODELS]
+
+    def pressure_left_out(self) -> list[str]:
+        """The models pressure() leaves out for its cap."""
+        return self._pressure_all()[PRESSURE_MAX_MODELS:]
+
+    def pressure_partner(self, model_id: str) -> str:
+        """The model the pressure suite switches model_id to and back, "" for none."""
+        return next((m for m in PRESSURE_PARTNERS
+                     if m != model_id and m in self.catalog and self._serves(m)), "")
+
     def suite(self, name: str) -> list[str]:
         """Models for a suite with a fixed list in SUITE_MODELS."""
+        if name == "pressure":
+            return self.pressure()
         if self.backend and name in BACKEND_SUITES:
             return self.chat()
         table = SUITE_MODELS[name]
@@ -811,6 +853,9 @@ class Plan:
                 ids += self.chat()
             elif name == "asr":
                 ids += self.suite("whisper") + self.suite("asr_chat")
+            elif name == "pressure":
+                models = self.pressure()
+                ids += models + [p for p in map(self.pressure_partner, models) if p]
             elif name in SUITE_MODELS:
                 ids += self.suite(name)
         return list(dict.fromkeys(ids))
