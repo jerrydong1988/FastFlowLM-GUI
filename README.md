@@ -163,7 +163,8 @@ No model rewrites, no tuning — it just works.
 
 ## 📄 License
 
-- All of FastFlowLM is open-source under the MIT License: orchestration code, CLI tools and the NPU kernels.  
+- Original Windows GUI, installer and documentation contributions owned by jerrydong1988 are licensed under [MIT + NO CLAUDE (MITNC-1.0)](LICENSE). This does not change the terms for upstream or third-party material.
+- Upstream FastFlowLM orchestration code, CLI tools and NPU kernels retain the [MIT License](THIRD_PARTY_NOTICES.txt).
 - The FastFlowLM developer kit in [`flm-dev-kit/`](./flm-dev-kit/) (NPU engine and kernel sources, the Q4NX converter, and the prebuilt aiebu libraries the engines link) is open-source under the MIT License. Files that carry their own license line, such as code derived from mlir-aie, keep that license.  
 - Third-party components and their licenses are listed in [THIRD_PARTY_NOTICES.txt](./THIRD_PARTY_NOTICES.txt).
 - Please acknowledge FastFlowLM in your README/project page (or product) as follows:
