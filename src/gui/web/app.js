@@ -137,6 +137,8 @@
       'models.pullStarted': '已开始下载 {tag}',
       'models.pullDoneOk': '模型 {tag} 下载完成！',
       'models.pullDoneFail': '模型 {tag} 下载未完成（退出码 {code}），请查看实时日志。',
+      'models.pullDoneFailReason': '模型 {tag} 下载失败：{error}',
+      'models.hfOnlyHint': '该模型仅托管在 Hugging Face，不支持 ModelScope 镜像。',
       'models.removed': '已移除模型 {tag}',
       'models.verifying': '正在校验文件哈希…',
       'models.roleAsr': '纯语音识别模型 — 通过服务配置中的“语音识别模型 (--asr)”加载，开放 /v1/audio/transcriptions 接口。',
@@ -467,6 +469,8 @@
       'models.pullStarted': 'Started downloading {tag}',
       'models.pullDoneOk': 'Model {tag} downloaded successfully!',
       'models.pullDoneFail': 'Download for {tag} exited with code {code}. See Live Logs.',
+      'models.pullDoneFailReason': 'Download for {tag} failed: {error}',
+      'models.hfOnlyHint': 'Hosted on Hugging Face only; ModelScope mirror is not available.',
       'models.removed': 'Removed model {tag}',
       'models.verifying': 'Verifying file integrity…',
       'models.roleAsr': 'Dedicated ASR model — configure via Server → Companion ASR (--asr) to serve /v1/audio/transcriptions.',
@@ -1323,6 +1327,17 @@
     populateModelSelects();
   }
 
+  function supportsModelscope(model, visited = new Set()) {
+    if (!model || !model.ms_url || model.file_sources) return false;
+    if (model.base_model && !visited.has(model.base_model)) {
+      visited.add(model.base_model);
+      const base = state.models.find((m) => m.name === model.base_model);
+      if (base && !supportsModelscope(base, visited)) return false;
+    }
+    return true;
+  }
+
+  let lastInspectedTag = '';
   function renderModelInspector() {
     const model = state.models.find((m) => m.name === state.selectedTag);
     if (!model) {
@@ -1381,6 +1396,21 @@
     $('inspSize').textContent = (model.size ? formatBytes(model.size) : '—') +
       (model.base_model ? ' · ' + t('slot.base', {tag:model.base_model,size:base ? formatBytes(base.size) : '?', need:base ? formatBytes(required) : '?'}) : '');
     $('inspBackend').textContent = model.backend || 'flm';
+
+    const msOk = supportsModelscope(model);
+    const msChk = $('inspModelscope');
+    const tagChanged = lastInspectedTag !== model.name;
+    lastInspectedTag = model.name;
+    const wasDisabled = msChk.disabled;
+    msChk.disabled = !msOk;
+    if (!msOk) {
+      msChk.checked = false;
+    } else if (tagChanged || wasDisabled) {
+      msChk.checked = Boolean(state.settings?.preferModelscope);
+    }
+    const msLabel = msChk.closest('label');
+    if (msLabel) msLabel.style.opacity = msOk ? '1' : '0.55';
+    $('inspModelscopeHint').classList.toggle('hidden', msOk);
 
     const pullingThis = state.pull.active && state.pull.tag === model.name;
     $('inspDownloadBtn').classList.toggle('hidden', pullingThis);
@@ -1714,7 +1744,9 @@
       $('setCloseToTray').checked = s.closeToTray !== false;
       $('setAutoStartServer').checked = Boolean(s.autoStartServer);
       $('setPreferModelscope').checked = Boolean(s.preferModelscope);
-      $('inspModelscope').checked = Boolean(s.preferModelscope);
+      if (!$('inspModelscope').disabled) {
+        $('inspModelscope').checked = Boolean(s.preferModelscope);
+      }
       $('chatSysPromptInput').value = s.chat?.systemPrompt || '';
       $('chatTemp').value = String(s.chat?.temperature ?? 0.7);
       $('chatTempVal').textContent = String(s.chat?.temperature ?? 0.7);
@@ -3142,6 +3174,7 @@
         renderPullBanner();
         renderModels();
         if (data.ok) toast(t('models.pullDoneOk', { tag: data.tag }), 'success');
+        else if (data.error) toast(t('models.pullDoneFailReason', { tag: data.tag, error: data.error }), 'error');
         else toast(t('models.pullDoneFail', { tag: data.tag, code: data.exitCode }), 'error');
         break;
 
@@ -3379,7 +3412,7 @@
         await rpc('start_pull', {
           tag: state.selectedTag,
           force: $('inspForce').checked,
-          modelscope: $('inspModelscope').checked,
+          modelscope: Boolean($('inspModelscope').checked && !$('inspModelscope').disabled),
         });
         toast(t('models.pullStarted', { tag: state.selectedTag }), 'info');
       } catch (e) { toast(e.message, 'error'); }
@@ -3393,7 +3426,7 @@
         const res = await rpc('preview_pull', {
           tag: state.selectedTag,
           force: $('inspForce').checked,
-          modelscope: $('inspModelscope').checked,
+          modelscope: Boolean($('inspModelscope').checked && !$('inspModelscope').disabled),
         });
         $('inspOutput').textContent = res.output || '(no output)';
         $('inspOutput').classList.remove('hidden');
@@ -3405,7 +3438,7 @@
       try {
         const res = await rpc('check_model', {
           tag: state.selectedTag,
-          modelscope: $('inspModelscope').checked,
+          modelscope: Boolean($('inspModelscope').checked && !$('inspModelscope').disabled),
         });
         $('inspOutput').textContent = res.output || (res.ok ? 'OK' : 'Failed');
         $('inspOutput').classList.remove('hidden');
@@ -3769,7 +3802,7 @@
     $('setAutoStartServer').onchange = () => savePartialSettings({ autoStartServer: $('setAutoStartServer').checked });
     $('setPreferModelscope').onchange = async () => {
       const v = $('setPreferModelscope').checked;
-      $('inspModelscope').checked = v;
+      if (!$('inspModelscope').disabled) $('inspModelscope').checked = v;
       await savePartialSettings({ preferModelscope: v });
       updateServeCmdPreview();
     };

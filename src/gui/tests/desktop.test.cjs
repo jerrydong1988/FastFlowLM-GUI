@@ -14,7 +14,7 @@ function mock() {
   const context = {atob,document:{getElementById:get},window:{},send:(...args)=>calls.push(args), console};
   vm.runInNewContext(source.replace("document.addEventListener('DOMContentLoaded', boot);", `
     rpc=async (...args)=>{send(...args);return {data:{}}};toast=()=>{};
-    globalThis.api={state,loadedModels,slotReady,chatChoices,modelCaps,runDecisionTest,mediaPart,decodeEmbedding,cosineSim,encodePcm16Wav,renderMarkdown,I18N};
+    globalThis.api={state,loadedModels,slotReady,chatChoices,modelCaps,supportsModelscope,runDecisionTest,mediaPart,decodeEmbedding,cosineSim,encodePcm16Wav,renderMarkdown,I18N};
   `), context);
   return {...context.api,get,calls};
 }
@@ -45,11 +45,14 @@ test('local folder cannot silently fall back to the catalog',()=>{
   assert.equal(chatChoices()[0].name,'mypackage:local');
 });
 test('new catalog roles and video payload',()=>{
-  const {modelCaps,mediaPart}=mock();
+  const {modelCaps,supportsModelscope,mediaPart}=mock();
   const {models}=require('../../model_list.json');
   assert.ok(modelCaps(models['sweep-next-edit']['0.5b']).includes('single-turn'));
   assert.ok(modelCaps(models['ornith1.5-dflash']['9b']).includes('speculative'));
   assert.ok(modelCaps(models['muse-glimmer1.5']['30b']).includes('video'));
+  assert.equal(supportsModelscope(models['qwen3.8-flash-next-oga-hipep']['125b-a6b']),false);
+  assert.equal(supportsModelscope(models['qwen3.5-oga-hipep']['9b']),false);
+  assert.equal(supportsModelscope(models['gemma4-it']['e4b']),true);
   const video=mediaPart({kind:'video',dataUrl:'data:video/mp4;base64,AAAA'});
   assert.equal(video.type,'video_url');
   assert.equal(video.video_url.url, 'data:video/mp4;base64,AAAA');

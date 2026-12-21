@@ -785,9 +785,10 @@ void BackendBridge::start_pull_internal(const std::string& tag,
         push_event("pull_state", build_pull_state_json());
 
         auto self = shared_from_this();
+        auto pull_error = std::make_shared<std::string>();
         const bool ok = pull_proc_.start(
             opts,
-            [self](const std::string& raw_line) {
+            [self, pull_error](const std::string& raw_line) {
                 PullProgress prev;
                 std::string current_tag;
                 {
@@ -808,24 +809,38 @@ void BackendBridge::start_pull_internal(const std::string& tag,
                 if (!ProgressParser::is_structured_progress_line(raw_line)) {
                     const std::string clean = ProgressParser::strip_ansi(raw_line);
                     if (!clean.empty()) {
+                        if (looks_like_error_line(clean)) {
+                            std::lock_guard lock(self->state_mutex_);
+                            if (pull_error->empty()) {
+                                *pull_error = clean;
+                            }
+                        }
                         self->logs_.append("pull", clean);
                         self->push_event("log", {{"source", "pull"}, {"text", clean}});
                     }
                 }
             },
-            [self, tag](int exit_code) {
+            [self, tag, pull_error](int exit_code) {
+                std::string err_reason;
                 {
                     std::lock_guard lock(self->state_mutex_);
                     self->pull_active_ = false;
                     if (exit_code == 0) {
                         self->pull_progress_.event = "done";
                         self->pull_progress_.percent = 100.0;
+                    } else {
+                        err_reason = *pull_error;
                     }
                 }
                 const std::string msg = "flm pull " + tag + " finished (code " + std::to_string(exit_code) + ")";
                 self->logs_.append("system", msg);
                 self->push_event("log", {{"source", "system"}, {"text", msg}});
-                self->push_event("pull_done", {{"tag", tag}, {"ok", exit_code == 0}, {"exitCode", exit_code}});
+                self->push_event("pull_done", {
+                    {"tag", tag},
+                    {"ok", exit_code == 0},
+                    {"exitCode", exit_code},
+                    {"error", err_reason},
+                });
                 self->push_event("pull_state", self->build_pull_state_json());
                 if (exit_code == 0) {
                     self->run_async([](std::shared_ptr<BackendBridge> s) {
