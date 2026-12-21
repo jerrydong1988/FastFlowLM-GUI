@@ -159,6 +159,8 @@
       'server.quickRoutedDecision': '已自动配置为决策模型服务 (--decision {tag})',
       'server.rerankCtxReset': '重排模型默认上下文为 {ctx}，已自动将过大的 --ctx-len ({prev}) 重置为模型默认以避免 NPU 内存不足',
       'server.ctxOversizeWarn': '当前模型默认上下文为 {def}，设为 {cur} 可能占用大量 NPU 共享内存；与伴生模型并行时建议选“模型默认”。',
+      'server.preemptionHipepWarn': 'oga-hipep (iGPU) 后端不支持 NPU 抢占 (--preemption 1)，请取消勾选否则加载模型会报错。',
+      'server.preemptionDisabledForHipep': '{tag} 使用 oga-hipep (iGPU) 后端，已自动关闭不兼容的 NPU 抢占 (--preemption 1)',
       'server.modelAndPerf': '模型与 NPU 性能',
       'server.useLocalDir': '加载本地模型目录 (--model-dir)',
       'server.initialModel': '默认初始模型',
@@ -207,6 +209,8 @@
       'chat.serverStarting': '正在启动推理服务并加载模型，请稍候…',
       'chat.startServerFirst': '请先启动本地推理服务后再发送消息。',
       'chat.startNow': '立即启动服务',
+      'chat.hipepPreemptConflict': '当前服务开启了 NPU 抢占 (--preemption 1)，无法加载 oga-hipep (iGPU) 模型。',
+      'chat.disablePreemptRestart': '关闭抢占并重启',
       'chat.welcomeTitle': 'FastFlowLM 本地对话测试台',
       'chat.welcomeSub': '直连本机 NPU / iGPU 推理服务，支持文本、思考过程、多模态图像与音频输入。',
       'chat.inputPlaceholder': '输入消息… (Enter 发送，Shift+Enter 换行，支持粘贴图片)',
@@ -491,6 +495,8 @@
       'server.quickRoutedDecision': 'Configured as standalone Decision service (--decision {tag})',
       'server.rerankCtxReset': 'Rerank model defaults to {ctx} context; automatically reset oversized --ctx-len ({prev}) to Model Default to prevent NPU memory exhaustion.',
       'server.ctxOversizeWarn': 'Selected model defaults to {def} context; {cur} may reserve large NPU shared memory (use Model Default when pairing companion models).',
+      'server.preemptionHipepWarn': 'The oga-hipep (iGPU) backend does not support NPU preemption (--preemption 1); uncheck it to avoid model load errors.',
+      'server.preemptionDisabledForHipep': '{tag} uses the oga-hipep (iGPU) backend; automatically disabled incompatible NPU preemption (--preemption 1).',
       'server.modelAndPerf': 'Model & NPU Performance',
       'server.useLocalDir': 'Load local model folder (--model-dir)',
       'server.initialModel': 'Initial Model',
@@ -539,6 +545,8 @@
       'chat.serverStarting': 'Starting inference server and loading model…',
       'chat.startServerFirst': 'Please start the local inference server before sending messages.',
       'chat.startNow': 'Start Server Now',
+      'chat.hipepPreemptConflict': 'The running server has NPU preemption (--preemption 1) enabled, which does not support oga-hipep (iGPU) models.',
+      'chat.disablePreemptRestart': 'Disable Preemption & Restart',
       'chat.welcomeTitle': 'FastFlowLM Local Playground',
       'chat.welcomeSub': 'Direct streaming chat with your local Ryzen AI NPU / iGPU server — supports text, reasoning, images, and audio.',
       'chat.inputPlaceholder': 'Type a message… (Enter to send, Shift+Enter for newline, Ctrl+V to paste image)',
@@ -973,18 +981,41 @@
 
     renderEndpointChips();
 
-    // Chat Offline / Starting Banner
-    $('chatOfflineBanner').classList.toggle('hidden', running);
-    if (!running) {
-      $('chatOfflineSpinner').classList.toggle('hidden', !starting);
-      $('chatOfflineText').textContent = starting ? t('chat.serverStarting') : t('chat.serverOffline');
-      $('chatQuickStartBtn').classList.toggle('hidden', starting);
-      $('chatQuickStartBtn').disabled = state.serverBusy;
-    }
-
+    renderChatBanner();
     renderPlaygroundBanners();
     renderTelemetry();
     renderLoadedModels();
+  }
+
+  function isOgaHipepModel(model) {
+    return Boolean(model && (model.backend === 'oga-hipep' || String(model.name || '').toLowerCase().includes('oga-hipep')));
+  }
+
+  function renderChatBanner() {
+    const s = state.server || {};
+    const running = s.mode === 'running' || s.mode === 'external';
+    const starting = s.mode === 'starting';
+    const selectedTag = $('chatModelSelect')?.value || '';
+    const selectedModel = state.models.find((m) => m.name === selectedTag);
+    const hipepPreemptConflict = Boolean(running && s.mode === 'running' && s.preemption && isOgaHipepModel(selectedModel));
+
+    const banner = $('chatOfflineBanner');
+    if (!banner) return;
+    const show = !running || hipepPreemptConflict;
+    banner.classList.toggle('hidden', !show);
+    if (!show) return;
+
+    $('chatOfflineSpinner').classList.toggle('hidden', !starting);
+    if (!running) {
+      $('chatOfflineText').textContent = starting ? t('chat.serverStarting') : t('chat.serverOffline');
+      $('chatQuickStartBtn').textContent = t('chat.startNow');
+      $('chatQuickStartBtn').classList.toggle('hidden', starting);
+    } else {
+      $('chatOfflineText').textContent = t('chat.hipepPreemptConflict');
+      $('chatQuickStartBtn').textContent = t('chat.disablePreemptRestart');
+      $('chatQuickStartBtn').classList.remove('hidden');
+    }
+    $('chatQuickStartBtn').disabled = state.serverBusy;
   }
 
   function renderEndpointChips() {
@@ -1675,10 +1706,10 @@
     const cfg = readServerForm();
     renderEndpointChips();
     const ctxWarn = $('srvCtxWarn');
+    const selectedSrvModel = !cfg.useLocalDir && cfg.modelTag ? state.models.find((x) => x.name === cfg.modelTag) : null;
     if (ctxWarn) {
-      const m = !cfg.useLocalDir && cfg.modelTag ? state.models.find((x) => x.name === cfg.modelTag) : null;
-      const defCtx = Number(m?.default_context_length) || 0;
-      const showWarn = Boolean(m && cfg.ctxLen > 0 && defCtx > 0 && cfg.ctxLen >= defCtx * 4 && cfg.ctxLen >= 32768);
+      const defCtx = Number(selectedSrvModel?.default_context_length) || 0;
+      const showWarn = Boolean(selectedSrvModel && cfg.ctxLen > 0 && defCtx > 0 && cfg.ctxLen >= defCtx * 4 && cfg.ctxLen >= 32768);
       ctxWarn.classList.toggle('hidden', !showWarn);
       if (showWarn) {
         ctxWarn.textContent = t('server.ctxOversizeWarn', {
@@ -1686,6 +1717,12 @@
           cur: cfg.ctxLen.toLocaleString(),
         });
       }
+    }
+    const preemptWarn = $('srvPreemptWarn');
+    if (preemptWarn) {
+      const showPreemptWarn = Boolean(cfg.preemption && (isOgaHipepModel(selectedSrvModel) || cfg.backend === 'oga-hipep'));
+      preemptWarn.classList.toggle('hidden', !showPreemptWarn);
+      if (showPreemptWarn) preemptWarn.textContent = t('server.preemptionHipepWarn');
     }
     try {
       const res = await rpc('preview_serve_cmd', cfg);
@@ -2104,6 +2141,19 @@
     return { cfg, notice: '' };
   }
 
+  function sanitizeServerForModel(cfg, modelObj) {
+    let next = { ...cfg };
+    const notices = [];
+    const rerankAdj = clampRerankCtx(next, modelObj);
+    next = rerankAdj.cfg;
+    if (rerankAdj.notice) notices.push(rerankAdj.notice);
+    if (isOgaHipepModel(modelObj) && next.preemption) {
+      next = { ...next, preemption: false };
+      notices.push(t('server.preemptionDisabledForHipep', { tag: modelObj.name }));
+    }
+    return { cfg: next, notice: notices.join(' ') };
+  }
+
   async function quickServeModel(tag) {
     const model = state.models.find((m) => m.name === tag);
     const baseCfg = readServerForm();
@@ -2123,8 +2173,8 @@
         modelTag: tag,
         embedTag: baseCfg.embedTag === tag ? '' : baseCfg.embedTag,
       };
-    } else if (model && isRerankModel(model)) {
-      const adjusted = clampRerankCtx(cfg, model);
+    } else if (model) {
+      const adjusted = sanitizeServerForModel(cfg, model);
       cfg = adjusted.cfg;
       notice = adjusted.notice;
     }
@@ -2897,9 +2947,10 @@
     syncChatFeatures();
     switchPgMode('chat');
     if (!state.server.running && !state.server.starting) {
-      const cfg = { ...readServerForm(), useLocalDir: false, modelTag: tag };
-      loadServerForm(cfg);
-      await startServeWithLock(cfg);
+      const adjusted = sanitizeServerForModel({ ...readServerForm(), useLocalDir: false, modelTag: tag }, model);
+      loadServerForm(adjusted.cfg);
+      const ok = await startServeWithLock(adjusted.cfg);
+      if (ok && adjusted.notice) toast(adjusted.notice, 'info');
     }
   }
 
@@ -2943,6 +2994,7 @@
     $('singleNotice').classList.toggle('hidden',!caps.includes('single-turn'));
     $('routePreview').classList.toggle('hidden',!slots().auto);
     $('sweepSample').classList.toggle('hidden',selected?.details?.family !== 'sweep-next-edit');
+    renderChatBanner();
   }
 
   function setupPlayground() {
@@ -3755,10 +3807,17 @@
       renderChatMessages();
     };
     $('chatQuickStartBtn').onclick = async () => {
-      const model = $('chatModelSelect').value;
-      const cfg = { ...readServerForm(), useLocalDir: false, modelTag: model };
-      loadServerForm(cfg);
-      await startServeWithLock(cfg);
+      const tag = $('chatModelSelect').value;
+      const modelObj = state.models.find((m) => m.name === tag);
+      const base = readServerForm();
+      const wasRunning = Boolean(state.server?.running);
+      const rawCfg = wasRunning
+        ? { ...base, preemption: false }
+        : { ...base, useLocalDir: false, modelTag: tag };
+      const adjusted = sanitizeServerForModel(rawCfg, modelObj);
+      loadServerForm(adjusted.cfg);
+      const ok = await startServeWithLock(adjusted.cfg);
+      if (ok && adjusted.notice && !wasRunning) toast(adjusted.notice, 'info');
     };
     $('chatSendBtn').onclick = () => sendChatMessage();
     $('chatStopBtn').onclick = () => rpc('chat_stop');

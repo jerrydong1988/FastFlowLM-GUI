@@ -117,23 +117,34 @@ bool read_file_bytes_limited(const std::filesystem::path& path, std::size_t max_
     return true;
 }
 
-std::string extract_http_error_message(const HttpResponse& resp) {
-    if (!resp.body.empty()) {
-        const auto j = nlohmann::json::parse(resp.body, nullptr, false);
-        if (j.is_object()) {
-            if (j.contains("error") && j.at("error").is_object() &&
-                j.at("error").contains("message") && j.at("error").at("message").is_string()) {
-                return j.at("error").at("message").get<std::string>();
+std::string extract_error_message_from_text(const std::string& raw) {
+    if (raw.empty()) return {};
+    const auto j = nlohmann::json::parse(raw, nullptr, false);
+    if (j.is_object()) {
+        if (j.contains("error")) {
+            const auto& err = j.at("error");
+            if (err.is_object() && err.contains("message") && err.at("message").is_string()) {
+                return err.at("message").get<std::string>();
             }
-            if (j.contains("detail") && j.at("detail").is_string()) {
-                return j.at("detail").get<std::string>();
-            }
-            if (j.contains("message") && j.at("message").is_string()) {
-                return j.at("message").get<std::string>();
+            if (err.is_string()) {
+                return err.get<std::string>();
             }
         }
+        if (j.contains("detail") && j.at("detail").is_string()) {
+            return j.at("detail").get<std::string>();
+        }
+        if (j.contains("message") && j.at("message").is_string()) {
+            return j.at("message").get<std::string>();
+        }
     }
-    if (!resp.error.empty()) return resp.error;
+    return raw;
+}
+
+std::string extract_http_error_message(const HttpResponse& resp) {
+    if (!resp.body.empty()) {
+        return extract_error_message_from_text(resp.body);
+    }
+    if (!resp.error.empty()) return extract_error_message_from_text(resp.error);
     return "HTTP " + std::to_string(resp.status_code);
 }
 
@@ -309,6 +320,7 @@ nlohmann::json BackendBridge::build_server_state_json() {
         {"embedTag", managed ? active_serve_cfg_.embed_tag : ""},
         {"decisionTag", managed ? active_serve_cfg_.decision_tag : ""},
         {"powerMode", active_serve_cfg_.power_mode},
+        {"preemption", managed && active_serve_cfg_.preemption},
         {"command", serve_command_},
         {"lastError", last_serve_error_},
         {"pid", managed ? serve_proc_.pid() : 0},
@@ -1350,11 +1362,12 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
             const double gen_sec = std::max(0.001, (result.total_ms - first_content_ms) / 1000.0);
             const double tps = approx_tokens > 0 ? (static_cast<double>(approx_tokens) / gen_sec) : 0.0;
 
+            const std::string raw_chat_err = api_error.empty() ? result.error : api_error;
             self->push_event("chat_done", {
                 {"streamId", req_seq},
                 {"ok", result.ok && api_error.empty()},
                 {"cancelled", result.cancelled},
-                {"error", api_error.empty() ? result.error : api_error},
+                {"error", extract_error_message_from_text(raw_chat_err)},
                 {"calls", calls}, {"usage", usage}, {"actualModel", actual_model},
                 {"ttftMs", first_content_ms},
                 {"totalMs", result.total_ms},

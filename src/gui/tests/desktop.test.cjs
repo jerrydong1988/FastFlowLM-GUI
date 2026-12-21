@@ -14,7 +14,7 @@ function mock() {
   const context = {atob,document:{getElementById:get},window:{},send:(...args)=>calls.push(args), console};
   vm.runInNewContext(source.replace("document.addEventListener('DOMContentLoaded', boot);", `
     rpc=async (...args)=>{send(...args);return {data:{}}};toast=()=>{};
-    globalThis.api={state,loadedModels,slotReady,chatChoices,modelCaps,supportsModelscope,runDecisionTest,mediaPart,decodeEmbedding,cosineSim,encodePcm16Wav,renderMarkdown,I18N};
+    globalThis.api={state,loadedModels,slotReady,chatChoices,modelCaps,supportsModelscope,isOgaHipepModel,sanitizeServerForModel,runDecisionTest,mediaPart,decodeEmbedding,cosineSim,encodePcm16Wav,renderMarkdown,I18N};
   `), context);
   return {...context.api,get,calls};
 }
@@ -45,7 +45,7 @@ test('local folder cannot silently fall back to the catalog',()=>{
   assert.equal(chatChoices()[0].name,'mypackage:local');
 });
 test('new catalog roles and video payload',()=>{
-  const {modelCaps,supportsModelscope,mediaPart}=mock();
+  const {modelCaps,supportsModelscope,isOgaHipepModel,sanitizeServerForModel,mediaPart}=mock();
   const {models}=require('../../model_list.json');
   assert.ok(modelCaps(models['sweep-next-edit']['0.5b']).includes('single-turn'));
   assert.ok(modelCaps(models['ornith1.5-dflash']['9b']).includes('speculative'));
@@ -53,6 +53,12 @@ test('new catalog roles and video payload',()=>{
   assert.equal(supportsModelscope(models['qwen3.8-flash-next-oga-hipep']['125b-a6b']),false);
   assert.equal(supportsModelscope(models['qwen3.5-oga-hipep']['9b']),false);
   assert.equal(supportsModelscope(models['gemma4-it']['e4b']),true);
+  const hipepModel = { ...models['qwen4-oga-hipep']['35b-a3b'], name: 'qwen4-oga-hipep:35b-a3b', backend: 'oga-hipep' };
+  const npuModel = { ...models['gemma4-it']['e4b'], name: 'gemma4-it:e4b', backend: 'flm' };
+  assert.equal(isOgaHipepModel(hipepModel), true);
+  assert.equal(isOgaHipepModel(npuModel), false);
+  assert.equal(sanitizeServerForModel({ preemption: true, ctxLen: 8192 }, hipepModel).cfg.preemption, false);
+  assert.equal(sanitizeServerForModel({ preemption: true, ctxLen: 8192 }, npuModel).cfg.preemption, true);
   const video=mediaPart({kind:'video',dataUrl:'data:video/mp4;base64,AAAA'});
   assert.equal(video.type,'video_url');
   assert.equal(video.video_url.url, 'data:video/mp4;base64,AAAA');
