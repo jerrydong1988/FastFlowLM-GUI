@@ -67,6 +67,7 @@ nlohmann::json AppSettings::to_json() const {
             {"corsOrigins", server.cors_origins},
             {"preemption", server.preemption},
             {"asrTag", server.asr_tag},
+            {"ttsTag", server.tts_tag},
             {"embedTag", server.embed_tag},
             {"decisionTag", server.decision_tag},
             {"prefixSlots", server.prefix_slots},
@@ -117,6 +118,7 @@ AppSettings AppSettings::from_json(const nlohmann::json& j) {
         s.server.cors_origins = read_or<std::string>(srv, "corsOrigins", "");
         s.server.preemption = read_or<bool>(srv, "preemption", false);
         s.server.asr_tag = read_or<std::string>(srv, "asrTag", "");
+        s.server.tts_tag = read_or<std::string>(srv, "ttsTag", "");
         s.server.embed_tag = read_or<std::string>(srv, "embedTag", "");
         s.server.decision_tag = read_or<std::string>(srv, "decisionTag", "");
         s.server.prefix_slots = read_or<int>(srv, "prefixSlots", -1);

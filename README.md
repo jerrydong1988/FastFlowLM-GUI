@@ -34,7 +34,7 @@ Your Ryzen™ AI silicon is ready to work. FastFlowLM puts all of it to use.
 
 ## 🔗 Quick Links
 
-  🔽 **[Download](https://github.com/ROCm/FastFlowLM/releases/latest/download/flm-setup.msi)** | 📊 **[Benchmarks](https://fastflowlm.com/docs/benchmarks/)** | 📦 **[Model List](https://fastflowlm.com/docs/models/)** | 🖥️ **[GPU Benchmarks (hip-ep)](https://rocm.github.io/hip-ep/docs/benchmarks/)**  
+  🔽 **[Windows Desktop + CLI](https://github.com/jerrydong1988/FastFlowLM-GUI/releases/latest/download/FastFlowLM-Setup.exe)** | 📊 **[Benchmarks](https://fastflowlm.com/docs/benchmarks/)** | 📦 **[Model List](https://fastflowlm.com/docs/models/)** | 🖥️ **[GPU Benchmarks (hip-ep)](https://rocm.github.io/hip-ep/docs/benchmarks/)**
 
   🐧 **[Linux Getting Started Guide](./docs/linux-getting-started.md)**
 
@@ -49,7 +49,7 @@ Your Ryzen™ AI silicon is ready to work. FastFlowLM puts all of it to use.
 On Windows, this repository builds **both** the `flm.exe` CLI/engine and the native C++20 desktop interface **`FastFlowLM.exe`** (Win32 + system WebView2, zero `.NET` / `Node` / `Python` runtime) inside the same CMake build (`src/CMakeLists.txt`), and packages them into a single standard Windows installer (`FastFlowLM-Setup.exe`).
 
 - **One install, full ready state**: Installs `FastFlowLM.exe` and `flm.exe` together into `C:\Program Files\flm\`, adds `flm` to `PATH`, configures `FLM_MODEL_PATH` and `FLM_SERVE_PORT`, registers Start Menu / Desktop shortcuts and standard Windows uninstall, and supports optional startup minimized to system tray.
-- **Desktop capabilities**: Bilingual UI (`中文` / `English`), Light / Dark / System themes with matching Windows title bar, system tray residency, real-time NPU/iGPU telemetry (`/v1/flm/devices`), model catalog management with live download progress & cancellation (HuggingFace + ModelScope), `flm serve` configuration with CLI preview, live logs, and a five-mode playground for chat, transcription, embeddings, reranking and decisions.
+- **Desktop capabilities**: Bilingual UI (`中文` / `English`), Light / Dark / System themes with matching Windows title bar, system tray residency, real-time NPU/iGPU telemetry (`/v1/flm/devices`), model catalog management with live download progress & cancellation (HuggingFace + ModelScope), `flm serve` configuration with CLI preview, live logs, and a playground for chat, transcription, speech synthesis, embeddings, reranking and decisions.
 - **Desktop guide** — [Windows 使用与验证说明](docs/windows-desktop-zh.md) covers model slots, routing, media, cache controls and upgrades.
 - **CLI integration**: Launch the GUI anytime from PowerShell with `flm gui`, or keep using all standard `flm` CLI commands (`flm run`, `flm serve`, `flm pull`, `flm list`, `flm validate`).
 

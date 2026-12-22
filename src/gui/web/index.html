@@ -46,7 +46,7 @@
         </div>
         <div class="brand-text">
           <div class="brand-name">FastFlowLM</div>
-          <div class="brand-sub" id="railVersion">v1.0.17.5 · Ryzen AI</div>
+          <div class="brand-sub" id="railVersion">v1.0.18.0 · Ryzen AI</div>
         </div>
       </div>
 
@@ -281,6 +281,7 @@
               <button class="chip-btn" data-cap="chat">Chat</button>
               <button class="chip-btn" data-cap="vlm">Vision</button>
               <button class="chip-btn" data-cap="audio">Audio</button>
+              <button class="chip-btn" data-cap="tts">TTS</button>
               <button class="chip-btn" data-cap="embed">Embed</button>
               <button class="chip-btn" data-cap="rerank">Rerank</button>
               <button class="chip-btn" data-cap="think">Think</button>
@@ -501,13 +502,19 @@
                       <select id="srvAsrTag"></select>
                     </div>
                     <div class="field flex-1">
+                      <label for="srvTtsTag" data-i18n="server.ttsModel">语音合成模型 (--tts)</label>
+                      <select id="srvTtsTag"></select>
+                    </div>
+                  </div>
+                  <div class="field-row">
+                    <div class="field flex-1">
                       <label for="srvEmbedTag" data-i18n="server.embedModel">向量嵌入模型 (--embed)</label>
                       <select id="srvEmbedTag"></select>
                     </div>
-                  </div>
-                  <div class="field">
-                    <label for="srvDecisionTag" data-i18n="server.decisionModel">决策模型 (--decision，可选)</label>
-                    <select id="srvDecisionTag"></select>
+                    <div class="field flex-1">
+                      <label for="srvDecisionTag" data-i18n="server.decisionModel">决策模型 (--decision，可选)</label>
+                      <select id="srvDecisionTag"></select>
+                    </div>
                   </div>
                   <div class="field-row">
                     <div class="field flex-1">
@@ -586,6 +593,7 @@
             <div class="seg-control" id="pgModeTabs" role="tablist">
               <button class="seg-btn active" data-pg-mode="chat" data-i18n="pg.tabChat">对话 / 多模态</button>
               <button class="seg-btn" data-pg-mode="asr" data-i18n="pg.tabAsr">语音转写 (ASR)</button>
+              <button class="seg-btn" data-pg-mode="tts" data-i18n="pg.tabTts">语音合成 (TTS)</button>
               <button class="seg-btn" data-pg-mode="embed" data-i18n="pg.tabEmbed">向量嵌入 (Embed)</button>
               <button class="seg-btn" data-pg-mode="rerank" data-i18n="pg.tabRerank">重排 (Rerank)</button>
               <button class="seg-btn" data-pg-mode="decision" data-i18n="pg.tabDecision">决策模型 (Decision)</button>
@@ -735,6 +743,113 @@
                   <summary data-i18n="pg.asrSegments">时间轴分段 (Segments)</summary>
                   <div class="segment-list" id="asrSegmentsList"></div>
                 </details>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4b-2. Text-to-Speech (TTS) Pane -->
+          <div class="pg-pane pg-scroll" id="pg-pane-tts">
+            <div class="chat-toolbar card">
+              <div class="chat-toolbar-left">
+                <label class="inline-label" for="ttsModelSelect" data-i18n="pg.ttsModel">合成模型</label>
+                <select id="ttsModelSelect" class="mono"></select>
+                <label class="inline-label" for="ttsLangSelect" data-i18n="pg.ttsLang">语种</label>
+                <select id="ttsLangSelect">
+                  <option value="auto" data-i18n="pg.langAuto">自动检测</option>
+                  <option value="chinese">中文 (chinese)</option>
+                  <option value="english">English (english)</option>
+                  <option value="japanese">日本語 (japanese)</option>
+                  <option value="korean">한국어 (korean)</option>
+                  <option value="german">Deutsch (german)</option>
+                  <option value="french">Français (french)</option>
+                  <option value="russian">Русский (russian)</option>
+                  <option value="portuguese">Português (portuguese)</option>
+                  <option value="spanish">Español (spanish)</option>
+                  <option value="italian">Italiano (italian)</option>
+                </select>
+                <label class="slider-pill">
+                  <span data-i18n="pg.ttsSeed">种子</span>
+                  <input type="number" id="ttsSeed" min="0" max="999999999" value="0" class="mono compact-num" />
+                </label>
+                <label class="checkbox-row compact">
+                  <input type="checkbox" id="ttsStreamCheck" checked />
+                  <span data-i18n="pg.ttsStream">流式合成</span>
+                </label>
+              </div>
+              <div class="chat-toolbar-right">
+                <button class="btn btn-secondary btn-sm" id="ttsSampleBtn" data-i18n="pg.fillSample">填入示例</button>
+                <button class="btn btn-primary btn-sm" id="ttsRunBtn" data-i18n="pg.ttsRun">合成语音</button>
+                <button class="btn btn-danger btn-sm hidden" id="ttsStopBtn" data-i18n="chat.stop">停止生成</button>
+              </div>
+            </div>
+
+            <div class="chat-offline-banner hidden" id="ttsStatusBanner">
+              <div class="chat-offline-left">
+                <span class="spinner hidden" id="ttsBannerSpinner"></span>
+                <span id="ttsBannerText"></span>
+              </div>
+              <button class="btn btn-primary btn-sm" id="ttsQuickStartBtn" data-i18n="pg.ttsQuickStart">以此语音合成模型启动服务</button>
+            </div>
+
+            <div class="grid-2 pg-grid">
+              <div class="card form-card">
+                <h3 data-i18n="pg.ttsInputTitle">输入文本与音色配置</h3>
+                <div class="field">
+                  <label for="ttsInputText" data-i18n="pg.ttsText">朗读文本 (最多 4,096 字符)</label>
+                  <textarea id="ttsInputText" rows="5" maxlength="4096" data-i18n-placeholder="pg.ttsTextPh" placeholder="输入需要转换为语音的文本…"></textarea>
+                </div>
+
+                <div id="ttsCustomVoiceBlock">
+                  <div class="field">
+                    <label for="ttsVoiceSelect" data-i18n="pg.ttsVoice">预设音色 (Voice)</label>
+                    <select id="ttsVoiceSelect">
+                      <option value="vivian">vivian — 明亮年轻女声 (中文)</option>
+                      <option value="serena">serena — 温柔柔和女声 (中文)</option>
+                      <option value="uncle_fu">uncle_fu — 沉稳醇厚男声 (中文)</option>
+                      <option value="dylan">dylan — 清晰自然男声 (北京话)</option>
+                      <option value="eric">eric — 活泼微沙男声 (四川话)</option>
+                      <option value="ryan">ryan — 富有节奏感男声 (English)</option>
+                      <option value="aiden">aiden — 阳光美式男声 (English)</option>
+                      <option value="ono_anna">ono_anna — 轻快灵动女声 (日本語)</option>
+                      <option value="sohee">sohee — 情感丰富女声 (한국어)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="ttsInstructionsInput" data-i18n="pg.ttsInstructions">风格指令 (Instructions，可选)</label>
+                    <input type="text" id="ttsInstructionsInput" data-i18n-placeholder="pg.ttsInstructionsPh" placeholder="例如：用温和、稍慢且愉快的语气朗读 / Speak slowly and warmly" />
+                  </div>
+                </div>
+
+                <div id="ttsBaseCloneBlock" class="hidden">
+                  <div class="field">
+                    <label data-i18n="pg.ttsRefAudio">参考音频 (0.5–30 秒 WAV / FLAC / MP3)</label>
+                    <div class="btn-row wrap">
+                      <button class="btn btn-secondary btn-sm" id="ttsPickRefBtn" data-i18n="pg.ttsPickRef">选择参考音频…</button>
+                      <button class="btn btn-secondary btn-sm" id="ttsRecordRefBtn" data-i18n="pg.asrRecordStart">麦克风录音</button>
+                      <button class="btn btn-ghost btn-sm hidden" id="ttsClearRefBtn" data-i18n="pg.clear">清空</button>
+                    </div>
+                    <div class="audio-file-box" id="ttsRefInfo" data-i18n="pg.ttsNoRef">尚未选择参考音频，建议 5–15 秒清晰人声（支持 WAV / FLAC / MP3 或直接录音）。</div>
+                    <audio id="ttsRefAudioPlayer" controls class="w-full hidden"></audio>
+                  </div>
+                  <div class="field">
+                    <label for="ttsRefTextInput" data-i18n="pg.ttsRefText">参考音频原文 (ref_text，可选，填写后克隆更还原)</label>
+                    <input type="text" id="ttsRefTextInput" data-i18n-placeholder="pg.ttsRefTextPh" placeholder="输入参考音频中实际说出的文字…" />
+                  </div>
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="ttsXVectorOnly" />
+                    <span data-i18n="pg.ttsXVectorOnly">仅提取音色特征 (x_vector_only，忽略参考原文)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="card form-card">
+                <div class="card-head" style="margin-bottom:4px">
+                  <h3 data-i18n="pg.ttsResultTitle">合成结果与试听</h3>
+                  <button class="btn btn-secondary btn-xs" id="ttsSaveWavBtn" disabled data-i18n="pg.ttsSaveWav">导出 WAV</button>
+                </div>
+                <div class="metric-strip hidden" id="ttsMetrics"></div>
+                <audio id="ttsOutputPlayer" controls class="w-full hidden"></audio>
+                <div class="result-text-box" id="ttsStatusBox" data-i18n="pg.resultPlaceholder">运行测试后将在此显示结果。</div>
               </div>
             </div>
           </div>

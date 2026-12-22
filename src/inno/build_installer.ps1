@@ -75,4 +75,6 @@ finally {
 }
 
 $finalExe = if ($OutputDir) { Join-Path (Resolve-Path $OutputDir).Path 'FastFlowLM-Setup.exe' } else { Join-Path $InnoDir 'output\FastFlowLM-Setup.exe' }
+$hash = (Get-FileHash -LiteralPath $finalExe -Algorithm SHA256).Hash
+"$hash  $([IO.Path]::GetFileName($finalExe))" | Set-Content -LiteralPath "$finalExe.sha256" -Encoding ascii
 Write-Host "Installer ready: $finalExe"

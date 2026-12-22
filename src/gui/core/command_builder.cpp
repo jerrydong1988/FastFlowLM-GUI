@@ -270,6 +270,13 @@ CommandSpec CommandBuilder::build_serve(const ServerConfig& config, bool modelsc
         args.push_back("--asr");
         args.push_back(config.asr_tag);
     }
+    if (!config.tts_tag.empty()) {
+        if (!is_valid_tag(config.tts_tag)) {
+            return fail("bad-tts", "Invalid TTS model tag.");
+        }
+        args.push_back("--tts");
+        args.push_back(config.tts_tag);
+    }
     if (!config.embed_tag.empty()) {
         if (!is_valid_tag(config.embed_tag)) {
             return fail("bad-embed", "Invalid embedding model tag.");

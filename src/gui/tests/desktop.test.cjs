@@ -29,12 +29,15 @@ test('external health alone proves no fixed model is ready',async()=>{
   assert.equal(ui.calls.length,0);
   assert.equal(ui.slotReady('decision','d3:lite'),true);
 });
-test('all sidecars count, including rerank without chat',()=>{
-  const {state,loadedModels}=mock();
+test('all sidecars count, including rerank and tts without chat',()=>{
+  const {state,loadedModels,slotReady}=mock();
   state.server={running:true,ps:{models:[{name:'model-faker'}],slots:{rerank:'qwen3-reranker:8b'}}};
   assert.equal(loadedModels().length,1);
-  state.server.ps={models:[{name:'llama3.2:1b'}],slots:{decision:'d3:lite',asr:'whisper-v3:turbo',embed:'embed-gemma2:740m'}};
-  assert.equal(loadedModels().length,4);
+  assert.equal(slotReady('tts','qwen3-tts:1.7b-customvoice'),false);
+  state.server.ps={models:[{name:'llama3.2:1b'}],slots:{decision:'d3:lite',asr:'qwen3-asr:1.7b',tts:'qwen3-tts:1.7b-customvoice',embed:'embed-gemma2:740m'}};
+  assert.equal(loadedModels().length,5);
+  assert.equal(slotReady('tts','qwen3-tts:1.7b-customvoice'),true);
+  assert.equal(slotReady('tts','qwen3-tts:1.7b-base'),true);
 });
 test('local folder cannot silently fall back to the catalog',()=>{
   const {state,chatChoices}=mock();
@@ -50,6 +53,13 @@ test('new catalog roles and video payload',()=>{
   assert.ok(modelCaps(models['sweep-next-edit']['0.5b']).includes('single-turn'));
   assert.ok(modelCaps(models['ornith1.5-dflash']['9b']).includes('speculative'));
   assert.ok(modelCaps(models['muse-glimmer1.5']['30b']).includes('video'));
+  assert.ok(modelCaps(models['qwen3-tts']['1.7b-customvoice']).includes('tts'));
+  assert.ok(!modelCaps(models['qwen3-tts']['1.7b-customvoice']).includes('chat'));
+  assert.ok(modelCaps(models['qwen3-tts']['1.7b-base']).includes('tts'));
+  assert.ok(modelCaps(models['qwen3-asr']['1.7b']).includes('audio'));
+  assert.ok(!modelCaps(models['qwen3-asr']['1.7b']).includes('chat'));
+  assert.equal(supportsModelscope(models['qwen3-tts']['1.7b-customvoice']),true);
+  assert.equal(supportsModelscope(models['qwen3-asr']['1.7b']),true);
   assert.equal(supportsModelscope(models['qwen3.8-flash-next-oga-hipep']['125b-a6b']),false);
   assert.equal(supportsModelscope(models['qwen3.5-oga-hipep']['9b']),false);
   assert.equal(supportsModelscope(models['gemma4-it']['e4b']),true);
@@ -78,6 +88,8 @@ test('DOM, translation and bridge contract',()=>{
     const folder=name==='flm.iss'?'inno':'wix';
     assert.ok(fs.readFileSync(path.join(__dirname,'../../',folder,name),'utf8').includes(prefix+version));
   }
+  const manifest=fs.readFileSync(path.join(__dirname,'../app.manifest'),'utf8');
+  assert.equal(manifest.match(/<assemblyIdentity version="([^"]+)"/)[1],version);
   assert.ok(html.includes('v'+version+' · Ryzen AI'));
 });
 test('audio, base64 vectors, Markdown and cosine similarity',()=>{

@@ -463,6 +463,36 @@ std::optional<std::string> MainWindow::show_save_log_dialog(const std::string& t
     return utf8;
 }
 
+std::optional<std::string> MainWindow::show_save_audio_dialog(const std::string& title,
+                                                              const std::string& default_name) {
+    Microsoft::WRL::ComPtr<IFileSaveDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&dialog)))) {
+        return std::nullopt;
+    }
+    const COMDLG_FILTERSPEC filters[] = {
+        { L"WAV Audio (*.wav)", L"*.wav" },
+        { L"All Files (*.*)", L"*.*" },
+    };
+    dialog->SetFileTypes(2, filters);
+    dialog->SetDefaultExtension(L"wav");
+    if (!title.empty()) {
+        dialog->SetTitle(utf8_to_wide(title).c_str());
+    }
+    if (!default_name.empty()) {
+        dialog->SetFileName(utf8_to_wide(default_name).c_str());
+    }
+    if (FAILED(dialog->Show(hwnd_))) {
+        return std::nullopt;
+    }
+    Microsoft::WRL::ComPtr<IShellItem> item;
+    if (FAILED(dialog->GetResult(&item)) || !item) return std::nullopt;
+    PWSTR path = nullptr;
+    if (FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) || !path) return std::nullopt;
+    const std::string utf8 = wide_to_utf8(path);
+    CoTaskMemFree(path);
+    return utf8;
+}
+
 void MainWindow::show_webview_missing_dialog(HRESULT hr) {
     const bool zh = (tray_state_.language == "zh");
     const std::wstring title = zh ? L"需要 Microsoft Edge WebView2 运行时" : L"Microsoft Edge WebView2 Runtime Required";

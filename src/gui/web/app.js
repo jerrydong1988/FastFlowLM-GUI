@@ -142,6 +142,7 @@
       'models.removed': '已移除模型 {tag}',
       'models.verifying': '正在校验文件哈希…',
       'models.roleAsr': '纯语音识别模型 — 通过服务配置中的“语音识别模型 (--asr)”加载，开放 /v1/audio/transcriptions 接口。',
+      'models.roleTts': '文字转语音模型 — 可直接设为“默认初始模型”单独运行，也可在伴生“语音合成模型 (--tts)”中与对话/语音识别模型同时加载，开放 POST /v1/audio/speech 接口。',
       'models.roleEmbed': '向量嵌入模型 — 可直接设为“默认初始模型”单独运行，也可在伴生“向量嵌入模型 (--embed)”中与对话模型同时加载。',
       'models.roleRerank': '重排模型 — 设为“默认初始模型”即可提供 POST /v1/rerank 重排接口。',
       'models.roleDecision': '决策模型 — 通过服务配置中的“决策模型 (--decision)”加载，开放 POST /v1/systemone 接口。',
@@ -165,7 +166,7 @@
       'server.useLocalDir': '加载本地模型目录 (--model-dir)',
       'server.initialModel': '默认初始模型',
       'server.initialModelAuto': '（留空：按需自动加载 / On-demand）',
-      'server.initialModelHelp': '可选对话、多模态、向量嵌入或重排模型；留空为按需自动加载模式。纯语音识别模型（如 whisper-v3:turbo）请在右侧“高级选项 → 语音识别模型”中配置。',
+      'server.initialModelHelp': '可选对话、多模态、语音合成 (TTS)、向量嵌入或重排模型；留空为按需自动加载模式。纯语音识别模型（如 whisper-v3:turbo / qwen3-asr:1.7b）请在右侧“高级选项 → 语音识别模型”中配置。',
       'server.localDirPath': '本地模型目录',
       'server.localFamily': '模型家族 (--family)',
       'server.xclbinFolder': 'XCLBIN 目录 (可选)',
@@ -185,8 +186,9 @@
       'server.cors': '启用 CORS 跨域头',
       'server.corsOrigins': '额外允许的来源 (--cors-origins，可选)',
       'server.companionAndCache': '高级选项：伴生模型与 Prefix Cache',
-      'server.companionHelp': '伴生模型会与左侧“默认初始模型”同时加载在同一端口上并行服务；若想单独运行语音识别或决策服务，请将“默认初始模型”留空并仅启用对应伴生模型。',
+      'server.companionHelp': '伴生模型会与左侧“默认初始模型”同时加载在同一端口上并行服务（支持同时挂载 ASR + TTS + Embed + Decision）；若想单独运行语音识别或决策服务，请将“默认初始模型”留空并仅启用对应伴生模型。',
       'server.asrModel': '语音识别模型 (--asr)',
+      'server.ttsModel': '语音合成模型 (--tts)',
       'server.embedModel': '向量嵌入模型 (--embed)',
       'server.decisionModel': '决策模型 (--decision，可选)',
       'server.none': '不启用',
@@ -229,6 +231,7 @@
       'chat.micFailed': '无法访问麦克风：{err}',
       'pg.tabChat': '对话 / 多模态',
       'pg.tabAsr': '语音转写 (ASR)',
+      'pg.tabTts': '语音合成 (TTS)',
       'pg.tabEmbed': '向量嵌入 (Embed)',
       'pg.tabRerank': '重排 (Rerank)',
       'pg.tabDecision': '决策模型 (Decision)',
@@ -240,7 +243,7 @@
       'pg.asrLang': '语种',
       'pg.langAuto': '自动检测',
       'pg.asrStream': '流式输出',
-      'pg.asrStreamWhisperHint': 'Whisper 返回完整文本与时间戳；r2t2 / cohere / parakeet 支持实时流式输出',
+      'pg.asrStreamWhisperHint': 'Whisper 返回完整文本与时间戳；qwen3-asr / r2t2 / cohere / parakeet 支持实时流式输出',
       'pg.asrRun': '开始转写',
       'pg.asrQuickStart': '以此语音模型启动服务',
       'pg.asrNeedService': '当前服务未启用所选语音模型（当前：{active}），点击右侧按钮可一键切换并启动。',
@@ -254,6 +257,32 @@
       'pg.asrResultTitle': '转写结果',
       'pg.asrSegments': '时间轴分段 (Segments)',
       'pg.asrNoAudioErr': '请先选择音频文件或录制一段语音。',
+      'pg.ttsModel': '合成模型',
+      'pg.ttsLang': '语种',
+      'pg.ttsSeed': '种子',
+      'pg.ttsStream': '流式合成',
+      'pg.ttsRun': '合成语音',
+      'pg.ttsQuickStart': '以此语音合成模型启动服务',
+      'pg.ttsNeedService': '当前服务未启用文字转语音模型（--tts 或主模型为 TTS），点击右侧按钮可一键启用。',
+      'pg.ttsInputTitle': '输入文本与音色配置',
+      'pg.ttsText': '朗读文本 (最多 4,096 字符)',
+      'pg.ttsTextPh': '输入需要转换为语音的文本…',
+      'pg.ttsVoice': '预设音色 (Voice)',
+      'pg.ttsInstructions': '风格指令 (Instructions，可选)',
+      'pg.ttsInstructionsPh': '例如：用温和、稍慢且愉快的语气朗读 / Speak slowly and warmly',
+      'pg.ttsRefAudio': '参考音频 (0.5–30 秒 WAV / FLAC / MP3)',
+      'pg.ttsPickRef': '选择参考音频…',
+      'pg.ttsNoRef': '尚未选择参考音频，建议 5–15 秒清晰人声（支持 WAV / FLAC / MP3 或直接录音）。',
+      'pg.ttsRefText': '参考音频原文 (ref_text，可选，填写后克隆更还原)',
+      'pg.ttsRefTextPh': '输入参考音频中实际说出的文字…',
+      'pg.ttsXVectorOnly': '仅提取音色特征 (x_vector_only，忽略参考原文)',
+      'pg.ttsResultTitle': '合成结果与试听',
+      'pg.ttsSaveWav': '导出 WAV',
+      'pg.ttsEmptyErr': '请先输入需要合成的文本。',
+      'pg.ttsNoRefErr': 'Base 声音克隆模型需要提供 0.5–30 秒参考音频。',
+      'pg.ttsProgressFmt': '正在 NPU 流式合成… 已生成 {sec} 秒 ({frames} 帧)',
+      'pg.ttsReadyDesc': '合成完成！可直接在上方播放器试听，或点击“导出 WAV”保存到本地。',
+      'pg.ttsSaved': '语音已保存到 {path}',
       'pg.embedModel': '向量模型',
       'pg.embedRun': '计算向量与相似度',
       'pg.embedQuickStart': '以此向量模型启动服务',
@@ -478,6 +507,7 @@
       'models.removed': 'Removed model {tag}',
       'models.verifying': 'Verifying file integrity…',
       'models.roleAsr': 'Dedicated ASR model — configure via Server → Companion ASR (--asr) to serve /v1/audio/transcriptions.',
+      'models.roleTts': 'Text-to-Speech model — run standalone as Initial Model or alongside chat/ASR via Companion TTS (--tts) to serve POST /v1/audio/speech.',
       'models.roleEmbed': 'Embedding model — run standalone as Initial Model or alongside a chat model via Companion Embedding (--embed).',
       'models.roleRerank': 'Reranking model — set as Initial Model to serve POST /v1/rerank.',
       'models.roleDecision': 'Decision model — configure via Server → Companion Decision (--decision) to serve POST /v1/systemone.',
@@ -501,7 +531,7 @@
       'server.useLocalDir': 'Load local model folder (--model-dir)',
       'server.initialModel': 'Initial Model',
       'server.initialModelAuto': '(Blank: On-demand automatic loading)',
-      'server.initialModelHelp': 'Supports chat, multimodal, embedding, or rerank models; leave blank for on-demand loading. Configure pure ASR models (e.g. whisper-v3:turbo) under Companion ASR (--asr).',
+      'server.initialModelHelp': 'Supports chat, multimodal, TTS, embedding, or rerank models; leave blank for on-demand loading. Configure pure ASR models (e.g. whisper-v3:turbo / qwen3-asr:1.7b) under Companion ASR (--asr).',
       'server.localDirPath': 'Local Model Folder',
       'server.localFamily': 'Model Family (--family)',
       'server.xclbinFolder': 'XCLBIN Folder (optional)',
@@ -521,8 +551,9 @@
       'server.cors': 'Enable CORS headers',
       'server.corsOrigins': 'Additional CORS origins (--cors-origins, optional)',
       'server.companionAndCache': 'Advanced: Companion Models & Prefix Cache',
-      'server.companionHelp': 'Companion models load simultaneously alongside the Initial Model on the same port. To serve ASR or Decision standalone, leave Initial Model blank and enable only the companion model.',
+      'server.companionHelp': 'Companion models load simultaneously alongside the Initial Model on the same port (ASR + TTS + Embed + Decision). To serve ASR or Decision standalone, leave Initial Model blank and enable only the companion model.',
       'server.asrModel': 'ASR Model (--asr)',
+      'server.ttsModel': 'TTS Model (--tts)',
       'server.embedModel': 'Embedding Model (--embed)',
       'server.decisionModel': 'Decision Model (--decision, optional)',
       'server.none': 'Disabled',
@@ -565,6 +596,7 @@
       'chat.micFailed': 'Microphone error: {err}',
       'pg.tabChat': 'Chat / Multimodal',
       'pg.tabAsr': 'Speech (ASR)',
+      'pg.tabTts': 'Speech (TTS)',
       'pg.tabEmbed': 'Embeddings',
       'pg.tabRerank': 'Rerank',
       'pg.tabDecision': 'Decision',
@@ -576,7 +608,7 @@
       'pg.asrLang': 'Language',
       'pg.langAuto': 'Auto detect',
       'pg.asrStream': 'Stream',
-      'pg.asrStreamWhisperHint': 'Whisper returns complete transcripts with timestamps; r2t2 / cohere / parakeet support SSE streaming',
+      'pg.asrStreamWhisperHint': 'Whisper returns complete transcripts with timestamps; qwen3-asr / r2t2 / cohere / parakeet support SSE streaming',
       'pg.asrRun': 'Transcribe',
       'pg.asrQuickStart': 'Start Server with ASR Model',
       'pg.asrNeedService': 'Selected ASR model is not active on the server (active: {active}). Click to enable it.',
@@ -590,6 +622,32 @@
       'pg.asrResultTitle': 'Transcript',
       'pg.asrSegments': 'Timed Segments',
       'pg.asrNoAudioErr': 'Please pick an audio file or record audio first.',
+      'pg.ttsModel': 'TTS Model',
+      'pg.ttsLang': 'Language',
+      'pg.ttsSeed': 'Seed',
+      'pg.ttsStream': 'Stream',
+      'pg.ttsRun': 'Synthesize',
+      'pg.ttsQuickStart': 'Start Server with TTS Model',
+      'pg.ttsNeedService': 'No TTS model is active on the server (--tts or primary TTS model). Click to enable it.',
+      'pg.ttsInputTitle': 'Text & Voice Settings',
+      'pg.ttsText': 'Text to Speak (up to 4,096 chars)',
+      'pg.ttsTextPh': 'Enter the text to synthesize into speech…',
+      'pg.ttsVoice': 'Preset Voice',
+      'pg.ttsInstructions': 'Style Instructions (optional)',
+      'pg.ttsInstructionsPh': 'e.g. Speak slowly and warmly / Sound excited and cheerful',
+      'pg.ttsRefAudio': 'Reference Audio (0.5–30 s WAV / FLAC / MP3)',
+      'pg.ttsPickRef': 'Choose Reference Audio…',
+      'pg.ttsNoRef': 'No reference audio selected. Use a clear 5–15 s WAV / FLAC / MP3 clip or record with your mic.',
+      'pg.ttsRefText': 'Reference Transcript (ref_text, optional for closer clone)',
+      'pg.ttsRefTextPh': 'Exact words spoken in the reference clip…',
+      'pg.ttsXVectorOnly': 'Timbre only (x_vector_only, ignore reference transcript)',
+      'pg.ttsResultTitle': 'Synthesized Audio',
+      'pg.ttsSaveWav': 'Save WAV',
+      'pg.ttsEmptyErr': 'Please enter text to synthesize first.',
+      'pg.ttsNoRefErr': 'Base voice-cloning model requires a 0.5–30 s reference audio clip.',
+      'pg.ttsProgressFmt': 'Synthesizing on NPU… {sec} s generated ({frames} frames)',
+      'pg.ttsReadyDesc': 'Synthesis complete! Play the audio above or click Save WAV to export.',
+      'pg.ttsSaved': 'Saved audio to {path}',
       'pg.embedModel': 'Embedding Model',
       'pg.embedRun': 'Compute Embeddings',
       'pg.embedQuickStart': 'Start Server with Embedding Model',
@@ -694,7 +752,7 @@
     modelCap: 'all',
     modelSearch: '',
     selectedTag: null,
-    pendingServerSelects: { modelTag: null, asrTag: null, embedTag: null, decisionTag: null },
+    pendingServerSelects: { modelTag: null, asrTag: null, ttsTag: null, embedTag: null, decisionTag: null },
     serverBusy: false,
     server: { mode: 'stopped', running: false, starting: false, port: 52625, host: '127.0.0.1', baseUrl: 'http://127.0.0.1:52625' },
     pull: { active: false, tag: '', progress: {} },
@@ -713,6 +771,11 @@
     asrRunning: false,
     asrStreamId: 0,
     asrText: '',
+    ttsRefAudio: null,
+    ttsRunning: false,
+    ttsStreamId: 0,
+    ttsLastAudioBase64: '',
+    ttsLastBlobUrl: '',
     embedLastJson: null,
     decImages: [],
     decLastJson: null,
@@ -1022,6 +1085,7 @@
     const s = state.server || {};
     const base = s.baseUrl || `http://127.0.0.1:${s.port || 52625}`;
     const formAsr = $('srvAsrTag')?.value || s.asrTag || '';
+    const formTts = $('srvTtsTag')?.value || s.ttsTag || '';
     const formEmbed = $('srvEmbedTag')?.value || s.embedTag || '';
     const formDecision = $('srvDecisionTag')?.value || s.decisionTag || '';
     const formMain = $('srvModelSelect')?.value || s.modelTag || '';
@@ -1033,6 +1097,7 @@
       `${base}/v1/models`,
     ];
     if (formAsr) eps.push(`${base}/v1/audio/transcriptions`);
+    if (formTts || (formMainObj && isTtsModel(formMainObj))) eps.push(`${base}/v1/audio/speech`);
     if (formEmbed || (formMainObj && isEmbedModel(formMainObj))) eps.push(`${base}/v1/embeddings`);
     if (formMainObj && isRerankModel(formMainObj)) eps.push(`${base}/v1/rerank`);
     if (formDecision) eps.push(`${base}/v1/systemone`);
@@ -1082,14 +1147,14 @@
   function slots() {
     const s = state.server || {};
     if (!s.running) return {};
-    return s.ps?.slots || (s.managed ? { asr: s.asrTag, decision: s.decisionTag, embed: s.embedTag } : {});
+    return s.ps?.slots || (s.managed ? { asr: s.asrTag, tts: s.ttsTag, decision: s.decisionTag, embed: s.embedTag } : {});
   }
 
   function loadedModels() {
     const raw = state.server?.ps?.models;
     const list = (Array.isArray(raw) ? raw : []).filter(m => m && (m.name || m.model) && (m.name || m.model) !== 'model-faker');
     const live = slots();
-    for (const role of ['asr', 'embed', 'decision', 'rerank']) {
+    for (const role of ['asr', 'tts', 'embed', 'decision', 'rerank']) {
       const tag = live[role];
       if (!tag || list.some(m => (m.name || m.model) === tag)) continue;
       const meta = state.models.find(m => m.name === tag);
@@ -1103,6 +1168,8 @@
     const live = slots();
     if (role === 'embed') return !!(live.embeddingEnabled || live.embed ||
       state.models.some(m => m.name === state.server.modelTag && isEmbedModel(m)));
+    if (role === 'tts') return !!(live.tts ||
+      (state.server.managed && state.models.some(m => m.name === state.server.modelTag && isTtsModel(m))));
     return (live[role] || (role === 'rerank' && state.server.managed && state.server.modelTag)) === tag;
   }
 
@@ -1206,8 +1273,22 @@
     return labels.includes('transcription') ||
       family.startsWith('whisper') ||
       family === 'r2t2' ||
+      family === 'qwen3-asr' ||
       family.startsWith('cohere-transcribe') ||
       family.startsWith('parakeet-tdt');
+  }
+
+  function isTtsModel(m) {
+    const labels = Array.isArray(m.label) ? m.label : [];
+    const family = (m.details?.family || '').toLowerCase();
+    return m.model_kind === 'tts' ||
+      labels.includes('tts') ||
+      family.startsWith('qwen3-tts') ||
+      family.endsWith('-tts');
+  }
+
+  function isTtsBaseModel(tag) {
+    return String(tag || '').toLowerCase().includes('base');
   }
 
   function isMainSlotModel(m) {
@@ -1225,16 +1306,18 @@
     const rerank = isRerankModel(m);
     const decision = isDecisionModel(m);
     const pureAsr = isPureAsrModel(m);
+    const tts = isTtsModel(m);
 
     if (m.vlm || labels.includes('vision')) caps.push('vlm');
     if (m.asr || labels.includes('audio') || pureAsr) caps.push('audio');
+    if (tts) caps.push('tts');
     if (embed) caps.push('embed');
     if (rerank) caps.push('rerank');
     if (decision) caps.push('decision');
     for (const kind of ['tool-calling','speculative','single-turn']) if (labels.includes(kind)) caps.push(kind);
     if (m.details?.family === 'muse-glimmer1.5') caps.push('video');
     if (m.details?.think || labels.includes('reasoning')) caps.push('think');
-    if (!embed && !rerank && !decision && !pureAsr) caps.push('chat');
+    if (!embed && !rerank && !decision && !pureAsr && !tts) caps.push('chat');
     return caps;
   }
 
@@ -1317,6 +1400,7 @@
         } else if (m.asr || (Array.isArray(m.label) && m.label.includes('audio'))) {
           pills.push('<span class="pill pill-warning">Audio</span>');
         }
+        if (isTtsModel(m)) pills.push('<span class="pill pill-accent">TTS</span>');
         if (isEmbedModel(m)) pills.push('<span class="pill pill-success">Embed</span>');
         if (isRerankModel(m)) pills.push('<span class="pill pill-accent">Rerank</span>');
         if (isDecisionModel(m)) pills.push('<span class="pill pill-muted">Decision</span>');
@@ -1396,6 +1480,7 @@
       badges.push('<span class="pill pill-warning">Audio</span>');
       covered.add('audio');
     }
+    if (isTtsModel(model)) { badges.push('<span class="pill pill-accent">TTS</span>'); covered.add('tts'); }
     if (isEmbedModel(model)) { badges.push('<span class="pill pill-success">Embed</span>'); covered.add('embeddings'); covered.add('embedding'); }
     if (isRerankModel(model)) { badges.push('<span class="pill pill-accent">Rerank</span>'); covered.add('reranking'); covered.add('rerank'); }
     if (isDecisionModel(model)) { badges.push('<span class="pill pill-muted">Decision</span>'); covered.add('decision'); }
@@ -1412,6 +1497,7 @@
     const roleHintEl = $('inspRoleHint');
     let roleHint = '';
     if (isPureAsrModel(model)) roleHint = t('models.roleAsr');
+    else if (isTtsModel(model)) roleHint = t('models.roleTts');
     else if (isEmbedModel(model)) roleHint = t('models.roleEmbed');
     else if (isRerankModel(model)) roleHint = t('models.roleRerank');
     else if (isDecisionModel(model)) roleHint = t('models.roleDecision');
@@ -1471,16 +1557,17 @@
       if (seen.has(m.name)) continue;
       seen.add(m.name);
       const mark = m.installed ? '✓ ' : '';
-      const suffix = isEmbedModel(m) ? ' [Embed]' : isRerankModel(m) ? ' [Rerank]' : '';
+      const suffix = isTtsModel(m) ? ' [TTS]' : isEmbedModel(m) ? ' [Embed]' : isRerankModel(m) ? ' [Rerank]' : '';
       srvOptions.push(`<option value="${escapeHtml(m.name)}">${mark}${escapeHtml(m.name)}${suffix}</option>`);
     }
     srvSel.innerHTML = srvOptions.join('');
     srvSel.value = seen.has(prevSrv) ? prevSrv : '';
     if (hasModels) state.pendingServerSelects.modelTag = null;
 
-    // ASR, Embed & Decision companion selects (installed first, preserve active form value)
+    // ASR, TTS, Embed & Decision companion selects (installed first, preserve active form value)
     const sortInstalledFirst = (list) => [...list.filter((m) => m.installed), ...list.filter((m) => !m.installed)];
     const asrModels = sortInstalledFirst(state.models.filter((m) => isPureAsrModel(m)));
+    const ttsModels = sortInstalledFirst(state.models.filter((m) => isTtsModel(m)));
     const embedModels = sortInstalledFirst(state.models.filter((m) => isEmbedModel(m)));
     const decisionModels = sortInstalledFirst(state.models.filter((m) => isDecisionModel(m)));
 
@@ -1500,6 +1587,7 @@
       if (hasModels) state.pendingServerSelects[pendingKey] = null;
     };
     fillOptional($('srvAsrTag'), asrModels, 'asrTag');
+    fillOptional($('srvTtsTag'), ttsModels, 'ttsTag');
     fillOptional($('srvEmbedTag'), embedModels, 'embedTag');
     fillOptional($('srvDecisionTag'), decisionModels, 'decisionTag');
     if (hasModels) {
@@ -1531,9 +1619,11 @@
     };
     const rerankModels = sortInstalledFirst(state.models.filter((m) => isRerankModel(m)));
     fillPgSelect($('asrModelSelect'), asrModels, slots().asr || state.server?.asrTag || state.settings?.server?.asrTag);
+    fillPgSelect($('ttsModelSelect'), ttsModels, slots().tts || state.server?.ttsTag || state.settings?.server?.ttsTag);
     fillPgSelect($('embedModelSelect'), embedModels, slots().embed || state.server?.embedTag || state.settings?.server?.embedTag);
     fillPgSelect($('rerankModelSelect'), rerankModels, slots().rerank || state.server?.modelTag);
     fillPgSelect($('decModelSelect'), decisionModels, slots().decision || state.server?.decisionTag || state.settings?.server?.decisionTag);
+    updateTtsModeUi();
     renderPlaygroundBanners();
   }
 
@@ -1590,6 +1680,7 @@
     $('opt-think').disabled = $('opt-tools').disabled = !local;
     $('opt-kv-spill-max-gb').disabled = !$('opt-kv-spill-dir').value.trim();
     $('srvEmbedTag').disabled = !!model && isEmbedModel(model);
+    if ($('srvTtsTag')) $('srvTtsTag').disabled = !!model && isTtsModel(model);
   }
 
   function readEngineFields() {
@@ -1607,6 +1698,7 @@
     state.pendingServerSelects = {
       modelTag: cfg.modelTag || '',
       asrTag: cfg.asrTag || '',
+      ttsTag: cfg.ttsTag || '',
       embedTag: cfg.embedTag || '',
       decisionTag: cfg.decisionTag || '',
     };
@@ -1648,6 +1740,7 @@
     $('srvCors').checked = cfg.cors !== false;
     $('srvCorsOrigins').value = cfg.corsOrigins || '';
     $('srvAsrTag').value = cfg.asrTag || '';
+    if ($('srvTtsTag')) $('srvTtsTag').value = cfg.ttsTag || '';
     $('srvEmbedTag').value = cfg.embedTag || '';
     $('srvDecisionTag').value = cfg.decisionTag || '';
     $('srvPrefixSlots').value = String(cfg.prefixSlots ?? -1);
@@ -1656,7 +1749,7 @@
     $('srvQueue').value = String(cfg.npuQueueLen || 0);
 
     const hasAdvanced = Boolean(
-      cfg.asrTag || cfg.embedTag || cfg.decisionTag ||
+      cfg.asrTag || cfg.ttsTag || cfg.embedTag || cfg.decisionTag ||
       (cfg.prefixSlots != null && cfg.prefixSlots >= 0) ||
       (cfg.prefixCacheMb != null && cfg.prefixCacheMb >= 0) ||
       cfg.socketConnections > 0 || cfg.npuQueueLen > 0
@@ -1664,7 +1757,7 @@
     if (hasAdvanced) $('srvAdvancedBox').open = true;
 
     if (state.models.length > 0) {
-      state.pendingServerSelects = { modelTag: null, asrTag: null, embedTag: null, decisionTag: null };
+      state.pendingServerSelects = { modelTag: null, asrTag: null, ttsTag: null, embedTag: null, decisionTag: null };
     }
     updateServeCmdPreview();
   }
@@ -1693,6 +1786,7 @@
       corsOrigins: $('srvCorsOrigins').value.trim(),
       preemption: $('srvPreemption').checked,
       asrTag: $('srvAsrTag').value || '',
+      ttsTag: $('srvTtsTag')?.disabled ? '' : ($('srvTtsTag')?.value || ''),
       embedTag: $('srvEmbedTag').disabled ? '' : $('srvEmbedTag').value || '',
       decisionTag: $('srvDecisionTag').value || '',
       prefixSlots: parseIntOr($('srvPrefixSlots').value, -1),
@@ -2085,6 +2179,7 @@
         delete cfg.advanced.tools;
         const primary = state.models.find(m=>m.name===cfg.modelTag);
         if (primary && isEmbedModel(primary)) cfg.embedTag = '';
+        if (primary && isTtsModel(primary)) cfg.ttsTag = '';
         if (primary && cfg.advanced.backend && !primary.available_backends?.includes(cfg.advanced.backend))
           delete cfg.advanced.backend;
         if ((cfg.advanced.backend || primary?.backend) !== 'core') delete cfg.advanced['kv-cache-bits'];
@@ -2166,6 +2261,13 @@
     } else if (model && isDecisionModel(model)) {
       cfg = { ...baseCfg, useLocalDir: false, modelTag: '', decisionTag: tag };
       notice = t('server.quickRoutedDecision', { tag });
+    } else if (model && isTtsModel(model)) {
+      cfg = {
+        ...baseCfg,
+        useLocalDir: false,
+        modelTag: tag,
+        ttsTag: baseCfg.ttsTag === tag ? '' : baseCfg.ttsTag,
+      };
     } else if (model && isEmbedModel(model)) {
       cfg = {
         ...baseCfg,
@@ -2194,6 +2296,7 @@
     document.querySelectorAll('.pg-pane').forEach((p) => {
       p.classList.toggle('active', p.id === `pg-pane-${mode}`);
     });
+    if (mode === 'tts' && !$('ttsInputText').value.trim()) fillTtsSample();
     if (mode === 'embed' && !$('embedInputs').value.trim()) fillEmbedSample();
     if (mode === 'rerank' && !$('rerankQuery').value.trim()) fillRerankSample();
     if (mode === 'decision' && !$('decStateInput').value.trim()) fillDecisionSample();
@@ -2281,6 +2384,14 @@
         lbl.style.opacity = canStream ? '1' : '0.55';
       }
     }
+
+    // TTS Banner
+    const ttsReady = slotReady('tts', $('ttsModelSelect')?.value || '');
+    setBanner(
+      'ttsStatusBanner', 'ttsBannerSpinner', 'ttsBannerText', 'ttsQuickStartBtn',
+      !ttsReady, starting,
+      starting ? t('chat.serverStarting') : (!running ? t('pg.serverOffline') : t('pg.ttsNeedService'))
+    );
 
     // Embed Banner
 
@@ -2549,6 +2660,172 @@
         $('asrRunBtn').disabled = false;
         $('asrRunBtn').textContent = t('pg.asrRun');
         $('asrStopBtn').classList.add('hidden');
+      }
+    }
+  }
+
+  function updateTtsModeUi() {
+    const tag = $('ttsModelSelect')?.value || '';
+    const isBase = isTtsBaseModel(tag);
+    $('ttsCustomVoiceBlock')?.classList.toggle('hidden', isBase);
+    $('ttsBaseCloneBlock')?.classList.toggle('hidden', !isBase);
+  }
+
+  function fillTtsSample() {
+    const isBase = isTtsBaseModel($('ttsModelSelect')?.value || '');
+    if (state.lang === 'zh') {
+      $('ttsInputText').value = '你好，这是运行在 AMD Ryzen AI NPU 上的本地语音合成模型 Qwen3-TTS，音色自然流畅，完全离线保护隐私。';
+      if (!isBase) {
+        $('ttsVoiceSelect').value = 'vivian';
+        $('ttsLangSelect').value = 'chinese';
+        $('ttsInstructionsInput').value = '用自然、清晰且友好的语气朗读';
+      }
+    } else {
+      $('ttsInputText').value = 'Hello! This is Qwen3-TTS running natively on your AMD Ryzen AI NPU, generating natural speech completely offline.';
+      if (!isBase) {
+        $('ttsVoiceSelect').value = 'ryan';
+        $('ttsLangSelect').value = 'english';
+        $('ttsInstructionsInput').value = 'Speak clearly and warmly at a natural pace';
+      }
+    }
+  }
+
+  function renderTtsRefInfo() {
+    const infoEl = $('ttsRefInfo');
+    const player = $('ttsRefAudioPlayer');
+    const clearBtn = $('ttsClearRefBtn');
+    if (!state.ttsRefAudio) {
+      infoEl.textContent = t('pg.ttsNoRef');
+      player.classList.add('hidden');
+      player.removeAttribute('src');
+      clearBtn.classList.add('hidden');
+      return;
+    }
+    infoEl.textContent = `${state.ttsRefAudio.name} · ${formatBytes(state.ttsRefAudio.size || 0)}`;
+    clearBtn.classList.remove('hidden');
+    if (state.ttsRefAudio.previewUrl) {
+      player.src = state.ttsRefAudio.previewUrl;
+      player.classList.remove('hidden');
+    } else {
+      player.classList.add('hidden');
+      player.removeAttribute('src');
+    }
+  }
+
+  function renderTtsAudioOutput(data) {
+    const b64 = data.audioBase64 || '';
+    state.ttsLastAudioBase64 = b64;
+    if (state.ttsLastBlobUrl) {
+      try { URL.revokeObjectURL(state.ttsLastBlobUrl); } catch (_) {}
+      state.ttsLastBlobUrl = '';
+    }
+    const player = $('ttsOutputPlayer');
+    const saveBtn = $('ttsSaveWavBtn');
+    if (b64) {
+      const raw = atob(b64);
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      const blob = new Blob([bytes], { type: 'audio/wav' });
+      state.ttsLastBlobUrl = URL.createObjectURL(blob);
+      player.src = state.ttsLastBlobUrl;
+      player.classList.remove('hidden');
+      saveBtn.disabled = false;
+      player.play().catch(() => {});
+    } else {
+      player.classList.add('hidden');
+      player.removeAttribute('src');
+      saveBtn.disabled = true;
+    }
+
+    const metrics = [];
+    const dur = Number(data.duration) || 0;
+    const totalMs = Number(data.totalMs || data.elapsedMs) || 0;
+    if (dur > 0) metrics.push(`${dur.toFixed(2)} s audio`);
+    if (totalMs > 0) metrics.push(`${Math.round(totalMs)} ms`);
+    if (dur > 0 && totalMs > 0) metrics.push(`${(dur / (totalMs / 1000)).toFixed(2)}× realtime`);
+    if (data.ttftMs > 0) metrics.push(`TTFT ${Math.round(data.ttftMs)} ms`);
+    if (data.frames > 0) metrics.push(`${data.frames} frames`);
+    if (data.voice) metrics.push(`voice: ${data.voice}`);
+    if (data.language) metrics.push(`lang: ${data.language}`);
+    if (data.seed != null) metrics.push(`seed: ${data.seed}`);
+    if (data.size > 0) metrics.push(formatBytes(data.size));
+    if (data.cancelled) metrics.push(t('chat.stopped'));
+
+    if (metrics.length > 0) {
+      $('ttsMetrics').innerHTML = metrics.map((m) => `<span class="pill pill-accent mono">${escapeHtml(m)}</span>`).join('');
+      $('ttsMetrics').classList.remove('hidden');
+    }
+    $('ttsStatusBox').textContent = b64 ? t('pg.ttsReadyDesc') : t('pg.resultPlaceholder');
+  }
+
+  async function runTtsTest() {
+    const model = $('ttsModelSelect')?.value || 'qwen3-tts:1.7b-customvoice';
+    if (!slotReady('tts', model)) {
+      toast(t(state.server.mode === 'external' ? 'slot.external' : 'slot.mismatch'), 'error');
+      return;
+    }
+    if (state.ttsRunning) return;
+    if (!state.server.running) {
+      toast(state.server.starting ? t('chat.serverStarting') : t('chat.startServerFirst'), 'error');
+      return;
+    }
+    const input = $('ttsInputText').value.trim();
+    if (!input) {
+      toast(t('pg.ttsEmptyErr'), 'error');
+      return;
+    }
+    const isBase = isTtsBaseModel(model);
+    if (isBase && !state.ttsRefAudio) {
+      toast(t('pg.ttsNoRefErr'), 'error');
+      return;
+    }
+
+    const language = $('ttsLangSelect').value || 'auto';
+    const seedVal = parseInt($('ttsSeed').value, 10);
+    const stream = $('ttsStreamCheck').checked;
+    const req = {
+      model,
+      input,
+      language,
+      seed: Number.isFinite(seedVal) && seedVal >= 0 ? seedVal : 0,
+      stream,
+    };
+    if (isBase) {
+      req.refFilePath = state.ttsRefAudio.filePath || '';
+      req.refAudioBase64 = state.ttsRefAudio.filePath ? '' : (state.ttsRefAudio.audioBase64 || '');
+      const refText = $('ttsRefTextInput').value.trim();
+      if (refText) req.refText = refText;
+      req.xVectorOnly = $('ttsXVectorOnly').checked;
+    } else {
+      req.voice = $('ttsVoiceSelect').value || 'vivian';
+      const instr = $('ttsInstructionsInput').value.trim();
+      if (instr) req.instructions = instr;
+    }
+
+    state.ttsRunning = true;
+    state.ttsStreamId = 0;
+    $('ttsRunBtn').disabled = true;
+    $('ttsRunBtn').textContent = t('pg.running');
+    $('ttsStopBtn').classList.toggle('hidden', !stream);
+    $('ttsMetrics').classList.add('hidden');
+    $('ttsStatusBox').textContent = t('pg.running');
+
+    try {
+      const res = await rpc('tts_synthesize', req);
+      if (res.streaming) {
+        state.ttsStreamId = res.streamId;
+        return;
+      }
+      renderTtsAudioOutput(res);
+    } catch (e) {
+      $('ttsStatusBox').textContent = `⚠️ ${e.message}`;
+      toast(e.message, 'error');
+    } finally {
+      if (!stream || !state.ttsStreamId) {
+        state.ttsRunning = false;
+        $('ttsRunBtn').disabled = false;
+        $('ttsRunBtn').textContent = t('pg.ttsRun');
+        $('ttsStopBtn').classList.add('hidden');
       }
     }
   }
@@ -2928,6 +3205,12 @@
       switchPgMode('asr');
       return;
     }
+    if (model && isTtsModel(model)) {
+      $('ttsModelSelect').value = tag;
+      updateTtsModeUi();
+      switchPgMode('tts');
+      return;
+    }
     if (model && isEmbedModel(model)) {
       $('embedModelSelect').value = tag;
       switchPgMode('embed');
@@ -3152,7 +3435,7 @@
       case 'server_state':
         if (data.running && !state.server.running) {
           state.selectLiveChat=true;
-          for (const id of ['asrModelSelect','embedModelSelect','rerankModelSelect','decModelSelect']) $(id).value='';
+          for (const id of ['asrModelSelect','ttsModelSelect','embedModelSelect','rerankModelSelect','decModelSelect']) $(id).value='';
         }
         state.server = data;
         populateModelSelects();
@@ -3325,6 +3608,32 @@
             $('asrMetrics').innerHTML = metrics.map((m) => `<span class="pill pill-accent mono">${escapeHtml(m)}</span>`).join('');
             $('asrMetrics').classList.remove('hidden');
           }
+        }
+        break;
+      }
+
+      case 'tts_progress': {
+        if (data.streamId !== state.ttsStreamId) return;
+        $('ttsStatusBox').textContent = t('pg.ttsProgressFmt', {
+          sec: (Number(data.durationSec) || 0).toFixed(1),
+          frames: data.frames || 0,
+        });
+        break;
+      }
+
+      case 'tts_done': {
+        if (data.streamId !== state.ttsStreamId) return;
+        state.ttsRunning = false;
+        state.ttsStreamId = 0;
+        $('ttsRunBtn').disabled = false;
+        $('ttsRunBtn').textContent = t('pg.ttsRun');
+        $('ttsStopBtn').classList.add('hidden');
+        if (!data.ok && !data.audioBase64) {
+          const msg = data.error || 'TTS synthesis failed.';
+          $('ttsStatusBox').textContent = `⚠️ ${msg}`;
+          if (!data.cancelled) toast(msg, 'error');
+        } else {
+          renderTtsAudioOutput(data);
         }
         break;
       }
@@ -3518,7 +3827,7 @@
       'srvUseLocalDir', 'srvModelSelect', 'srvModelDir', 'srvFamily', 'srvXclbin',
       'srvCtxLenPreset', 'srvCtxLenCustom', 'srvMaxLoaded', 'srvPreemption',
       'srvHostPreset', 'srvPort', 'srvCors', 'srvCorsOrigins',
-      'srvAsrTag', 'srvEmbedTag', 'srvDecisionTag', 'srvPrefixSlots', 'srvPrefixMb', 'srvSocket', 'srvQueue',
+      'srvAsrTag', 'srvTtsTag', 'srvEmbedTag', 'srvDecisionTag', 'srvPrefixSlots', 'srvPrefixMb', 'srvSocket', 'srvQueue',
     ];
     const textNumberInputs = new Set([
       'srvModelDir', 'srvFamily', 'srvXclbin', 'srvCtxLenCustom',
@@ -3530,6 +3839,7 @@
       const onChange = () => {
         if (id === 'srvModelSelect') state.pendingServerSelects.modelTag = null;
         if (id === 'srvAsrTag') state.pendingServerSelects.asrTag = null;
+        if (id === 'srvTtsTag') state.pendingServerSelects.ttsTag = null;
         if (id === 'srvEmbedTag') state.pendingServerSelects.embedTag = null;
         if (id === 'srvDecisionTag') state.pendingServerSelects.decisionTag = null;
         if (id === 'srvUseLocalDir') {
@@ -3721,6 +4031,87 @@
     $('asrRunBtn').onclick = () => runAsrTest();
     $('asrStopBtn').onclick = () => rpc('asr_stop');
     $('asrCopyBtn').onclick = () => copyText(state.asrText || $('asrOutputText').textContent);
+
+    // TTS Playground controls
+    $('ttsModelSelect').onchange = () => {
+      updateTtsModeUi();
+      renderPlaygroundBanners();
+    };
+    $('ttsSampleBtn').onclick = () => fillTtsSample();
+    $('ttsRunBtn').onclick = () => runTtsTest();
+    $('ttsStopBtn').onclick = () => rpc('tts_stop');
+    $('ttsQuickStartBtn').onclick = async () => {
+      const tag = $('ttsModelSelect').value;
+      const base = readServerForm();
+      const mainObj = state.models.find((m) => m.name === base.modelTag);
+      const cfg = (mainObj && isTtsModel(mainObj))
+        ? { ...base, useLocalDir: false, modelTag: tag, ttsTag: '' }
+        : { ...base, ttsTag: tag };
+      loadServerForm(cfg);
+      await startServeWithLock(cfg);
+    };
+    $('ttsPickRefBtn').onclick = async () => {
+      try {
+        const res = await rpc('pick_file', { title: t('pg.ttsPickRef'), kind: 'audio', includeBase64: true });
+        if (res.path) {
+          state.ttsRefAudio = {
+            filePath: res.path,
+            audioBase64: '',
+            name: res.name,
+            size: res.size,
+            mime: res.mime,
+            previewUrl: (res.base64 && res.size <= 12 * 1024 * 1024) ? `data:${res.mime || 'audio/wav'};base64,${res.base64}` : '',
+          };
+          renderTtsRefInfo();
+        }
+      } catch (e) { toast(e.message, 'error'); }
+    };
+    $('ttsRecordRefBtn').onclick = async () => {
+      const btn = $('ttsRecordRefBtn');
+      const started = await toggleMicRecording(
+        'tts_ref',
+        (sec) => {
+          btn.classList.add('btn-danger');
+          btn.classList.remove('btn-secondary');
+          btn.textContent = t('pg.asrRecordStop', { sec });
+        },
+        (rec) => {
+          btn.classList.remove('btn-danger');
+          btn.classList.add('btn-secondary');
+          btn.textContent = t('pg.asrRecordStart');
+          state.ttsRefAudio = {
+            filePath: '',
+            audioBase64: rec.base64,
+            name: rec.name,
+            size: rec.size,
+            mime: 'audio/wav',
+            previewUrl: `data:audio/wav;base64,${rec.base64}`,
+          };
+          renderTtsRefInfo();
+        }
+      );
+      if (!started) {
+        btn.classList.remove('btn-danger');
+        btn.classList.add('btn-secondary');
+        btn.textContent = t('pg.asrRecordStart');
+      }
+    };
+    $('ttsClearRefBtn').onclick = () => {
+      state.ttsRefAudio = null;
+      renderTtsRefInfo();
+    };
+    $('ttsSaveWavBtn').onclick = async () => {
+      if (!state.ttsLastAudioBase64) return;
+      try {
+        const voice = isTtsBaseModel($('ttsModelSelect').value) ? 'clone' : ($('ttsVoiceSelect').value || 'speech');
+        const res = await rpc('save_wav', {
+          title: t('pg.ttsSaveWav'),
+          defaultName: `qwen3_tts_${voice}.wav`,
+          audioBase64: state.ttsLastAudioBase64,
+        });
+        if (res.saved) toast(t('pg.ttsSaved', { path: res.path }), 'success');
+      } catch (e) { toast(e.message, 'error'); }
+    };
 
     // Embeddings Playground controls
     $('embedModelSelect').onchange = () => renderPlaygroundBanners();

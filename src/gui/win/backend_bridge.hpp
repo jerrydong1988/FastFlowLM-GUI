@@ -105,6 +105,10 @@ private:
     std::shared_ptr<StreamCancelToken> active_asr_cancel_;
     std::uint64_t asr_seq_ = 0;
 
+    std::mutex tts_mutex_;
+    std::shared_ptr<StreamCancelToken> active_tts_cancel_;
+    std::uint64_t tts_seq_ = 0;
+
     LogRingBuffer logs_{5000};
 
     std::atomic<bool> shutting_down_{false};

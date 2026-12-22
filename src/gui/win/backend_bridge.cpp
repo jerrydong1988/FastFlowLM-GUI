@@ -148,6 +148,38 @@ std::string extract_http_error_message(const HttpResponse& resp) {
     return "HTTP " + std::to_string(resp.status_code);
 }
 
+std::string wrap_pcm16_wav(std::string_view pcm_bytes, std::uint32_t sample_rate = 24000) {
+    const std::uint32_t data_size = static_cast<std::uint32_t>(pcm_bytes.size());
+    const std::uint32_t riff_size = 36u + data_size;
+    const std::uint32_t byte_rate = sample_rate * 2u;
+    std::string wav;
+    wav.reserve(44 + pcm_bytes.size());
+    auto put_u16 = [&](std::uint16_t v) {
+        wav.push_back(static_cast<char>(v & 0xFF));
+        wav.push_back(static_cast<char>((v >> 8) & 0xFF));
+    };
+    auto put_u32 = [&](std::uint32_t v) {
+        wav.push_back(static_cast<char>(v & 0xFF));
+        wav.push_back(static_cast<char>((v >> 8) & 0xFF));
+        wav.push_back(static_cast<char>((v >> 16) & 0xFF));
+        wav.push_back(static_cast<char>((v >> 24) & 0xFF));
+    };
+    wav.append("RIFF", 4);
+    put_u32(riff_size);
+    wav.append("WAVEfmt ", 8);
+    put_u32(16u);          // PCM fmt chunk size
+    put_u16(1u);           // PCM format
+    put_u16(1u);           // mono
+    put_u32(sample_rate);  // sample rate (24000 Hz)
+    put_u32(byte_rate);    // byte rate
+    put_u16(2u);           // block align
+    put_u16(16u);          // bits per sample
+    wav.append("data", 4);
+    put_u32(data_size);
+    wav.append(pcm_bytes.data(), pcm_bytes.size());
+    return wav;
+}
+
 } // namespace
 
 BackendBridge::BackendBridge(MainWindow& window, AppSettings settings, std::filesystem::path settings_path)
@@ -215,6 +247,10 @@ void BackendBridge::shutdown() {
     {
         std::lock_guard lock(asr_mutex_);
         if (active_asr_cancel_) active_asr_cancel_->cancel();
+    }
+    {
+        std::lock_guard lock(tts_mutex_);
+        if (active_tts_cancel_) active_tts_cancel_->cancel();
     }
     {
         std::lock_guard lock(pull_lifecycle_mutex_);
@@ -317,6 +353,7 @@ nlohmann::json BackendBridge::build_server_state_json() {
         {"localDir", managed && active_serve_cfg_.use_local_dir},
         {"modelTag", managed && !active_serve_cfg_.use_local_dir ? active_serve_cfg_.model_tag : ""},
         {"asrTag", managed ? active_serve_cfg_.asr_tag : ""},
+        {"ttsTag", managed ? active_serve_cfg_.tts_tag : ""},
         {"embedTag", managed ? active_serve_cfg_.embed_tag : ""},
         {"decisionTag", managed ? active_serve_cfg_.decision_tag : ""},
         {"powerMode", active_serve_cfg_.power_mode},
@@ -359,6 +396,8 @@ void BackendBridge::sync_tray_state() {
             st.model_tag = loaded;
         } else if (!active_serve_cfg_.asr_tag.empty()) {
             st.model_tag = "ASR: " + active_serve_cfg_.asr_tag;
+        } else if (!active_serve_cfg_.tts_tag.empty()) {
+            st.model_tag = "TTS: " + active_serve_cfg_.tts_tag;
         } else if (!active_serve_cfg_.embed_tag.empty()) {
             st.model_tag = "Embed: " + active_serve_cfg_.embed_tag;
         } else if (!active_serve_cfg_.decision_tag.empty()) {
@@ -494,7 +533,7 @@ void BackendBridge::telemetry_loop() {
                 prev_mode != serve_mode_) continue;
             if (ps_json.is_object() && ps_json.contains("slots") && last_ps_.is_object() &&
                 last_ps_.contains("slots") && next_mode == prev_mode) {
-                for (auto k : {"embed", "rerank"}) {
+                for (auto k : {"embed", "rerank", "tts"}) {
                     if (!ps_json["slots"].contains(k) && last_ps_["slots"].contains(k))
                         ps_json["slots"][k] = last_ps_["slots"][k];
                 }
@@ -1623,6 +1662,216 @@ void BackendBridge::handle_web_message(const std::string& raw_json) {
             if (active_asr_cancel_) active_asr_cancel_->cancel();
         }
         reply_ok(id, {{"stopped", true}});
+        return;
+    }
+
+    if (action == "tts_synthesize") {
+        run_async([id, payload](std::shared_ptr<BackendBridge> self) {
+            std::string host;
+            int port = 52625;
+            {
+                std::lock_guard lock(self->state_mutex_);
+                host = self->active_serve_cfg_.host;
+                port = self->active_serve_cfg_.port;
+            }
+
+            const std::string input = payload.value("input", std::string());
+            if (input.empty()) {
+                self->reply_err(id, "no-input", "Please enter text to synthesize.");
+                return;
+            }
+
+            nlohmann::json body = {
+                {"input", input},
+            };
+            const std::string model = payload.value("model", std::string());
+            if (!model.empty()) body["model"] = model;
+            const std::string voice = payload.value("voice", std::string());
+            if (!voice.empty()) body["voice"] = voice;
+            const std::string instructions = payload.value("instructions", std::string());
+            if (!instructions.empty()) body["instructions"] = instructions;
+            const std::string language = payload.value("language", std::string("auto"));
+            if (!language.empty()) body["language"] = language;
+            if (payload.contains("seed") && payload.at("seed").is_number_integer()) {
+                const auto seed_val = payload.at("seed").get<long long>();
+                if (seed_val >= 0) body["seed"] = static_cast<unsigned long long>(seed_val);
+            }
+
+            // Optional voice-cloning fields for qwen3-tts:1.7b-base
+            const std::string ref_file_path = payload.value("refFilePath", std::string());
+            const std::string ref_audio_b64 = payload.value("refAudioBase64", std::string());
+            if (!ref_file_path.empty()) {
+                std::string raw_ref;
+                std::string err;
+                if (!read_file_bytes_limited(std::filesystem::path(utf8_to_wide(ref_file_path)),
+                                             32ULL * 1024 * 1024, raw_ref, err)) {
+                    self->reply_err(id, "io-failed", err);
+                    return;
+                }
+                body["ref_audio"] = HttpClient::base64_encode(raw_ref);
+            } else if (!ref_audio_b64.empty()) {
+                body["ref_audio"] = ref_audio_b64;
+            }
+            const std::string ref_text = payload.value("refText", std::string());
+            if (!ref_text.empty()) body["ref_text"] = ref_text;
+            if (payload.value("xVectorOnly", false)) body["x_vector_only"] = true;
+
+            const bool stream = payload.value("stream", true);
+            if (stream) {
+                body["stream_format"] = "sse";
+                body["response_format"] = "pcm";
+
+                auto token = std::make_shared<StreamCancelToken>();
+                std::uint64_t req_seq = 0;
+                {
+                    std::lock_guard lock(self->tts_mutex_);
+                    if (self->active_tts_cancel_) self->active_tts_cancel_->cancel();
+                    self->active_tts_cancel_ = token;
+                    req_seq = ++self->tts_seq_;
+                }
+                self->reply_ok(id, {{"streamId", req_seq}, {"streaming", true}});
+
+                std::string pcm_bytes;
+                std::string server_err;
+                nlohmann::json done_meta = nullptr;
+                int chunk_count = 0;
+                const auto res = HttpClient::stream_sse_post(
+                    host, port, "/v1/audio/speech", body.dump(), token,
+                    [&](const std::string& data_line) {
+                        if (data_line == "[DONE]") return;
+                        const auto j = nlohmann::json::parse(data_line, nullptr, false);
+                        if (!j.is_object()) return;
+                        if (j.contains("error") && !j.at("error").is_null()) {
+                            server_err = extract_error_message_from_text(j.dump());
+                            return;
+                        }
+                        const std::string ev_type = j.value("type", std::string());
+                        if (ev_type == "speech.audio.delta") {
+                            const std::string chunk_b64 = j.value("audio", std::string());
+                            std::string chunk_pcm;
+                            if (!chunk_b64.empty() && HttpClient::base64_decode(chunk_b64, chunk_pcm)) {
+                                pcm_bytes.append(chunk_pcm);
+                                ++chunk_count;
+                                if (chunk_count == 1 || (chunk_count % 3) == 0) {
+                                    self->push_event("tts_progress", {
+                                        {"streamId", req_seq},
+                                        {"frames", chunk_count},
+                                        {"durationSec", static_cast<double>(pcm_bytes.size()) / 48000.0},
+                                    });
+                                }
+                            }
+                        } else if (ev_type == "speech.audio.done") {
+                            done_meta = j;
+                        }
+                    });
+
+                std::uint32_t sample_rate = 24000;
+                if (done_meta.is_object() && done_meta.contains("sample_rate") && done_meta.at("sample_rate").is_number_integer()) {
+                    const int sr = done_meta.at("sample_rate").get<int>();
+                    if (sr >= 8000 && sr <= 96000) sample_rate = static_cast<std::uint32_t>(sr);
+                }
+
+                std::string wav_b64;
+                std::size_t wav_size = 0;
+                double duration_sec = 0.0;
+                if (!pcm_bytes.empty()) {
+                    const std::string wav = wrap_pcm16_wav(pcm_bytes, sample_rate);
+                    wav_size = wav.size();
+                    wav_b64 = HttpClient::base64_encode(wav);
+                    duration_sec = static_cast<double>(pcm_bytes.size()) / static_cast<double>(sample_rate * 2u);
+                }
+                if (done_meta.is_object() && done_meta.contains("duration") && done_meta.at("duration").is_number()) {
+                    duration_sec = done_meta.at("duration").get<double>();
+                }
+
+                const std::string raw_err = !server_err.empty()
+                    ? server_err
+                    : (!res.non_sse_body.empty() ? res.non_sse_body : res.error);
+                nlohmann::json ev = {
+                    {"streamId", req_seq},
+                    {"ok", res.ok && server_err.empty() && !wav_b64.empty()},
+                    {"cancelled", res.cancelled},
+                    {"error", extract_error_message_from_text(raw_err)},
+                    {"audioBase64", wav_b64},
+                    {"mime", "audio/wav"},
+                    {"size", static_cast<std::uint64_t>(wav_size)},
+                    {"duration", duration_sec},
+                    {"frames", done_meta.is_object() ? done_meta.value("frames", chunk_count) : chunk_count},
+                    {"sampleRate", sample_rate},
+                    {"ttftMs", res.ttft_ms},
+                    {"totalMs", res.total_ms},
+                };
+                if (done_meta.is_object()) {
+                    for (const char* k : {"model", "voice", "language", "seed", "ended", "capped", "usage"}) {
+                        if (done_meta.contains(k)) ev[k] = done_meta.at(k);
+                    }
+                }
+                self->push_event("tts_done", ev);
+                return;
+            }
+
+            body["stream_format"] = "audio";
+            body["response_format"] = "wav";
+            const auto resp = HttpClient::post_json(host, port, "/v1/audio/speech", body.dump(), 300000);
+            if (!resp.ok) {
+                self->reply_err(id, "tts-failed", extract_http_error_message(resp));
+                return;
+            }
+            const double dur = resp.body.size() > 44 ? static_cast<double>(resp.body.size() - 44) / 48000.0 : 0.0;
+            self->reply_ok(id, {
+                {"ok", true},
+                {"streaming", false},
+                {"elapsedMs", resp.elapsed_ms},
+                {"audioBase64", HttpClient::base64_encode(resp.body)},
+                {"mime", "audio/wav"},
+                {"size", static_cast<std::uint64_t>(resp.body.size())},
+                {"duration", dur},
+                {"sampleRate", 24000},
+                {"model", model},
+                {"voice", voice},
+                {"language", language},
+            });
+        });
+        return;
+    }
+
+    if (action == "tts_stop") {
+        {
+            std::lock_guard lock(tts_mutex_);
+            if (active_tts_cancel_) active_tts_cancel_->cancel();
+        }
+        reply_ok(id, {{"stopped", true}});
+        return;
+    }
+
+    if (action == "save_wav") {
+        const std::string title = payload.value("title", std::string("Save WAV Audio"));
+        const std::string default_name = payload.value("defaultName", std::string("speech.wav"));
+        const std::string audio_b64 = payload.value("audioBase64", std::string());
+        std::string wav_bytes;
+        if (audio_b64.empty() || !HttpClient::base64_decode(audio_b64, wav_bytes) || wav_bytes.empty()) {
+            reply_err(id, "bad-audio", "No synthesized WAV audio available to save.");
+            return;
+        }
+        auto self = shared_from_this();
+        window_.invoke_on_ui([self, id, title, default_name, bytes = std::move(wav_bytes)]() {
+            const auto dest = self->window_.show_save_audio_dialog(title, default_name);
+            if (!dest) {
+                self->reply_ok(id, {{"saved", false}});
+                return;
+            }
+            std::ofstream out(utf8_to_wide(*dest), std::ios::binary | std::ios::trunc);
+            if (!out.is_open()) {
+                self->reply_err(id, "io-failed", "Failed to write WAV file.");
+                return;
+            }
+            out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+            if (!out.good()) {
+                self->reply_err(id, "io-failed", "Failed while writing WAV file.");
+                return;
+            }
+            self->reply_ok(id, {{"saved", true}, {"path", *dest}});
+        });
         return;
     }
 

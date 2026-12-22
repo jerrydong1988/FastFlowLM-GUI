@@ -238,7 +238,7 @@ HttpResponse perform_simple_request(const wchar_t* method,
         DWORD read = 0;
         if (!WinHttpReadData(request, res.body.data() + old_size, avail, &read)) break;
         res.body.resize(old_size + read);
-        if (res.body.size() > 16 * 1024 * 1024) break;
+        if (res.body.size() > 32 * 1024 * 1024) break;
     }
 
     res.elapsed_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();

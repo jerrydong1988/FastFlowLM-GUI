@@ -330,26 +330,8 @@ run-name: ${{ github.event.schedule == '43 13 * * 0' && 'Build and Test (weekly 
 #
 # release.yml calls this with release: true before publishing a tag.
 on:
-  push:
-    branches:
-      - main
-  # ready_for_review: a draft pull request runs no NPU job (npu-gate npu), so
-  # marking it ready starts the run that does. No `labeled`: any label would
-  # start a run that cancels the one in progress; the run-npu label is read
-  # when a run starts (push, or Re-run all jobs).
-  pull_request:
-    branches:
-      - main
-    types: [opened, synchronize, reopened, ready_for_review]
-  # The merge queue (see "Merge queue" above): GitHub starts a run for each
-  # entry once the main ruleset requires the queue; until then this event
-  # never fires.
-  merge_group:
-    types: [checks_requested]
-  # package_plan.py WEEKLY_CRON names the weekly entry; keep the two equal.
-  schedule:
-    - cron: '17 6 * * *'  # nightly, full tier
-    - cron: '43 13 * * 0'  # weekly packaging run (Sunday)
+  # The upstream pipeline needs dedicated NPU and signing runners.
+  # Desktop pushes and tags run desktop.yml and cpu-tests.yml.
   workflow_dispatch:
     inputs:
       tier:

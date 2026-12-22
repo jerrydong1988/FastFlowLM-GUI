@@ -1,0 +1,19 @@
+name: Windows Desktop
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    uses: ./.github/workflows/win-build.yml
+    with:
+      variants: XRT
+      msi: true

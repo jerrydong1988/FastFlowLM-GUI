@@ -61,6 +61,7 @@ void test_settings_roundtrip_and_resilience() {
     s.server.power_mode = "turbo";
     s.server.ctx_len = 16384;
     s.server.max_loaded_models = 2;
+    s.server.tts_tag = "qwen3-tts:1.7b-customvoice";
     s.server.advanced = {{"auto-model","1"}, {"kv-spill-dir","C:/temp/flm snapshots"}};
     s.server.model_dir = "D:\\模型\\Qwen3.5";
     s.chat.system_prompt = "你好，请简洁回答。";
@@ -78,6 +79,7 @@ void test_settings_roundtrip_and_resilience() {
     CHECK(loaded.server.power_mode == "turbo");
     CHECK(loaded.server.ctx_len == 16384);
     CHECK(loaded.server.max_loaded_models == 2);
+    CHECK(loaded.server.tts_tag == "qwen3-tts:1.7b-customvoice");
     CHECK(loaded.server.advanced == s.server.advanced);
     CHECK(loaded.server.model_dir == "D:\\模型\\Qwen3.5");
     CHECK(loaded.chat.system_prompt == "你好，请简洁回答。");
@@ -126,6 +128,7 @@ void test_command_builder() {
     cfg.cors = false;
     cfg.preemption = true;
     cfg.asr_tag = "whisper-v3:turbo";
+    cfg.tts_tag = "qwen3-tts:1.7b-customvoice";
     cfg.embed_tag = "embed-gemma:300m";
 
     const auto srv = CommandBuilder::build_serve(cfg);
@@ -136,7 +139,14 @@ void test_command_builder() {
     CHECK(srv.display.find("--cors 0") != std::string::npos);
     CHECK(srv.display.find("--preemption 1") != std::string::npos);
     CHECK(srv.display.find("--asr whisper-v3:turbo") != std::string::npos);
+    CHECK(srv.display.find("--tts qwen3-tts:1.7b-customvoice") != std::string::npos);
     CHECK(srv.display.find("--embed embed-gemma:300m") != std::string::npos);
+
+    ServerConfig bad_tts;
+    bad_tts.tts_tag = "--inject";
+    const auto bad_tts_res = CommandBuilder::build_serve(bad_tts);
+    CHECK(!bad_tts_res.ok);
+    CHECK(bad_tts_res.error_code == "bad-tts");
 
     ServerConfig options;
     options.advanced = {{"auto-model","1"},{"auto-models","llama3.2:1b,gemma4-it:e4b"},

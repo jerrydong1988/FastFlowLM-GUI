@@ -55,4 +55,6 @@ finally {
     Pop-Location
 }
 
+$hash = (Get-FileHash -LiteralPath $msiPath -Algorithm SHA256).Hash
+"$hash  $([IO.Path]::GetFileName($msiPath))" | Set-Content -LiteralPath "$msiPath.sha256" -Encoding ascii
 Write-Host "Built $msiPath"

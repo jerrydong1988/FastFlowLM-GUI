@@ -22,6 +22,7 @@ struct ServerConfig {
     std::string cors_origins;
     bool preemption = false;
     std::string asr_tag;
+    std::string tts_tag;
     std::string embed_tag;
     std::string decision_tag;
     int prefix_slots = -1;

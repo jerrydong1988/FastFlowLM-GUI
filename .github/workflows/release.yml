@@ -22,9 +22,8 @@ name: Release
 # workflow on main checks signing end to end without publishing anything (the
 # publish jobs need a tag): the signed files are this run's signed-* artifacts.
 on:
-  push:
-    tags:
-      - '*'
+  # The upstream pipeline needs dedicated NPU and signing runners.
+  # Desktop pushes and tags run desktop.yml and cpu-tests.yml.
   workflow_dispatch:
 
 jobs:

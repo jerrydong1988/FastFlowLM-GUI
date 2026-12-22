@@ -77,6 +77,7 @@ public:
     std::optional<std::string> show_folder_picker(const std::string& title, const std::string& initial_dir);
     std::optional<std::string> show_file_picker(const std::string& title, const std::string& filter_kind);
     std::optional<std::string> show_save_log_dialog(const std::string& title, const std::string& default_name);
+    std::optional<std::string> show_save_audio_dialog(const std::string& title, const std::string& default_name);
 
 private:
     static LRESULT CALLBACK wnd_proc_thunk(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam);

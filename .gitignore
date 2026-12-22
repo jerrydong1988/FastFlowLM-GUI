@@ -8,6 +8,7 @@ _site
 .jekyll-metadata
 *.csv
 .claude/
+/.mimosa/
 
 # `flm bench` results of the oga-hipep models (.github/script/npu_test/bench.py);
 # CI keeps them as the hipep-bench-<label> artifact
