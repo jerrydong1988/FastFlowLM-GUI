@@ -6,9 +6,11 @@ Explicit environment declarations (so misconfigured runs fail instead of silentl
   FLM_TEST_AUTO_D3=1|0          When AUTO_MODEL=on, whether a d3 decision sidecar is loaded.
   FLM_TEST_AUTO_DUAL=1          When AUTO_MODEL=on, dual-device (NPU + GPU) busy-bypass checks.
   FLM_TEST_AUTO_EMPTY=1         When AUTO_MODEL=on, empty installed candidate pool check.
-  FLM_TEST_AUTO_DISJOINT=1      When AUTO_MODEL=on, disjoint-capability 404 check.
+  FLM_TEST_AUTO_DISJOINT=1      When AUTO_MODEL=on, disjoint-capability 400 check.
   FLM_TEST_NO_ENGINE=1          Skip cases that generate tokens on hardware.
   FLM_TEST_AIE2P=1|0           Require the corresponding non-chat catalog fixtures (otherwise infer from r2t2).
+  FLM_TEST_AUTO_OTHER=<tag>    Keep-the-model-in-use checks: the installed chat model that Auto would rather use
+                               than <model>.
 
 Usage::
 
@@ -135,7 +137,27 @@ def off_by_default_contract(api: Api) -> None:
     status, hdr, raw = raw_request(api, "POST", CHAT, json.dumps({"model": "auto", "messages": user("hi"), "max_tokens": 4}).encode())
     body = json.loads(raw)
     expect(status == 404 and body["error"]["param"] == "model", f"chat auto off: {status} {body}")
+    expect("flm serve auto" in body["error"]["message"], f"chat auto off missing hint: {body}")
     expect(not hdr.get_all("x-flm-route"), "disabled chat auto emitted x-flm-route")
+
+    # WP-75: Messages and Responses also return 404 hinting `flm serve auto` when --auto-model is off.
+    st_m, hdr_m, raw_m = raw_request(api, "POST", "/v1/messages", json.dumps({
+        "model": "auto", "max_tokens": 4, "messages": [{"role": "user", "content": "hi"}],
+    }).encode())
+    body_m = json.loads(raw_m)
+    expect(st_m == 404 and "flm serve auto" in body_m.get("error", {}).get("message", ""),
+           f"messages auto off: {st_m} {body_m}")
+    expect(not hdr_m.get_all("x-flm-route") and not hdr_m.get_all("x-flm-warning"),
+           "disabled messages auto emitted route/warning header")
+
+    st_r, hdr_r, raw_r = raw_request(api, "POST", "/v1/responses", json.dumps({
+        "model": "auto", "input": "hi", "max_output_tokens": 4,
+    }).encode())
+    body_r = json.loads(raw_r)
+    expect(st_r == 404 and "flm serve auto" in body_r.get("error", {}).get("message", ""),
+           f"responses auto off: {st_r} {body_r}")
+    expect(not hdr_r.get_all("x-flm-route") and not hdr_r.get_all("x-flm-warning"),
+           "disabled responses auto emitted route/warning header")
 
     if any(tag.startswith("qwen3.5") for tag in ps_models(api)):
         st_tok, _, tok_body = call(api, "POST", "/tokenize", {"content": "hello"})
@@ -299,7 +321,7 @@ def validation_ordering_and_named_preview(api: Api) -> None:
     expect(status == 404 and body["error"]["param"] == "model",
            f"named preview unknown malformed media: {status} {body}")
 
-    # WP41-1: Named preview on an installed text-only model rejects image input with 404.
+    # WP-76: Named preview on an installed text-only model rejects image input with 400 (not 404).
     text_only_inst = next(
         (r["id"] for r in catalog_rows
          if r.get("installed") is True and "completion" in r.get("capabilities", [])
@@ -312,7 +334,7 @@ def validation_ordering_and_named_preview(api: Api) -> None:
             {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{PIXEL}"}},
         ]}]
         status, _, body = call(api, "POST", ROUTE, {"model": text_only_inst, "messages": img_msg})
-        expect(status == 404 and body["error"]["param"] == "model",
+        expect(status == 400 and body["error"]["param"] == "model",
                f"named preview text-only {text_only_inst} with image: {status} {body}")
 
     expect(ps_models(api) == ps_before, "validation/preview changed /api/ps")
@@ -778,7 +800,7 @@ def q3_warm_r2t2_default_and_transcription(api: Api) -> None:
     if auto_mode() == "on":
         st_a, _, raw_a = raw_request(api, "POST", ROUTE, json.dumps({"model": "auto", "messages": audio_msgs}).encode())
         body_a = json.loads(raw_a)
-        expect((st_a == 200 and body_a.get("model") != r2t2_tag) or (st_a == 404 and body_a.get("error", {}).get("param") == "model"),
+        expect((st_a == 200 and body_a.get("model") != r2t2_tag) or (st_a in (400, 404) and body_a.get("error", {}).get("param") == "model"),
                f"literal auto audio /v1/route: {st_a} {body_a}")
 
     # 3. Transcription still succeeds afterward.
@@ -787,7 +809,7 @@ def q3_warm_r2t2_default_and_transcription(api: Api) -> None:
 
 
 @case(tier="manual", os_reviewed=OS_REVIEWED)
-def disjoint_capabilities_return_404(api: Api) -> None:
+def disjoint_capabilities_return_400(api: Api) -> None:
     """Q2: combined capabilities across models do not satisfy a request needing both on one candidate.
 
     Manual: needs a server started with --auto-model whose candidates split the capabilities,
@@ -806,7 +828,7 @@ def disjoint_capabilities_return_404(api: Api) -> None:
     }
     for path in (ROUTE, CHAT):
         status, _, body = call(api, "POST", path, payload)
-        expect(status == 404 and body["error"]["param"] == "model", f"disjoint {path}: {status} {body}")
+        expect(status == 400 and body["error"]["param"] == "model", f"disjoint {path}: {status} {body}")
 
 
 @case(tier="manual", os_reviewed=OS_REVIEWED)
@@ -996,7 +1018,7 @@ def tool_image_history_routing(api: Api) -> None:
                 if path == CHAT:
                     expect("red" in body["choices"][0]["message"]["content"].lower(), str(body))
             else:
-                expect(status == 404 and "ordered tool images" in body["error"]["message"], f"{path}: {status} {body}")
+                expect(status == 400 and "ordered tool images" in body["error"]["message"], f"{path}: {status} {body}")
     if pool == "e2b":
         expect(state() == before, "auto refusal changed resident or installed models")
 
@@ -1075,9 +1097,9 @@ def candidate_context_fit_tool_history(api: Api) -> None:
     if cands4 and all((c.get("context_length") or 0) <= 2048 for c in cands4.values()):
         st640, _, prev640 = call(api, "POST", ROUTE, archive_payload(640))
         if all(c.get("context_check") == "exact" for c in cands4.values()):
-            expect(st640 == 404, f"640-ID preview should refuse 404 when all exact at ctx<=2048, got {st640} {prev640}")
+            expect(st640 == 400, f"640-ID preview should refuse 400 when all exact at ctx<=2048, got {st640} {prev640}")
             st640_chat, _, chat640 = call(api, "POST", CHAT, archive_payload(640))
-            expect(st640_chat == 404, f"640-ID auto chat should refuse 404 when all exact at ctx<=2048, got {st640_chat} {chat640}")
+            expect(st640_chat == 400, f"640-ID auto chat should refuse 400 when all exact at ctx<=2048, got {st640_chat} {chat640}")
         else:
             expect(st640 == 200, f"640-ID preview with cold peer failed: {st640} {prev640}")
             cands640 = {c["id"]: c for c in prev640.get("candidates") or []}
@@ -1093,18 +1115,19 @@ def candidate_context_fit_tool_history(api: Api) -> None:
     expect(ps_models(api) == ps_before and health_model(api) == health_before,
            f"context-fit previews mutated resident state: {ps_before}/{health_before} -> {ps_models(api)}/{health_model(api)}")
 
-    # Single-warm NPU + cold GPU at ctx<=2048 with max_tokens=4096 must NOT reject warm NPU or evict it for cold GPU.
+    # Single-warm NPU + cold GPU at ctx<=2048 with max_tokens=4096: both fit the prompt and clamp output,
+    # so both remain eligible under symmetric clamping; /v1/route and auto Chat agree with HTTP 200
+    # (picking the same model per WP-71 capability tiering without ping-ponging across turns).
     if "qwen3.5:4b" in residents and "qwen3.5-oga-hipep:9b" in cands4 and "qwen3.5-oga-hipep:9b" not in residents:
         if (cands4["qwen3.5:4b"].get("context_length") or 0) <= 2048 and (cands4["qwen3.5-oga-hipep:9b"].get("context_length") or 0) <= 2048:
-            ps_pre = ps_models(api)
             st_c_p, _, c_prev = call(api, "POST", ROUTE, archive_payload(4, model="auto", max_tokens=4096))
-            expect(st_c_p == 200 and c_prev.get("model") == "qwen3.5:4b", f"cold-peer over-budget preview wrong: {st_c_p} {c_prev}")
+            expect(st_c_p == 200 and c_prev.get("model") in ("qwen3.5:4b", "qwen3.5-oga-hipep:9b"),
+                   f"cold-peer over-budget preview wrong: {st_c_p} {c_prev}")
             c_rows = {c["id"]: c for c in c_prev.get("candidates") or []}
-            expect(c_rows["qwen3.5:4b"].get("eligible"), str(c_rows))
-            expect(not c_rows["qwen3.5-oga-hipep:9b"].get("eligible") and c_rows["qwen3.5-oga-hipep:9b"].get("context_check") == "estimated", str(c_rows))
+            expect(c_rows["qwen3.5:4b"].get("eligible") and c_rows["qwen3.5-oga-hipep:9b"].get("eligible"), str(c_rows))
             st_c_chat, _, c_chat = call(api, "POST", CHAT, archive_payload(4, model="auto", max_tokens=4096), timeout=api.timeout)
-            expect(st_c_chat == 200 and c_chat.get("model") == "qwen3.5:4b", f"cold-peer over-budget auto chat wrong: {st_c_chat} {c_chat}")
-            expect(ps_models(api) == ps_pre, f"over-budget auto chat evicted warm NPU: {ps_pre} -> {ps_models(api)}")
+            expect(st_c_chat == 200 and c_chat.get("model") == c_prev.get("model"),
+                   f"cold-peer over-budget auto chat wrong: {st_c_chat} {c_chat}")
 
     # Reconcile 4-ID preview exact counts with real named and auto Chat execution (SOL-06 / HYDROGEN-3).
     st4_auto, _, chat4_auto = call(api, "POST", CHAT, archive_payload(4, model="auto"), timeout=api.timeout)
@@ -1127,23 +1150,296 @@ def candidate_context_fit_tool_history(api: Api) -> None:
         st_mf_chat, _, mf_chat = call(api, "POST", CHAT, archive_payload(365, model="auto", max_tokens=8), timeout=api.timeout)
         expect(st_mf_chat == 200 and mf_chat.get("model") == "qwen3.5:4b", f"mixed-fit auto chat failed: {st_mf_chat} {mf_chat}")
 
-        # Over-budget output parity (review comment #1): at 355 IDs both prompts fit ctx=2048 (offered > 0),
-        # so max_tokens=4096 excludes strict GPU specifically on output budget (400) while native NPU caps
-        # decode at the context limit (200, finish_reason="length") — /v1/route, auto Chat, and named Chat agree.
+        # Cross-backend clamp parity: at 355 IDs both prompts fit ctx=2048 (offered > 0),
+        # so max_tokens=4096 clamps to offered output on BOTH GPU and NPU — /v1/route, named GPU,
+        # named NPU, and auto Chat all succeed with HTTP 200 and finish_reason="length".
         long_reply_prompt = "Count from 1 to 100 separated by commas."
         st_ob_p, _, ob_prev = call(api, "POST", ROUTE, archive_payload(355, model="auto", max_tokens=4096, user_prompt=long_reply_prompt))
-        expect(st_ob_p == 200 and ob_prev.get("model") == "qwen3.5:4b", f"over-budget preview wrong: {st_ob_p} {ob_prev}")
+        expect(st_ob_p == 200 and ob_prev.get("model") in ("qwen3.5:4b", "qwen3.5-oga-hipep:9b"),
+               f"over-budget preview wrong: {st_ob_p} {ob_prev}")
         ob_cands = {c["id"]: c for c in ob_prev.get("candidates") or []}
         expect(ob_cands["qwen3.5:4b"].get("eligible") and 0 < (ob_cands["qwen3.5:4b"].get("max_output_tokens") or 0) < 4096, str(ob_cands))
-        expect(not ob_cands["qwen3.5-oga-hipep:9b"].get("eligible") and 0 < (ob_cands["qwen3.5-oga-hipep:9b"].get("max_output_tokens") or 0) < 4096, str(ob_cands))
-        st_ob_gpu, _, _ = call(api, "POST", CHAT, archive_payload(355, model="qwen3.5-oga-hipep:9b", max_tokens=4096, user_prompt=long_reply_prompt), timeout=api.timeout)
-        expect(st_ob_gpu == 400, f"expected named GPU 400 on over-budget max_tokens=4096, got {st_ob_gpu}")
+        expect(ob_cands["qwen3.5-oga-hipep:9b"].get("eligible") and 0 < (ob_cands["qwen3.5-oga-hipep:9b"].get("max_output_tokens") or 0) < 4096, str(ob_cands))
+        st_ob_gpu, _, ob_gpu = call(api, "POST", CHAT, archive_payload(355, model="qwen3.5-oga-hipep:9b", max_tokens=4096, user_prompt=long_reply_prompt), timeout=api.timeout)
+        expect(st_ob_gpu == 200 and ob_gpu.get("model") == "qwen3.5-oga-hipep:9b", f"expected named GPU 200 on clamped max_tokens=4096: {st_ob_gpu} {ob_gpu}")
+        expect(ob_gpu["choices"][0].get("finish_reason") == "length", f"expected named GPU finish_reason=length: {ob_gpu}")
         st_ob_npu, _, ob_npu = call(api, "POST", CHAT, archive_payload(355, model="qwen3.5:4b", max_tokens=4096, user_prompt=long_reply_prompt), timeout=api.timeout)
-        expect(st_ob_npu == 200 and ob_npu.get("model") == "qwen3.5:4b", f"expected named NPU 200 on over-budget max_tokens=4096: {st_ob_npu} {ob_npu}")
+        expect(st_ob_npu == 200 and ob_npu.get("model") == "qwen3.5:4b", f"expected named NPU 200 on clamped max_tokens=4096: {st_ob_npu} {ob_npu}")
         expect(ob_npu["choices"][0].get("finish_reason") == "length", f"expected named NPU finish_reason=length: {ob_npu}")
         st_ob_auto, _, ob_auto = call(api, "POST", CHAT, archive_payload(355, model="auto", max_tokens=4096, user_prompt=long_reply_prompt), timeout=api.timeout)
-        expect(st_ob_auto == 200 and ob_auto.get("model") == "qwen3.5:4b", f"expected auto Chat 200 on over-budget max_tokens=4096: {st_ob_auto} {ob_auto}")
+        expect(st_ob_auto == 200 and ob_auto.get("model") in ("qwen3.5:4b", "qwen3.5-oga-hipep:9b"), f"expected auto Chat 200 on clamped max_tokens=4096: {st_ob_auto} {ob_auto}")
         expect(ob_auto["choices"][0].get("finish_reason") == "length", f"expected auto Chat finish_reason=length: {ob_auto}")
+
+
+@case(tier="variant", os_reviewed=OS_REVIEWED)
+def wp75_protocol_parity_and_novice_warnings(api: Api) -> None:
+    """WP-75: model='auto' works on /v1/messages & /v1/responses (JSON + SSE), emits x-flm-warning on
+    thinking.budget_tokens fallback, applies CJK cold estimation, returns 400 on hard capability
+    mismatch when >=1 chat model is installed, and resets headers cleanly across keep-alive reuse.
+
+    CI runs it on the api suite's rules-only --auto-model server (suites/api.py AUTO_MODEL_CASES).
+    """
+    if auto_mode() != "on" or os.getenv("FLM_TEST_AUTO_EMPTY") == "1" or os.getenv("FLM_TEST_NO_ENGINE") == "1":
+        raise Skip("requires FLM_TEST_AUTO_MODEL=on with >=1 installed model and live engine")
+
+    # 1. CJK cold estimate & warnings[] field on /v1/route.
+    st_zh, _, body_zh = call(api, "POST", ROUTE, {
+        "model": "auto",
+        "messages": [{"role": "user", "content": "\u4e2d" * 3000}],
+    })
+    expect(st_zh == 200, f"/v1/route CJK failed: {st_zh} {body_zh}")
+    expect(isinstance(body_zh.get("warnings"), list), f"/v1/route missing warnings array: {body_zh}")
+    # When a public-diagnostic Qwen3 resident is warm, evaluate_auto_route replaces the
+    # byte heuristic with that resident's tokenizer count (1 token per "\u4e2d" + 4 per message)
+    # while keeping prompt_tokens_exact=False. The 4500 floor applies to the cold byte heuristic.
+    warm_qwen3_diag = any(
+        (name or "").startswith(("qwen3:", "qwen3-it:", "qwen3-tk:", "deepseek-r1-0528:"))
+        for name in ps_models(api)
+    )
+    if not body_zh["signals"].get("prompt_tokens_exact"):
+        floor = 3000 if warm_qwen3_diag else 4500
+        expect(body_zh["signals"]["estimated_prompt_tokens"] >= floor,
+               f"CJK estimate below expected floor {floor} (warm_qwen3_diag={warm_qwen3_diag}): {body_zh['signals']}")
+
+    # 2. Anthropic /v1/messages non-stream + stream with model="auto".
+    st_m, hdr_m, raw_m = raw_request(
+        api, "POST", "/v1/messages",
+        json.dumps({"model": "auto", "max_tokens": 16, "messages": [{"role": "user", "content": "Say ok"}]}).encode(),
+        {"Origin": "http://localhost:3000"},
+    )
+    body_m = json.loads(raw_m)
+    expect(st_m == 200 and body_m.get("model") and body_m["model"] != "auto", f"/v1/messages auto: {st_m} {body_m}")
+    expect(bool(hdr_m.get("x-flm-route")), f"/v1/messages auto missing x-flm-route: {dict(hdr_m.items())}")
+    expect(not hdr_m.get("x-flm-warning"), f"/v1/messages plain auto emitted unexpected warning: {dict(hdr_m.items())}")
+    expect("x-flm-route" in (hdr_m.get("Access-Control-Expose-Headers") or ""),
+           f"/v1/messages auto did not expose x-flm-route: {dict(hdr_m.items())}")
+
+    st_ms, hdr_ms, raw_ms = raw_request(
+        api, "POST", "/v1/messages",
+        json.dumps({"model": "auto", "max_tokens": 16, "stream": True,
+                    "messages": [{"role": "user", "content": "Say ok"}]}).encode(),
+    )
+    expect(st_ms == 200 and bool(hdr_ms.get("x-flm-route")), f"/v1/messages SSE auto: {st_ms} {raw_ms[:200]!r}")
+    expect(b'"model":"auto"' not in raw_ms and b'"model": "auto"' not in raw_ms,
+           f"/v1/messages SSE leaked literal auto: {raw_ms[:300]!r}")
+    expect(b"event: message_start" in raw_ms and b"event: message_stop" in raw_ms,
+           f"/v1/messages SSE missing events: {raw_ms[:300]!r}")
+
+    # WP-83: /v1/responses never read `backend`; choosing again after the wait must not start to.
+    st_b, _, body_b = call(api, "POST", "/v1/responses",
+                           {"model": "auto", "input": "Say ok", "max_output_tokens": 16, "backend": "no-such-backend"},
+                           timeout=api.timeout)
+    expect(st_b == 200, f"/v1/responses auto with a field it ignores: {st_b} {body_b}")
+
+    # 3. Invalid Anthropic budget_tokens with stream=True still returns Anthropic JSON 400 (never 404 or SSE).
+    st_bad, hdr_bad, raw_bad = raw_request(
+        api, "POST", "/v1/messages",
+        json.dumps({"model": "auto", "max_tokens": 2048, "stream": True,
+                    "thinking": {"type": "enabled", "budget_tokens": 1023},
+                    "messages": [{"role": "user", "content": "Hi"}]}).encode(),
+    )
+    body_bad = json.loads(raw_bad)
+    expect(st_bad == 400 and body_bad.get("type") == "error", f"/v1/messages invalid budget: {st_bad} {body_bad}")
+    expect(not hdr_bad.get("x-flm-route") and not hdr_bad.get("x-flm-warning"),
+           f"400 error emitted route/warning header: {dict(hdr_bad.items())}")
+
+    # 4. Valid Anthropic thinking.budget_tokens on auto: 200 everywhere, x-flm-warning when non-Qwen3-NPU chosen.
+    st_tb, hdr_tb, raw_tb = raw_request(
+        api, "POST", "/v1/messages",
+        json.dumps({"model": "auto", "max_tokens": 2048,
+                    "thinking": {"type": "enabled", "budget_tokens": 1024},
+                    "messages": [{"role": "user", "content": "Reply with 4."}]}).encode(),
+        {"Origin": "http://localhost:3000"},
+    )
+    body_tb = json.loads(raw_tb)
+    expect(st_tb == 200 and body_tb.get("model") and body_tb["model"] != "auto",
+           f"/v1/messages thinking.budget_tokens auto failed: {st_tb} {body_tb}")
+    chosen_tb = body_tb["model"]
+    if chosen_tb.startswith("qwen3:"):
+        expect(not hdr_tb.get("x-flm-warning"),
+               f"unexpected warning on Qwen3 NPU model {chosen_tb}: {dict(hdr_tb.items())}")
+    else:
+        warn = hdr_tb.get("x-flm-warning") or ""
+        expect(warn.startswith("thinking_budget_ignored:"),
+               f"expected thinking_budget_ignored warning on {chosen_tb}, got {warn!r}")
+        expect("x-flm-warning" in (hdr_tb.get("Access-Control-Expose-Headers") or ""),
+               f"x-flm-warning not exposed in CORS: {dict(hdr_tb.items())}")
+
+    # 4b. Pre-routing validation on /v1/messages and /v1/responses returns native 400 before pool checks.
+    st_m_bad_img, _, raw_m_bad_img = raw_request(
+        api, "POST", "/v1/messages",
+        json.dumps({"model": "auto", "max_tokens": 16,
+                    "messages": [{"role": "user", "content": [
+                        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": ""}}
+                    ]}]}).encode(),
+    )
+    body_m_bad_img = json.loads(raw_m_bad_img)
+    expect(st_m_bad_img == 400 and body_m_bad_img.get("type") == "error",
+           f"/v1/messages empty image data should be Anthropic 400: {st_m_bad_img} {body_m_bad_img}")
+
+    st_r_empty, _, raw_r_empty = raw_request(
+        api, "POST", "/v1/responses",
+        json.dumps({"model": "auto", "input": [{"type": "reasoning", "summary": []}]}).encode(),
+    )
+    body_r_empty = json.loads(raw_r_empty)
+    expect(st_r_empty == 400 and "error" in body_r_empty,
+           f"/v1/responses empty converted messages should be 400: {st_r_empty} {body_r_empty}")
+
+    # 5. OpenAI /v1/responses non-stream + stream + invalid stream type with model="auto".
+    st_r, hdr_r, raw_r = raw_request(
+        api, "POST", "/v1/responses",
+        json.dumps({"model": "auto", "input": "Say ok", "max_output_tokens": 16}).encode(),
+    )
+    body_r = json.loads(raw_r)
+    expect(st_r == 200 and body_r.get("model") and body_r["model"] != "auto",
+           f"/v1/responses auto: {st_r} {body_r}")
+    expect(bool(hdr_r.get("x-flm-route")), f"/v1/responses auto missing x-flm-route: {dict(hdr_r.items())}")
+
+    st_rs, hdr_rs, raw_rs = raw_request(
+        api, "POST", "/v1/responses",
+        json.dumps({"model": "auto", "input": "Say ok", "max_output_tokens": 16, "stream": True}).encode(),
+    )
+    expect(st_rs == 200 and bool(hdr_rs.get("x-flm-route")), f"/v1/responses SSE auto: {st_rs} {raw_rs[:200]!r}")
+    expect(b'"model":"auto"' not in raw_rs and b'"model": "auto"' not in raw_rs,
+           f"/v1/responses SSE leaked literal auto: {raw_rs[:300]!r}")
+    expect(b"event: response.created" in raw_rs and
+           (b"event: response.completed" in raw_rs or b"event: response.incomplete" in raw_rs),
+           f"/v1/responses SSE missing events: {raw_rs[:300]!r}")
+
+    st_rb, _, raw_rb = raw_request(
+        api, "POST", "/v1/responses",
+        json.dumps({"model": "auto", "input": "hi", "stream": "true"}).encode(),
+    )
+    body_rb = json.loads(raw_rb)
+    expect(st_rb == 400 and body_rb.get("error", {}).get("param") == "stream",
+           f"/v1/responses bad stream type: {st_rb} {body_rb}")
+
+    # 6. Keep-alive header isolation: routed warning request followed by named request on same socket.
+    parsed = urlsplit(api.url)
+    conn = http.client.HTTPConnection(parsed.hostname, parsed.port, timeout=api.timeout)
+    try:
+        conn.request("POST", "/v1/messages", body=json.dumps({
+            "model": "auto", "max_tokens": 2048,
+            "thinking": {"type": "enabled", "budget_tokens": 1024},
+            "messages": [{"role": "user", "content": "Say ok."}],
+        }).encode(), headers={"Content-Type": "application/json", "Origin": "http://localhost:3000"})
+        r1 = conn.getresponse()
+        b1 = json.loads(r1.read())
+        expect(r1.status == 200 and b1.get("model") and b1["model"] != "auto", f"keep-alive req1: {r1.status} {b1}")
+
+        conn.request("POST", "/v1/messages", body=json.dumps({
+            "model": b1["model"], "max_tokens": 16,
+            "messages": [{"role": "user", "content": "Say ok."}],
+        }).encode(), headers={"Content-Type": "application/json", "Origin": "http://localhost:3000"})
+        r2 = conn.getresponse()
+        b2 = json.loads(r2.read())
+        expect(r2.status == 200, f"keep-alive req2: {r2.status} {b2}")
+        expect(not r2.getheader("x-flm-route") and not r2.getheader("x-flm-warning"),
+               f"keep-alive req2 leaked route/warning headers: {r2.getheaders()}")
+        expect("x-flm-warning" not in (r2.getheader("Access-Control-Expose-Headers") or ""),
+               f"keep-alive req2 leaked x-flm-warning in CORS: {r2.getheaders()}")
+    finally:
+        conn.close()
+
+
+# A first turn of about 11,000 tokens: above the 8,192 that an auto request may not unload, below
+# the 32,768 that protect a model from a request that names another one.
+LONG_FACTS = " ".join(f"Item {i}: shelf {i * 7 % 97} holds {i * 13 % 89} boxes." for i in range(700))
+
+
+def keep_in_use_other(api: Api) -> str:
+    other = os.getenv("FLM_TEST_AUTO_OTHER", "")
+    if auto_mode() != "on" or os.getenv("FLM_TEST_NO_ENGINE") == "1" or not other or other == api.model:
+        raise Skip("set FLM_TEST_AUTO_MODEL=on and FLM_TEST_AUTO_OTHER=<tag> on a server with one model slot")
+    return other
+
+
+def auto_payloads(thinking: bool = False) -> list[tuple[str, dict[str, Any]]]:
+    short = [{"role": "user", "content": "Name a color."}]
+    messages = {"model": "auto", "messages": short, "max_tokens": 16}
+    rows = [
+        (CHAT, {"model": "auto", "messages": short, "max_tokens": 16, "temperature": 0}),
+        ("/v1/messages", messages),
+        ("/v1/responses", {"model": "auto", "input": "Name a color.", "max_output_tokens": 16}),
+    ]
+    if thinking:
+        rows.append(("/v1/messages", {**messages, "max_tokens": 2048,
+                                      "thinking": {"type": "enabled", "budget_tokens": 1024}}))
+    return rows
+
+
+def named_turn(api: Api, model: str, messages: list[dict[str, Any]]) -> dict[str, Any]:
+    status, _, body = call(api, "POST", CHAT,
+                           {"model": model, "messages": messages, "max_tokens": 16, "temperature": 0, "think": False},
+                           timeout=api.timeout)
+    expect(status == 200, f"named turn on {model}: {status} {body}")
+    return body
+
+
+@case(tier="manual", os_reviewed=OS_REVIEWED)
+def auto_keeps_model_in_use(api: Api) -> None:
+    """An auto request on any of the three routes uses the loaded model that another conversation is using.
+
+    Manual: needs a server with one model slot started with --auto-model, FLM_TEST_AUTO_MODEL=on and
+    FLM_TEST_AUTO_OTHER=<installed chat model Auto would rather use than <model>>.
+    """
+    other = keep_in_use_other(api)
+    first = [{"role": "user", "content": LONG_FACTS + " How many boxes are on the shelf of item 5?"}]
+    turn1 = named_turn(api, api.model, first)
+    expect(turn1["usage"]["prompt_tokens"] >= 8192, f"the first turn is too short: {turn1['usage']}")
+
+    status, _, preview = call(api, "POST", ROUTE, {"model": "auto", "messages": user("Name a color.")},
+                              timeout=api.timeout)
+    expect(status == 200 and preview.get("model") == api.model, f"preview left the loaded model: {status} {preview}")
+    reasons = {c["id"]: c.get("rejected_reason") for c in preview.get("candidates", [])}
+    expect(reasons.get(other) == "residency:hot_context", f"{other} is not held back by the protection: {reasons}")
+
+    for path, payload in auto_payloads():
+        status, _, body = call(api, "POST", path, payload, timeout=api.timeout)
+        expect(status == 200 and body.get("model") == api.model, f"auto on {path}: {status} {body}")
+        expect(ps_models(api) == [api.model], f"auto on {path} unloaded the model in use: {ps_models(api)}")
+
+    again = named_turn(api, api.model, first + [turn1["choices"][0]["message"],
+                                                {"role": "user", "content": "And item 6?"}])
+    cached = again["usage"].get("prompt_tokens_details", {}).get("cached_tokens", 0)
+    expect(cached >= 8192, f"the first conversation lost its cache: {again['usage']}")
+
+    # A request that names a model keeps today's rule and replaces it.
+    named_turn(api, other, user("Name a color."))
+    expect(ps_models(api) == [other], f"the named request did not replace {api.model}: {ps_models(api)}")
+
+
+@case(tier="manual", os_reviewed=OS_REVIEWED)
+def auto_during_first_turn(api: Api) -> None:
+    """An auto request that arrives during another conversation's first turn still gets the loaded model.
+
+    Auto chooses before the request waits, when the running turn's tokens are not counted yet. The second choice
+    starts again from the client's body, so every protocol is checked both as one reply and as a stream.
+
+    Manual: needs the same server and variables as auto_keeps_model_in_use.
+    """
+    other = keep_in_use_other(api)
+    first = [{"role": "user", "content": LONG_FACTS + " How many boxes are on the shelf of item 5?"}]
+    last_event = {CHAT: "data: [DONE]", "/v1/messages": "event: message_stop", "/v1/responses": "event: response.completed"}
+    streamed = [(path, {**payload, "stream": True}) for path, payload in auto_payloads()]
+    for path, payload in auto_payloads(thinking=True) + streamed:
+        # Start from a loaded model that holds next to nothing: replace it, then load it again.
+        named_turn(api, other, user("Hi"))
+        named_turn(api, api.model, user("Hi"))
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            turn = pool.submit(named_turn, api, api.model, first)
+            time.sleep(1.5)
+            expect(not turn.done(), "the first turn ended before the auto request was sent")
+            status, headers, body = call(api, "POST", path, payload, timeout=api.timeout)
+            turn.result()
+        what = f"auto on {path}{' (stream)' if payload.get('stream') else ''} during a first turn"
+        expect(status == 200, f"{what}: {status} {body}")
+        if payload.get("stream"):  # the events arrive as one text
+            expect(f'"model":"{api.model}"' in body and last_event[path] in body, f"{what}: {body[:400]} ... {body[-400:]}")
+        else:
+            expect(body.get("model") == api.model, f"{what}: {body}")
+        expect(headers.get("x-flm-route"), f"{what}: no x-flm-route header: {headers}")
+        expect(ps_models(api) == [api.model], f"{what} unloaded the model in use: {ps_models(api)}")
 
 
 CASES = flm_api.collect(globals())

@@ -213,7 +213,8 @@
         "lfm2:2.6b",
         "lfm2-trans:2.6b",
         "lfm2.5-it:1.2b",
-        "lfm2.5-tk:1.2b"
+        "lfm2.5-tk:1.2b",
+        "lfm2.5-tk:2.6b"
       ],
       "uses": []
     },
@@ -282,7 +283,8 @@
       "models": [
         "qwen4:35b-a3b",
         "qwen4-dflash2:35b-a3b",
-        "qwen4-lowmem:35b-a3b"
+        "qwen4-lowmem:35b-a3b",
+        "qwen4-lowmem-dflash2:35b-a3b"
       ],
       "uses": []
     },

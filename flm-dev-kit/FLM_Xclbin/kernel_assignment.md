@@ -850,7 +850,7 @@ and MLP on `vision_gemm.xclbin` (`bfp16_gemm`, GLU and GELU builds) and its atte
 `Qwen4/vision_switches`, which also packs `q4m_vis.switches`, the control-packet switches that run the attention
 in the GEMM's hardware context (see `Qwen4/vision_switches/README.md`). Without them the engine falls back to
 `vision_mm.xclbin` and `vision_attn.xclbin` (`Q4M_VIS_VG=0`, `Q4M_VIS_VA2=0`).
-Speculative decoding (`qwen4-dflash2:35b-a3b`, which uses this folder) adds `verify.xclbin`: the matmuls of
+Speculative decoding (`qwen4-dflash2:35b-a3b` and `qwen4-lowmem-dflash2:35b-a3b`, which use this folder) adds `verify.xclbin`: the matmuls of
 a block of 8 tokens (Q8_0 and Q4_K, the routed experts of the 8 rows at once), on the decode's buffers.
 A prefill's dense attention (the tokens before the first sparse selection, 256 or more) runs on Qwen3.5's
 chunked bfp16 gated-attention kernel (dh 256, 16 query heads over 2 kv heads); the gate stays on the host.
@@ -1084,6 +1084,18 @@ conv1d runs on the host.
 | `dequant.xclbin` | `xclbins-Dequant_Q4_0_w128x512` | Peano |
 | `layer.xclbin` | `xclbins-LiquidAI_lfm_npu_bin_mixed` | Peano |
 | `mm.xclbin` | `xclbins-MM_host7_mt_variant_bias_GENERIC` | Peano |
+
+#### `lfm2.5-tk:2.6b` → `LFM2.5-2.6B-NPU2`
+
+| Kernels | Artifacts | Compiler |
+|---|---|---|
+| `attn.xclbin` | `xclbins-generic_prefill_attention_attention_DH_64_GQA_1_4` | Peano |
+| `layer.xclbin` | `xclbins-LiquidAI_lfm_npu_bin_LFM_2_5_2_6B` | Peano |
+| `mm_acc16s.xclbin` | `xclbins-dequant_mm_bfp16_acc16_512x1024_SHARE` | Peano |
+
+The layer weights are held once, in Q4_K blocks: the engine converts the package's Q4_1 blocks at load, `layer.xclbin`
+decodes from them and the prompt's matmuls on `mm_acc16s.xclbin` read the same buffers. Attention stays on
+`attn.xclbin` and the prompt's short convolution runs on the CPU.
 
 ### Microsoft/Phi
 

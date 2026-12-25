@@ -237,9 +237,7 @@ class ApiSuiteServerLogEnv(unittest.TestCase):
             "qwen3:0.6b",
             "--endpoint", "http://127.0.0.1:52625",
             "--timeout", "30.0",
-            "-k", "q2_enabled_discovery_and_isolation",
-            "-k", "validation_ordering_and_named_preview",
-            "-k", api.AUTO_MODEL_CASE,
+            *(arg for name in api.AUTO_MODEL_CASES for arg in ("-k", name)),
         ])
 
         auto_results = [r for r in self.ctx.results if r.case.startswith(api.AUTO_MODEL_CASE_PREFIX)]
@@ -1117,7 +1115,7 @@ class ApiCaseSelection(unittest.TestCase):
         every = api.list_cases(run_all, [])
         self.assertGreater(len(every), 200)
         manual = {n for n, t in every.items() if t == "manual"}
-        self.assertEqual(len(manual), 16)
+        self.assertEqual(len(manual), 18)
         for ctx, left_out in (
             # The nightly leaves out the manual cases only.
             (_ctx(tier="full", deselected=[]), manual),
@@ -1355,11 +1353,14 @@ class ApiCaseTags(unittest.TestCase):
             "test_auto_model.dual_device_busy_bypass",
             "test_auto_model.pinned_named_promotion_vs_routed_deferred",
             "test_auto_model.two_model_pinned_handoff_and_unavailable_control",
-            "test_auto_model.disjoint_capabilities_return_404",
+            "test_auto_model.disjoint_capabilities_return_400",
             "test_auto_model.q3_warm_r2t2_default_and_transcription",
             "test_auto_model.tool_image_history_routing",
             # #1327's, which needs a warm qwen3.5 resident on an auto-model server.
             "test_auto_model.candidate_context_fit_tool_history",
+            # These two need a one-slot auto-model server and a second chat model.
+            "test_auto_model.auto_keeps_model_in_use",
+            "test_auto_model.auto_during_first_turn",
         })
 
     def test_run_all_runs_every_case_module_but_the_manual_ones(self) -> None:

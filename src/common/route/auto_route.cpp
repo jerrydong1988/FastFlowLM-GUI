@@ -107,11 +107,11 @@ bool is_candidate_idle(const Candidate& c, const DeviceState& dev) {
 }
 
 // Reviewed WP-71 exact canonical tag lookup tables (scoped to native "flm" and "oga-hipep").
-// 92 current aie2p + HiPEP tag aliases (8/25/14/30/15); the CPU catalog drift check enforces coverage.
-constexpr std::array<std::string_view, 8> kTier0Tags = {
+// 94 current aie2p + HiPEP tag aliases (9/25/14/31/15); the CPU catalog drift check enforces coverage.
+constexpr std::array<std::string_view, 9> kTier0Tags = {
     "qwen3.8-mtp:27b", "qwen3.8-dflash2:27b", "qwen4:35b-a3b", "qwen4-lowmem:35b-a3b",
-    "qwen4-dflash2:35b-a3b", "qwen4-oga-hipep:35b-a3b", "qwen3.8-oga-hipep:27b",
-    "qwen3.8-flash-next-oga-hipep:125b-a6b",
+    "qwen4-dflash2:35b-a3b", "qwen4-lowmem-dflash2:35b-a3b", "qwen4-oga-hipep:35b-a3b",
+    "qwen3.8-oga-hipep:27b", "qwen3.8-flash-next-oga-hipep:125b-a6b",
 };
 
 constexpr std::array<std::string_view, 25> kTier1Tags = {
@@ -133,10 +133,10 @@ constexpr std::array<std::string_view, 14> kTier2Tags = {
     "gpt-oss-oga-hipep:120b", "bonsai:8b",
 };
 
-constexpr std::array<std::string_view, 30> kTier3Tags = {
+constexpr std::array<std::string_view, 31> kTier3Tags = {
     "nanbeige4.1:3b", "qwen3vl-it:4b", "gemma4-it:e2b", "qwen3.5:0.8b", "qwen3.5:2b",
     "qwen3.5:4b", "qwen3.5-dflash2:4b", "minicpm-v-4.7:1b", "minicpm-v-4.7-bf16:1b",
-    "minicpm-v-4.7-q80:1b", "lfm2:1.2b", "lfm2:2.6b", "lfm2.5-it:1.2b", "lfm3:1.7b",
+    "minicpm-v-4.7-q80:1b", "lfm2:1.2b", "lfm2:2.6b", "lfm2.5-it:1.2b", "lfm2.5-tk:2.6b", "lfm3:1.7b",
     "lfm3-dspark:1.7b", "lfm2.5-tk:1.2b", "phi4-mini-it:4b", "gemma3:1b", "gemma3:4b",
     "llama3.2:1b", "llama3.2:3b", "qwen3:0.6b", "qwen3:1.7b", "qwen3:4b", "qwen3-tk:4b",
     "qwen3-it:4b", "qwen2.5-it:3b", "qwen2.5vl-it:3b", "gemma3-oga-hipep:4b",
@@ -184,6 +184,7 @@ bool better_capability(const Candidate& a, const Candidate& b,
     const bool b_idle = is_candidate_idle(b, dev);
     const bool a_warm = is_candidate_warm(a, dev);
     const bool b_warm = is_candidate_warm(b, dev);
+
     if (preserve_warm) {
         if (a_warm != b_warm) return a_warm;
         if (a_idle != b_idle) return a_idle;
@@ -288,8 +289,10 @@ RequestClass classify_request(const RequestSignals& signals,
     return RequestClass::ReliableDefault;
 }
 
-RequestSignals extract_request_signals(const ojson& request, bool tools_effective) {
+RequestSignals extract_request_signals(const ojson& request, bool tools_effective,
+                                       bool needs_manual_thinking_budget) {
     RequestSignals sig;
+    sig.needs_manual_thinking_budget = needs_manual_thinking_budget;
     if (!request.is_object()) return sig;
 
     if (const auto st = request.find("stream"); st != request.end() && st->is_boolean()) {
@@ -297,7 +300,14 @@ RequestSignals extract_request_signals(const ojson& request, bool tools_effectiv
     }
     if (const auto continuation = request.find("continue_final_message");
         continuation != request.end() && continuation->is_boolean()) {
-        sig.requires_multi_turn = continuation->get<bool>();
+        sig.needs_continue_final = continuation->get<bool>();
+        sig.requires_multi_turn = sig.needs_continue_final;
+    }
+    if (const auto lp = request.find("logprobs"); lp != request.end() && lp->is_boolean() && lp->get<bool>()) {
+        sig.needs_logprobs = true;
+    }
+    if (const auto tlp = request.find("top_logprobs"); tlp != request.end() && !tlp->is_null()) {
+        sig.needs_logprobs = true;
     }
     sig.has_tools = tools_effective;
     if (tools_effective) {
@@ -311,7 +321,14 @@ RequestSignals extract_request_signals(const ojson& request, bool tools_effectiv
         }
     }
 
-    size_t text_bytes = 0;
+    size_t ascii_bytes = 0;
+    size_t non_ascii_bytes = 0;
+    auto count_utf8 = [&](std::string_view s) {
+        for (unsigned char ch : s) {
+            if (ch < 0x80) ++ascii_bytes;
+            else ++non_ascii_bytes;
+        }
+    };
     size_t message_count = 0;
     size_t user_turn_count = 0;
     size_t image_count = 0;
@@ -332,7 +349,7 @@ RequestSignals extract_request_signals(const ojson& request, bool tools_effectiv
             const auto content = msg.find("content");
             if (content != msg.end() && content->is_string()) {
                 const auto& s = content->get_ref<const std::string&>();
-                text_bytes += s.size();
+                count_utf8(s);
                 if (is_sys && !s.empty()) sig.has_system = true;
             } else if (content != msg.end() && content->is_array()) {
                 for (const auto& part : *content) {
@@ -344,7 +361,7 @@ RequestSignals extract_request_signals(const ojson& request, bool tools_effectiv
                         const auto txt = part.find("text");
                         if (txt != part.end() && txt->is_string()) {
                             const auto& s = txt->get_ref<const std::string&>();
-                            text_bytes += s.size();
+                            count_utf8(s);
                             if (is_sys && !s.empty()) sig.has_system = true;
                         }
                     } else if (type == "image_url") {
@@ -371,7 +388,7 @@ RequestSignals extract_request_signals(const ojson& request, bool tools_effectiv
             }
             if (const auto calls = msg.find("tool_calls"); calls != msg.end() && calls->is_array() && !calls->empty()) {
                 sig.has_tool_history = true;
-                text_bytes += calls->dump().size();
+                count_utf8(calls->dump());
             }
         }
     }
@@ -379,15 +396,19 @@ RequestSignals extract_request_signals(const ojson& request, bool tools_effectiv
 
     if (tools_effective) {
         if (const auto tools = request.find("tools"); tools != request.end() && tools->is_array() && !tools->empty()) {
-            text_bytes += tools->dump().size();
+            count_utf8(tools->dump());
         }
     }
 
-    // Bounded prompt token estimate (~4 UTF-8 bytes/token + framing + modest media token placeholders).
-    const long long text_tokens = static_cast<long long>((text_bytes + 3) / 4);
+    // Bounded prompt token estimate: ASCII ~4 bytes/token, non-ASCII UTF-8 ~2 bytes/token (CJK ~1.5 tok/char),
+    // plus framing and modest media placeholders. Pure ASCII matches the legacy (bytes+3)/4 formula exactly.
+    const long long text_tokens =
+        static_cast<long long>((ascii_bytes + 3) / 4) + static_cast<long long>((non_ascii_bytes + 1) / 2);
+    const long long text_tokens_min = static_cast<long long>((ascii_bytes + non_ascii_bytes + 3) / 4);
     const long long framing_tokens = static_cast<long long>(message_count * 4);
     const long long media_tokens = static_cast<long long>(image_count * 256 + audio_count * 128);
     sig.estimated_prompt_tokens = text_tokens + framing_tokens + media_tokens;
+    sig.estimated_prompt_tokens_min = text_tokens_min + framing_tokens + media_tokens;
     sig.prompt_tokens_exact = false;
 
     auto read_budget_key = [&](const char* key, bool& present) -> std::optional<long long> {
@@ -619,10 +640,14 @@ AutoCapabilities aggregate_auto_capabilities(const std::vector<Candidate>& candi
 
 bool filter_candidates(const RequestSignals& signals, const std::vector<Candidate>& all_candidates,
                        std::vector<Candidate>& eligible, std::vector<CandidateEvaluation>& evaluations,
-                       std::string& error_message, bool exclude_auto_ineligible) {
+                       std::string& error_message, bool exclude_auto_ineligible,
+                       int* error_status_out, std::vector<std::string>* warnings_out,
+                       const std::vector<std::string>& excluded_installed_tags) {
     eligible.clear();
     evaluations.clear();
     error_message.clear();
+    if (error_status_out) *error_status_out = 404;
+    if (warnings_out) warnings_out->clear();
 
     std::vector<std::string> considered_tags;
     bool missing_vision = false;
@@ -630,13 +655,31 @@ bool filter_candidates(const RequestSignals& signals, const std::vector<Candidat
     bool missing_audio = false;
     bool missing_tools = false;
     bool missing_multi_turn = false;
+    bool missing_continue_final = false;
+    bool missing_logprobs = false;
     bool missing_context = false;
     bool missing_prompt_incompatible = false;
+    bool blocked_by_hot_context = false;
+    bool blocked_by_context_limit = false;
+    std::string first_hot_context_detail;
+    std::string first_context_limit_detail;
     bool any_exact_context_miss = false;
+    std::string exact_miss_detail;
     bool any_estimated_context_miss = false;
-    bool any_estimated_output_miss = false;
     const long long req_out = signals.requested_output_tokens.value_or(0);
-    const long long exact_req_out = req_out > 0 ? req_out : 1;
+    const bool has_uncertain_non_ascii_estimate =
+        signals.estimated_prompt_tokens_min > 0 &&
+        signals.estimated_prompt_tokens_min < signals.estimated_prompt_tokens;
+
+    struct UncertainPassCandidate {
+        Candidate candidate;
+        size_t eval_index = 0;
+        bool fits_output = true;
+    };
+    std::vector<UncertainPassCandidate> estimated_uncertain_misses;
+    std::vector<size_t> eligible_eval_indices;
+    std::vector<bool> eligible_fits_output;
+
     for (const auto& c : all_candidates) {
         if (!c.completion || !c.installed) continue;
         if (exclude_auto_ineligible && is_auto_pool_excluded(c)) continue;
@@ -665,55 +708,110 @@ bool filter_candidates(const RequestSignals& signals, const std::vector<Candidat
             deficits.push_back("multi_turn");
             missing_multi_turn = true;
         }
+        if (signals.needs_continue_final && !c.supports_continue_final) {
+            deficits.push_back("continue_final_message");
+            missing_continue_final = true;
+        }
+        if (signals.needs_logprobs && !c.supports_logprobs) {
+            deficits.push_back("logprobs");
+            missing_logprobs = true;
+        }
 
-        const bool strict_output_budget =
-            (c.context_fit.has_value() && c.context_fit->enforces_output_budget.has_value())
-                ? *c.context_fit->enforces_output_budget
-                : backend_enforces_output_budget(c.backend);
-        const long long required_output = strict_output_budget ? exact_req_out : 1;
+        bool fits_output = true;
+        if (req_out > 0 && c.max_output_tokens > 0 && req_out > c.max_output_tokens) {
+            fits_output = false;
+        }
 
         ContextCheckSource ctx_source = ContextCheckSource::Estimated;
         std::optional<long long> eval_prompt_tokens;
         std::optional<long long> eval_max_output_tokens;
         bool ctx_ok = true;
         bool handled_context = false;
+        bool uncertain_estimate_miss = false;
         if (c.context_fit.has_value()) {
             const auto& fit = *c.context_fit;
             ctx_source = fit.source;
             if (!fit.rejection_deficit.empty()) {
                 deficits.push_back(fit.rejection_deficit);
-                missing_prompt_incompatible = true;
+                if (fit.rejection_deficit == "continue_final_message") {
+                    missing_continue_final = true;
+                } else {
+                    missing_prompt_incompatible = true;
+                }
                 handled_context = true;
             } else if (fit.source == ContextCheckSource::Exact) {
                 eval_prompt_tokens = fit.prompt_tokens;
                 eval_max_output_tokens = fit.max_output_tokens;
                 if (fit.max_output_tokens.has_value()) {
-                    ctx_ok = *fit.max_output_tokens >= required_output;
+                    const OutputBudget budget = resolve_output_budget(
+                        *fit.max_output_tokens, c.max_output_tokens,
+                        req_out > 0 ? std::optional<long long>(req_out) : std::nullopt);
+                    ctx_ok = budget.effective_limit > 0;
+                    if (budget.capped) fits_output = false;
                 } else if (c.context_length > 0 && fit.prompt_tokens.has_value()) {
-                    ctx_ok = *fit.prompt_tokens < c.context_length &&
-                             required_output <= (c.context_length - *fit.prompt_tokens);
+                    const long long avail = c.context_length - *fit.prompt_tokens;
+                    const OutputBudget budget = resolve_output_budget(
+                        avail, c.max_output_tokens,
+                        req_out > 0 ? std::optional<long long>(req_out) : std::nullopt);
+                    ctx_ok = budget.effective_limit > 0;
+                    if (budget.capped) fits_output = false;
                 }
-                if (!ctx_ok) any_exact_context_miss = true;
+                if (!ctx_ok) {
+                    any_exact_context_miss = true;
+                    if (exact_miss_detail.empty() && fit.prompt_tokens.has_value() && c.context_length > 0) {
+                        exact_miss_detail = c.tag + " rendered " + std::to_string(*fit.prompt_tokens) +
+                                            " tokens vs window " + std::to_string(c.context_length);
+                    }
+                }
                 handled_context = true;
             }
         }
         if (!handled_context && c.context_length > 0) {
-            const long long est_prompt =
-                (c.context_fit.has_value() && c.context_fit->prompt_tokens.has_value())
-                    ? *c.context_fit->prompt_tokens
-                    : signals.estimated_prompt_tokens;
-            if (strict_output_budget) {
-                const long long est_cap = c.context_length > 1 ? (c.context_length - 1) : c.context_length;
-                ctx_ok = est_prompt < est_cap && (req_out <= 0 || req_out <= (est_cap - est_prompt));
-                if (!ctx_ok && est_prompt < est_cap && req_out > 0) any_estimated_output_miss = true;
-            } else {
-                ctx_ok = est_prompt <= c.context_length;
+            const bool custom_prompt_est =
+                c.context_fit.has_value() && c.context_fit->prompt_tokens.has_value() &&
+                *c.context_fit->prompt_tokens != signals.estimated_prompt_tokens;
+            const long long est_prompt = custom_prompt_est
+                ? *c.context_fit->prompt_tokens
+                : signals.estimated_prompt_tokens;
+            const long long est_cap = c.context_length > 1 ? (c.context_length - 1) : c.context_length;
+            ctx_ok = est_prompt < est_cap;
+            if (ctx_ok && req_out > 0) {
+                const OutputBudget budget = resolve_output_budget(
+                    est_cap - est_prompt, c.max_output_tokens, req_out);
+                if (budget.capped) fits_output = false;
             }
-            if (!ctx_ok) any_estimated_context_miss = true;
+            if (!ctx_ok) {
+                any_estimated_context_miss = true;
+                // Borderline non-ASCII cold heuristic: if the optimistic byte/4 floor still fits,
+                // keep this candidate as a Tier-1 passthrough in case no larger peer passes.
+                if (!custom_prompt_est && has_uncertain_non_ascii_estimate &&
+                    deficits.empty() && signals.estimated_prompt_tokens_min < est_cap) {
+                    uncertain_estimate_miss = true;
+                    if (req_out > 0 && req_out > (est_cap - signals.estimated_prompt_tokens_min)) {
+                        fits_output = false;
+                    }
+                }
+            }
         }
         if (!ctx_ok) {
             deficits.push_back("context_length");
             missing_context = true;
+        }
+
+        const bool residency_blocked = !c.warm && !c.residency_block_reason.empty();
+        if (residency_blocked) {
+            if (c.residency_block_reason == "context_limit") {
+                blocked_by_context_limit = true;
+                if (first_context_limit_detail.empty() && !c.residency_block_detail.empty()) {
+                    first_context_limit_detail = c.residency_block_detail;
+                }
+            } else if (deficits.empty() || uncertain_estimate_miss) {
+                // only a model that could serve the request is held back by the protection
+                blocked_by_hot_context = true;
+                if (first_hot_context_detail.empty() && !c.residency_block_detail.empty()) {
+                    first_hot_context_detail = c.residency_block_detail;
+                }
+            }
         }
 
         CandidateEvaluation ev;
@@ -723,25 +821,135 @@ bool filter_candidates(const RequestSignals& signals, const std::vector<Candidat
         ev.parameter_size = c.parameter_size_raw;
         ev.context_length = c.context_length;
         ev.warm = c.warm;
-        ev.eligible = deficits.empty();
+        ev.eligible = deficits.empty() && !residency_blocked;
         ev.context_source = ctx_source;
         ev.prompt_tokens = eval_prompt_tokens;
         ev.max_output_tokens = eval_max_output_tokens;
         if (!deficits.empty()) {
             ev.rejected_reason = "missing:" + join_strings(deficits, ",");
+        } else if (residency_blocked) {
+            ev.rejected_reason = "residency:" + c.residency_block_reason;
         }
+        const size_t ev_idx = evaluations.size();
         evaluations.push_back(std::move(ev));
 
-        if (deficits.empty()) {
+        if (deficits.empty() && !residency_blocked) {
             eligible.push_back(c);
+            eligible_eval_indices.push_back(ev_idx);
+            eligible_fits_output.push_back(fits_output);
+        } else if (uncertain_estimate_miss && !residency_blocked) {
+            estimated_uncertain_misses.push_back({c, ev_idx, fits_output});
+        }
+    }
+
+    // Tier-1A (Auto only, when warnings_out != nullptr): If all otherwise-capable candidates missed
+    // ONLY on a rough non-ASCII cold estimate whose byte/4 floor still fits, pass the largest-window
+    // candidate(s) through with a warning so exact tokenization decides.
+    if (eligible.empty() && warnings_out != nullptr && !estimated_uncertain_misses.empty()) {
+        long long max_ctx = 0;
+        for (const auto& item : estimated_uncertain_misses) {
+            if (item.candidate.context_length > max_ctx) max_ctx = item.candidate.context_length;
+        }
+        std::string first_tag;
+        for (const auto& item : estimated_uncertain_misses) {
+            if (item.candidate.context_length == max_ctx) {
+                if (first_tag.empty()) first_tag = item.candidate.tag;
+                eligible.push_back(item.candidate);
+                eligible_eval_indices.push_back(item.eval_index);
+                eligible_fits_output.push_back(item.fits_output);
+                evaluations[item.eval_index].eligible = true;
+                evaluations[item.eval_index].rejected_reason.clear();
+            }
+        }
+        if (warnings_out) {
+            warnings_out->push_back(
+                "context_estimate_uncertain: rough non-ASCII prompt estimate (~" +
+                std::to_string(signals.estimated_prompt_tokens) + " tokens) exceeds " +
+                first_tag + " window (" + std::to_string(max_ctx) + "); verifying exact prompt length");
+        }
+    }
+
+    // Tier-1B: Anthropic thinking.budget_tokens prefers Qwen3 NPU when installed; otherwise keeps
+    // working (preferring thinking-capable models) so a 1-model install never 400/404s.
+    if (!eligible.empty() && signals.needs_manual_thinking_budget) {
+        std::vector<Candidate> budget_supported;
+        std::vector<size_t> budget_indices;
+        std::vector<bool> budget_fits;
+        for (size_t i = 0; i < eligible.size(); ++i) {
+            if (eligible[i].supports_manual_thinking_budget) {
+                budget_supported.push_back(eligible[i]);
+                budget_indices.push_back(eligible_eval_indices[i]);
+                budget_fits.push_back(eligible_fits_output[i]);
+            }
+        }
+        if (!budget_supported.empty()) {
+            for (size_t i = 0; i < eligible.size(); ++i) {
+                if (!eligible[i].supports_manual_thinking_budget) {
+                    evaluations[eligible_eval_indices[i]].eligible = false;
+                    evaluations[eligible_eval_indices[i]].rejected_reason = "missing:manual_thinking_budget";
+                }
+            }
+            eligible = std::move(budget_supported);
+            eligible_eval_indices = std::move(budget_indices);
+            eligible_fits_output = std::move(budget_fits);
+        } else {
+            std::vector<Candidate> thinking_capable;
+            std::vector<size_t> thinking_indices;
+            std::vector<bool> thinking_fits;
+            for (size_t i = 0; i < eligible.size(); ++i) {
+                if (eligible[i].thinking) {
+                    thinking_capable.push_back(eligible[i]);
+                    thinking_indices.push_back(eligible_eval_indices[i]);
+                    thinking_fits.push_back(eligible_fits_output[i]);
+                }
+            }
+            if (!thinking_capable.empty()) {
+                for (size_t i = 0; i < eligible.size(); ++i) {
+                    if (!eligible[i].thinking) {
+                        evaluations[eligible_eval_indices[i]].eligible = false;
+                        evaluations[eligible_eval_indices[i]].rejected_reason = "missing:thinking";
+                    }
+                }
+                eligible = std::move(thinking_capable);
+                eligible_eval_indices = std::move(thinking_indices);
+                eligible_fits_output = std::move(thinking_fits);
+            }
+        }
+    }
+
+    // Tier-1C: Prefer unblocked candidates that fit the full requested output budget without
+    // truncation. When every eligible candidate would clamp max_tokens, keep them all so Auto
+    // matches named-model clamping (HTTP 200, finish_reason="length") instead of failing with 400.
+    if (!eligible.empty() && req_out > 0) {
+        std::vector<Candidate> full_fit;
+        std::vector<size_t> full_fit_indices;
+        for (size_t i = 0; i < eligible.size(); ++i) {
+            if (eligible_fits_output[i]) {
+                full_fit.push_back(eligible[i]);
+                full_fit_indices.push_back(eligible_eval_indices[i]);
+            }
+        }
+        if (!full_fit.empty() && full_fit.size() < eligible.size()) {
+            for (size_t i = 0; i < eligible.size(); ++i) {
+                if (!eligible_fits_output[i]) {
+                    evaluations[eligible_eval_indices[i]].eligible = false;
+                    evaluations[eligible_eval_indices[i]].rejected_reason = "output_capped";
+                }
+            }
+            eligible = std::move(full_fit);
+            eligible_eval_indices = std::move(full_fit_indices);
         }
     }
 
     if (!eligible.empty()) return true;
 
     std::sort(considered_tags.begin(), considered_tags.end());
+    const bool has_usable_chat_models = !considered_tags.empty();
+    if (error_status_out) {
+        *error_status_out = has_usable_chat_models ? 400 : 404;
+    }
+
     std::ostringstream os;
-    os << "No installed eligible chat model can serve this 'auto' request";
     std::vector<std::string> reqs;
     if (signals.tool_images != flm::chat::ToolImageLayout::none)
         reqs.push_back(signals.tool_images == flm::chat::ToolImageLayout::ordered ? "ordered tool images" : "tool images");
@@ -750,23 +958,47 @@ bool filter_candidates(const RequestSignals& signals, const std::vector<Candidat
     if (signals.has_audio && missing_audio) reqs.push_back("audio");
     if (signals.has_tools && missing_tools) reqs.push_back("tools");
     if (missing_multi_turn) reqs.push_back("multi-turn chat (assistant history or continue_final_message)");
+    if (missing_continue_final) reqs.push_back("continue_final_message");
+    if (missing_logprobs) reqs.push_back("logprobs");
     if (missing_prompt_incompatible) reqs.push_back("compatible prompt tokens");
     if (missing_context) {
         if (any_exact_context_miss && !any_estimated_context_miss) {
-            reqs.push_back("context capacity for rendered prompt and requested output");
-        } else if (any_estimated_output_miss) {
-            reqs.push_back("context >= " + std::to_string(signals.estimated_prompt_tokens) +
-                           " estimated prompt + " + std::to_string(req_out) + " requested output tokens");
+            reqs.push_back(exact_miss_detail.empty()
+                ? std::string("context capacity for rendered prompt")
+                : ("context capacity (" + exact_miss_detail + ")"));
         } else {
             reqs.push_back("context >= " + std::to_string(signals.estimated_prompt_tokens) + " estimated tokens");
         }
     }
-    if (!reqs.empty()) {
-        os << " (required on a single model: " << join_strings(reqs, ", ") << ")";
-    } else if (considered_tags.empty()) {
-        os << " (no locally installed chat models match the active allowlist/backend)";
+
+    if (has_usable_chat_models) {
+        os << "No installed eligible chat model can serve this 'auto' request";
+        if (!reqs.empty()) {
+            os << " (required on a single model: " << join_strings(reqs, ", ") << ")";
+        }
+        std::vector<std::string> reasons;
+        // The protection is named also next to a missing feature: it holds back the model that has the feature.
+        if (blocked_by_hot_context) {
+            reasons.push_back("eviction blocked by hot-context protection" +
+                              (first_hot_context_detail.empty() ? std::string() : ": " + first_hot_context_detail));
+        }
+        if (blocked_by_context_limit && reqs.empty()) {
+            reasons.push_back("context limit exceeded" +
+                              (first_context_limit_detail.empty() ? std::string() : ": " + first_context_limit_detail));
+        }
+        if (!reasons.empty()) os << " (" << join_strings(reasons, "; ") << ")";
+        os << "; locally considered: " << join_strings(considered_tags, ", ")
+           << ". Check installed models with 'flm list --filter installed' or adjust the request.";
+    } else {
+        os << "No installed eligible chat model can serve this 'auto' request "
+              "(no locally installed chat models match the active allowlist/backend)";
+        if (!excluded_installed_tags.empty()) {
+            std::vector<std::string> sorted_excl = excluded_installed_tags;
+            std::sort(sorted_excl.begin(), sorted_excl.end());
+            os << "; excluded specialized/single-turn installed models: " << join_strings(sorted_excl, ", ");
+        }
+        os << "; locally considered: none. Install a chat model with 'flm pull' (see 'flm list').";
     }
-    os << "; locally considered: " << (considered_tags.empty() ? std::string("none") : join_strings(considered_tags, ", ")) << ".";
     error_message = os.str();
     return false;
 }
@@ -912,14 +1144,38 @@ RouteResult select_route_from_eligible(const RequestSignals& signals,
                                        std::vector<CandidateEvaluation> evaluations,
                                        const DeviceState& device_state,
                                        const RouteSettings& settings,
-                                       std::string_view decision_fallback_reason) {
+                                       std::string_view decision_fallback_reason,
+                                       std::vector<std::string> warnings) {
     RouteResult res;
     res.evaluations = std::move(evaluations);
+    res.warnings = std::move(warnings);
     if (eligible.empty()) {
         res.ok = false;
+        res.error_status = 404;
         res.error_message = "No installed eligible chat model can serve this 'auto' request.";
         return res;
     }
+
+    auto append_thinking_budget_warning = [&](const std::string& chosen_tag) {
+        if (!signals.needs_manual_thinking_budget) return;
+        for (const auto& c : eligible) {
+            if (c.tag == chosen_tag) {
+                if (!c.supports_manual_thinking_budget) {
+                    res.thinking_budget_degraded = true;
+                    if (c.thinking) {
+                        res.warnings.push_back(
+                            "thinking_budget_ignored: model '" + chosen_tag +
+                            "' does not support manual thinking.budget_tokens; using standard reasoning");
+                    } else {
+                        res.warnings.push_back(
+                            "thinking_budget_ignored: model '" + chosen_tag +
+                            "' does not support thinking; ignoring thinking.budget_tokens");
+                    }
+                }
+                break;
+            }
+        }
+    };
 
     if (!pool_uses_capability_policy(eligible)) {
         if (eligible.size() == 1) {
@@ -927,6 +1183,7 @@ RouteResult select_route_from_eligible(const RequestSignals& signals,
             res.model = eligible[0].tag;
             res.rule = "single-candidate";
             res.reasons.push_back("single_eligible_candidate");
+            append_thinking_budget_warning(res.model);
             return res;
         }
 
@@ -955,6 +1212,7 @@ RouteResult select_route_from_eligible(const RequestSignals& signals,
         res.model = std::move(chosen);
         res.reasons.push_back("selected_by:" + sub_rule);
         res.rule = decision.has_value() ? std::move(sub_rule) : std::string("rules-only");
+        append_thinking_budget_warning(res.model);
         return res;
     }
 
@@ -997,21 +1255,26 @@ RouteResult select_route_from_eligible(const RequestSignals& signals,
     res.reasons.push_back("selected_by:" + sub_rule);
     res.rule = (below_agent_target || eligible.size() == 1 || decision.has_value())
         ? sub_rule : std::string("rules-only");
+    append_thinking_budget_warning(res.model);
     return res;
 }
 
 RouteResult select_route(const RequestSignals& signals, const std::optional<DecisionAnswer>& decision,
                          const std::vector<Candidate>& all_candidates, const DeviceState& device_state,
-                         const RouteSettings& settings, std::string_view decision_fallback_reason) {
+                         const RouteSettings& settings, std::string_view decision_fallback_reason,
+                         const std::vector<std::string>& excluded_installed_tags) {
     RouteResult res;
     std::vector<Candidate> eligible;
+    std::vector<std::string> warnings;
     if (!filter_candidates(signals, all_candidates, eligible, res.evaluations, res.error_message,
-                           /*exclude_auto_ineligible=*/true)) {
+                           /*exclude_auto_ineligible=*/true, &res.error_status, &warnings,
+                           excluded_installed_tags)) {
         res.ok = false;
         return res;
     }
     return select_route_from_eligible(signals, decision, eligible, std::move(res.evaluations),
-                                      device_state, settings, decision_fallback_reason);
+                                      device_state, settings, decision_fallback_reason,
+                                      std::move(warnings));
 }
 
 }  // namespace flm::route

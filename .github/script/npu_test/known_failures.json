@@ -1,20 +1,6 @@
 [
   {
     "suite": "api",
-    "case": "test_reasoning.*",
-    "models": [
-      "lfm2.5-tk:1.2b"
-    ],
-    "labels": [
-      "*"
-    ],
-    "owner": "tawei-amd",
-    "issue": "https://github.com/ROCm/FastFlowLM/issues/1379",
-    "expires": "2026-12-29",
-    "why": "lfm2.5-tk leaks a raw </think> into content on every reasoning case"
-  },
-  {
-    "suite": "api",
     "case": "test_tool_calls.function_*",
     "models": [
       "lfm2.5-tk:1.2b"

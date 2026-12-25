@@ -9,6 +9,7 @@
 #include <boost/program_options.hpp>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <algorithm>
 #include <vector>
 #include "program_args.hpp"
@@ -206,6 +207,10 @@ bool parse_options(int argc, char *argv[], program_args_t& parsed_args) {
              "when it is loaded again, so a long system prompt + tools is not read again; empty: off. Kept only while the server runs")
             ("kv-spill-max-gb", po::value<double>(&parsed_args.kv_spill_max_gb)->default_value(8),
              "Serve: most GB the snapshots in --kv-spill-dir may take on disk; the least recently unloaded model's go first")
+            ("hot-context-protect-tokens", po::value<int>(&parsed_args.hot_context_protect_tokens)->default_value(32768),
+             "Serve: protect a resident model with at least N cached tokens from eviction when KV spill recovery is unavailable (0 disables). Requests for model \"auto\" use 8192, with or without recovery, unless this is set")
+            ("hot-context-idle-ttl", po::value<int>(&parsed_args.hot_context_idle_ttl)->default_value(3600),
+             "Serve: seconds of inactivity after which hot-context eviction protection expires (0 expires immediately). Requests for model \"auto\" use 900 unless this is set")
             ("img-pre-resize,r", po::value<int>(&parsed_args.img_pre_resize)->default_value(2),
              "Pre-resize the image, 0: original size, 1: height = 480, 2: height = 720, 3: height = 1080, 4: height = 1440, 5: height = 2160, 6: height = 2880, 7: height = 3240, 8: height = 4320")
             ("socket,s", po::value<size_t>(&parsed_args.max_socket_connections)->default_value(10),
@@ -305,6 +310,40 @@ bool parse_options(int argc, char *argv[], program_args_t& parsed_args) {
             std::cerr << "Error: --allow-request-half-close is only supported with serve\n";
             return false;
         }
+        if (!vm["hot-context-protect-tokens"].defaulted() &&
+            (parsed_args.command != "serve" || vm.count("version"))) {
+            std::cerr << "Error: --hot-context-protect-tokens is only supported with serve\n";
+            return false;
+        }
+        if (parsed_args.hot_context_protect_tokens < 0) {
+            std::cerr << "Error: --hot-context-protect-tokens must be >= 0\n";
+            return false;
+        }
+        if (!vm["hot-context-idle-ttl"].defaulted() &&
+            (parsed_args.command != "serve" || vm.count("version"))) {
+            std::cerr << "Error: --hot-context-idle-ttl is only supported with serve\n";
+            return false;
+        }
+        if (parsed_args.hot_context_idle_ttl < 0) {
+            std::cerr << "Error: --hot-context-idle-ttl must be >= 0\n";
+            return false;
+        }
+        // "auto" requests start from lower numbers; a value the operator sets holds for them too.
+        if (!vm["hot-context-protect-tokens"].defaulted()) {
+            parsed_args.auto_hot_context_protect_tokens = parsed_args.hot_context_protect_tokens;
+        }
+        if (!vm["hot-context-idle-ttl"].defaulted()) {
+            parsed_args.auto_hot_context_idle_ttl = parsed_args.hot_context_idle_ttl;
+        }
+
+        // WP-75: 'flm serve auto' is shorthand for 'flm serve --auto-model' (normalized before
+        // --auto-models and --model-dir validation so it behaves identically to --auto-model).
+        const bool positional_auto =
+            parsed_args.command == "serve" && !vm.count("version") && parsed_args.model_tag == "auto";
+        if (positional_auto) {
+            parsed_args.auto_model = true;
+            parsed_args.model_tag = "model-faker";
+        }
 
         if (parsed_args.auto_model && (parsed_args.command != "serve" || vm.count("version"))) {
             std::cerr << "Error: --auto-model is only supported with serve\n";
@@ -330,8 +369,14 @@ bool parse_options(int argc, char *argv[], program_args_t& parsed_args) {
             } else if (parsed_args.command == "serve") {
                 for (const auto& tag : {parsed_args.model_tag, argument}) {
                     if (tag.empty() || tag == "auto" || tag == "model-faker") {
-                        std::cerr << "Error: serve takes two model tags, one for the NPU and one for the GPU; '" << tag
+                        const bool is_auto_combo = positional_auto || argument == "auto";
+                        const std::string shown = (tag == "model-faker" && positional_auto) ? "auto" : tag;
+                        std::cerr << "Error: serve takes two model tags, one for the NPU and one for the GPU; '" << shown
                                   << "' is not one" << std::endl;
+                        if (is_auto_combo) {
+                            std::cerr << "Hint: 'flm serve auto' cannot be combined with a positional model tag; "
+                                         "use 'flm serve --auto-model <tag>' instead." << std::endl;
+                        }
                         return false;
                     }
                 }
@@ -469,7 +514,7 @@ bool parse_options(int argc, char *argv[], program_args_t& parsed_args) {
         }
 
         // Handle all options
-        if (vm.count("model_tag")) {
+        if (vm.count("model_tag") && !positional_auto) {
             parsed_args.model_tag = vm["model_tag"].as<std::string>();
         }
 
@@ -484,7 +529,7 @@ bool parse_options(int argc, char *argv[], program_args_t& parsed_args) {
                              "flm " << parsed_args.command << " --model-dir <folder> --family <family>" << std::endl;
                 return false;
             }
-            if (vm.count("model_tag")) {
+            if (vm.count("model_tag") && !positional_auto) {
                 std::cerr << "Error: --model-dir replaces the model tag; give one or the other, not both" << std::endl;
                 return false;
             }
@@ -548,6 +593,21 @@ bool parse_options(int argc, char *argv[], program_args_t& parsed_args) {
 
         return true;
 
+    } catch (const po::too_many_positional_options_error &ex) {
+        std::cerr << "Error parsing arguments: " << ex.what() << std::endl;
+        bool has_serve = false;
+        bool has_auto = false;
+        for (int i = 1; i < argc; ++i) {
+            if (!argv[i]) continue;
+            const std::string_view arg(argv[i]);
+            if (arg == "serve") has_serve = true;
+            else if (arg == "auto") has_auto = true;
+        }
+        if (has_serve && has_auto) {
+            std::cerr << "Hint: 'flm serve auto' cannot be combined with a positional model tag; "
+                         "use 'flm serve --auto-model <tag>' instead." << std::endl;
+        }
+        return false;
     } catch (const std::exception &ex) {
         std::cerr << "Error parsing arguments: " << ex.what() << std::endl;
         return false;

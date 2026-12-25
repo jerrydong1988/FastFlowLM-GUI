@@ -9,6 +9,7 @@
 #include "../../runner/input_file.hpp"
 
 #include <initializer_list>
+#include <iostream>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -126,6 +127,59 @@ void test_auto_model_flags() {
     for (const char* bad : {"", "   ", ",qwen3.5:4b", "qwen3.5:4b,", "qwen3.5:4b,,llama3.2:1b", "auto", "qwen3.5:4b,auto"}) {
         program_args_t args;
         TEST_REQUIRE(!parse({"flm", "serve", "--auto-model", "--auto-models", bad}, args));
+    }
+    // WP-75: 'flm serve auto' is shorthand for 'flm serve --auto-model' (and composes with --auto-models / --decision),
+    // while plain 'flm serve' remains default-off and non-serve commands do not rewrite positional 'auto'.
+    {
+        program_args_t args;
+        TEST_REQUIRE(parse({"flm", "serve"}, args));
+        TEST_REQUIRE(!args.auto_model);
+        TEST_REQUIRE(args.model_tag == "model-faker");
+    }
+    {
+        program_args_t args;
+        TEST_REQUIRE(parse({"flm", "serve", "auto"}, args));
+        TEST_REQUIRE(args.auto_model);
+        TEST_REQUIRE(args.model_tag == "model-faker");
+    }
+    {
+        program_args_t args;
+        TEST_REQUIRE(parse({"flm", "serve", "auto", "--auto-models", "qwen3.5:4b", "--decision", "d3:mini"}, args));
+        TEST_REQUIRE(args.auto_model);
+        TEST_REQUIRE(args.model_tag == "model-faker");
+        TEST_REQUIRE(args.auto_models == "qwen3.5:4b");
+        TEST_REQUIRE(args.decision == "d3:mini");
+    }
+    {
+        program_args_t args;
+        TEST_REQUIRE(parse({"flm", "serve", "auto", "--model-dir", "./pkg", "--family", "qwen3.5"}, args));
+        TEST_REQUIRE(args.auto_model);
+        TEST_REQUIRE(args.model_tag == "model-faker");
+        TEST_REQUIRE(args.model_dir == "./pkg" && args.family == "qwen3.5");
+    }
+    {
+        program_args_t args;
+        TEST_REQUIRE(parse({"flm", "run", "auto"}, args));
+        TEST_REQUIRE(!args.auto_model);
+        TEST_REQUIRE(args.model_tag == "auto");
+    }
+    // Positional 'auto' cannot be paired with a second positional model tag (use '--auto-model <tag>' instead).
+    for (const auto& words : std::vector<std::vector<const char*>>{
+             {"flm", "serve", "auto", "qwen3:0.6b"},
+             {"flm", "serve", "qwen3:0.6b", "auto"}}) {
+        std::ostringstream err_buf;
+        auto* old_cerr = std::cerr.rdbuf(err_buf.rdbuf());
+        program_args_t args;
+        const bool ok = parse(words, args);
+        std::cerr.rdbuf(old_cerr);
+        TEST_REQUIRE(!ok);
+        TEST_REQUIRE(err_buf.str().find("flm serve --auto-model <tag>") != std::string::npos);
+    }
+    {
+        program_args_t args;
+        TEST_REQUIRE(parse({"flm", "serve", "--auto-model", "qwen3:0.6b"}, args));
+        TEST_REQUIRE(args.auto_model);
+        TEST_REQUIRE(args.model_tag == "qwen3:0.6b");
     }
 }
 
@@ -311,6 +365,60 @@ int main() {
     RunTest(test_streamed_lines_match_the_whole_transcript, "streamed lines match the whole transcript's segments");
     RunTest(test_input_audio_by_extension, "/input sends every decoder format (and .m4a) to the audio path");
     RunTest(test_input_text_must_be_utf8, "/input takes a text file only when it is UTF-8");
+    RunTest([] {
+        program_args_t def_args;
+        TEST_REQUIRE(parse({"flm", "serve"}, def_args));
+        TEST_REQUIRE(def_args.hot_context_protect_tokens == 32768);
+        TEST_REQUIRE(def_args.hot_context_idle_ttl == 3600);
+
+        program_args_t custom_args;
+        TEST_REQUIRE(parse({"flm", "serve", "--hot-context-protect-tokens", "65536", "--hot-context-idle-ttl", "15"}, custom_args));
+        TEST_REQUIRE(custom_args.hot_context_protect_tokens == 65536);
+        TEST_REQUIRE(custom_args.hot_context_idle_ttl == 15);
+
+        program_args_t zero_args;
+        TEST_REQUIRE(parse({"flm", "serve", "--hot-context-protect-tokens", "0", "--hot-context-idle-ttl", "0"}, zero_args));
+        TEST_REQUIRE(zero_args.hot_context_protect_tokens == 0);
+        TEST_REQUIRE(zero_args.hot_context_idle_ttl == 0);
+
+        program_args_t neg1, neg2;
+        TEST_REQUIRE(!parse({"flm", "serve", "--hot-context-protect-tokens", "-1"}, neg1));
+        TEST_REQUIRE(!parse({"flm", "serve", "--hot-context-idle-ttl", "-5"}, neg2));
+
+        for (const char* cmd : {"run", "bench", "list", "pull"}) {
+            program_args_t bad1, bad2;
+            TEST_REQUIRE(!parse({"flm", cmd, "--hot-context-protect-tokens", "32768"}, bad1));
+            TEST_REQUIRE(!parse({"flm", cmd, "--hot-context-idle-ttl", "60"}, bad2));
+        }
+        program_args_t ver_bad;
+        TEST_REQUIRE(!parse({"flm", "serve", "--hot-context-protect-tokens", "0", "--version"}, ver_bad));
+    }, "--hot-context-protect-tokens and --hot-context-idle-ttl defaults, zero disable, bounds, and serve-only gate");
+    RunTest([] {
+        // WP-83: auto-routed requests start from lower numbers; an option the operator sets applies to them too.
+        program_args_t none;
+        TEST_REQUIRE(parse({"flm", "serve"}, none));
+        TEST_REQUIRE(none.auto_hot_context_protect_tokens == 8192);
+        TEST_REQUIRE(none.auto_hot_context_idle_ttl == 900);
+
+        program_args_t tokens_only;
+        TEST_REQUIRE(parse({"flm", "serve", "--hot-context-protect-tokens", "65536"}, tokens_only));
+        TEST_REQUIRE(tokens_only.auto_hot_context_protect_tokens == 65536);
+        TEST_REQUIRE(tokens_only.auto_hot_context_idle_ttl == 900);
+
+        program_args_t ttl_only;
+        TEST_REQUIRE(parse({"flm", "serve", "--hot-context-idle-ttl", "15"}, ttl_only));
+        TEST_REQUIRE(ttl_only.auto_hot_context_protect_tokens == 8192);
+        TEST_REQUIRE(ttl_only.auto_hot_context_idle_ttl == 15);
+
+        program_args_t written_default; // the default value written out counts as set
+        TEST_REQUIRE(parse({"flm", "serve", "--hot-context-protect-tokens", "32768", "--hot-context-idle-ttl", "3600"}, written_default));
+        TEST_REQUIRE(written_default.auto_hot_context_protect_tokens == 32768);
+        TEST_REQUIRE(written_default.auto_hot_context_idle_ttl == 3600);
+
+        program_args_t off;
+        TEST_REQUIRE(parse({"flm", "serve", "--hot-context-protect-tokens", "0"}, off));
+        TEST_REQUIRE(off.auto_hot_context_protect_tokens == 0);
+    }, "auto-routed requests use 8192 tokens and 900 s unless a hot-context option is set");
     if (FailureCount() > 0) return 1;
     std::cout << "PASS all cli switch tests\n";
     return 0;
