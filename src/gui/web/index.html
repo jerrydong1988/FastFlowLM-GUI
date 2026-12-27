@@ -46,7 +46,7 @@
         </div>
         <div class="brand-text">
           <div class="brand-name">FastFlowLM</div>
-          <div class="brand-sub" id="railVersion">v1.0.18.2 · Ryzen AI</div>
+          <div class="brand-sub" id="railVersion">v1.0.18.3 · Ryzen AI</div>
         </div>
       </div>
 
@@ -557,6 +557,15 @@
                 <summary data-i18n="eng.group1">缓存与磁盘</summary>
 
                 <div class="engine-options">
+                  <div class="field" title="--hot-context-protect-tokens">
+                    <label for="opt-hot-context-protect-tokens" data-i18n="eng.hot-context-protect-tokens">上下文保护阈值（token）</label>
+                    <input type="number" id="opt-hot-context-protect-tokens" data-engine="hot-context-protect-tokens" min="0" max="2147483647" step="1" data-i18n-placeholder="eng.default" aria-describedby="hotContextHint" />
+                  </div>
+                  <div class="field" title="--hot-context-idle-ttl">
+                    <label for="opt-hot-context-idle-ttl" data-i18n="eng.hot-context-idle-ttl">保护空闲时限（秒）</label>
+                    <input type="number" id="opt-hot-context-idle-ttl" data-engine="hot-context-idle-ttl" min="0" max="2147483647" step="1" data-i18n-placeholder="eng.default" aria-describedby="hotContextHint" />
+                  </div>
+                  <p class="full-width hint-text" id="hotContextHint" data-i18n="eng.hotContextHint"></p>
                   <div class="field" title="--prefix-min-gain"><label for="opt-prefix-min-gain" data-i18n="eng.prefix-min-gain">快照最小增量（token）</label><input type="number" id="opt-prefix-min-gain" data-engine="prefix-min-gain" min="0" step="1" placeholder="128" /></div>
                   <div class="field" title="--prefix-min-boundary"><label for="opt-prefix-min-boundary" data-i18n="eng.prefix-min-boundary">最小共享前缀（token）</label><input type="number" id="opt-prefix-min-boundary" data-engine="prefix-min-boundary" min="0" step="1" placeholder="512" /></div>
                   <div class="field full-width" title="--kv-spill-dir"><label for="opt-kv-spill-dir" data-i18n="eng.kv-spill-dir">会话缓存目录（停止服务时清理）</label><div class="btn-row"><input type="text" id="opt-kv-spill-dir" data-engine="kv-spill-dir" placeholder="" /><button class="btn btn-secondary btn-sm" data-directory="kv-spill-dir" data-i18n="eng.select"></button></div></div>

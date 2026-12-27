@@ -249,7 +249,8 @@ CommandSpec CommandBuilder::build_serve(const ServerConfig& config, bool modelsc
             if (result.ec != std::errc{} || result.ptr != value.data()+value.size() ||
                 !(gb > 0 && gb <= 1048576) || !ext.contains("kv-spill-dir") || ext.at("kv-spill-dir") == "") return invalid();
         } else {
-            const bool allow_zero = key == "prefix-min-boundary" || key == "prefix-min-gain" || key == "img-pre-resize";
+            const bool allow_zero = key == "prefix-min-boundary" || key == "prefix-min-gain" ||
+                key == "img-pre-resize" || key == "hot-context-protect-tokens" || key == "hot-context-idle-ttl";
             if (!allow_zero && key != "prefill-chunk-len" && key != "max-raw-frames" && key != "max-raw-mb" &&
                 key != "idle-timeout" && key != "read-timeout" && key != "write-timeout" &&
                 key != "max-requests-per-connection") return invalid();

@@ -62,7 +62,8 @@ void test_settings_roundtrip_and_resilience() {
     s.server.ctx_len = 16384;
     s.server.max_loaded_models = 2;
     s.server.tts_tag = "qwen3-tts:1.7b-customvoice";
-    s.server.advanced = {{"auto-model","1"}, {"kv-spill-dir","C:/temp/flm snapshots"}};
+    s.server.advanced = {{"auto-model","1"}, {"kv-spill-dir","C:/temp/flm snapshots"},
+                         {"hot-context-protect-tokens","0"}, {"hot-context-idle-ttl","600"}};
     s.server.model_dir = "D:\\模型\\Qwen3.5";
     s.chat.system_prompt = "你好，请简洁回答。";
     s.chat.temperature = 0.3;
@@ -149,6 +150,19 @@ void test_command_builder() {
     CHECK(bad_tts_res.error_code == "bad-tts");
 
     ServerConfig options;
+    CHECK(CommandBuilder::build_serve(options).display.find("--hot-context-") == std::string::npos);
+    for (const std::string key : {"hot-context-protect-tokens", "hot-context-idle-ttl"}) {
+        for (const std::string value : {"0", "900", "2147483647"}) {
+            options.advanced = {{key, value}};
+            const auto cmd = CommandBuilder::build_serve(options);
+            CHECK(cmd.ok);
+            CHECK(cmd.display.find("--" + key + " " + value) != std::string::npos);
+        }
+        for (const auto& invalid : {"-1", "2.5", "1e3", "2147483648", "1 --port 1234"}) {
+            options.advanced = {{key, invalid}};
+            CHECK(!CommandBuilder::build_serve(options).ok);
+        }
+    }
     options.advanced = {{"auto-model","1"},{"auto-models","llama3.2:1b,gemma4-it:e4b"},
         {"kv-spill-dir","D:/FLM Test"}, {"kv-spill-max-gb","2.5"}, {"prefix-min-gain","0"},
         {"backend","flm"}, {"model-extension","a.json\nb.json"}, {"allow-request-half-close","1"}};

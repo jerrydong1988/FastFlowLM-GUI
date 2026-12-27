@@ -5,19 +5,35 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname,'../web/app.js'),'utf8');
-function mock() {
+function mock(engineFields = []) {
   const els = new Map(), calls = [];
   function get(id) {
     if (!els.has(id)) els.set(id,{ value:'',style:{},classList:{add(){},remove(){},toggle(k,on){this[k]=on}},closest(){return null},querySelectorAll(){return []} });
     return els.get(id);
   }
-  const context = {atob,document:{getElementById:get},window:{},send:(...args)=>calls.push(args), console};
+  const document = { getElementById:get, querySelectorAll:sel=>sel==='[data-engine]' ? engineFields : [] };
+  const context = {atob,document,window:{},send:(...args)=>calls.push(args), console};
   vm.runInNewContext(source.replace("document.addEventListener('DOMContentLoaded', boot);", `
     rpc=async (...args)=>{send(...args);return {data:{}}};toast=()=>{};
-    globalThis.api={state,loadedModels,slotReady,chatChoices,modelCaps,supportsModelscope,isOgaHipepModel,sanitizeServerForModel,runDecisionTest,mediaPart,decodeEmbedding,cosineSim,encodePcm16Wav,renderMarkdown,I18N};
+    globalThis.api={state,readEngineFields,loadedModels,slotReady,chatChoices,modelCaps,supportsModelscope,isOgaHipepModel,sanitizeServerForModel,runDecisionTest,mediaPart,decodeEmbedding,cosineSim,encodePcm16Wav,renderMarkdown,I18N};
   `), context);
   return {...context.api,get,calls};
 }
+test('hot context controls leave defaults unset and preserve explicit zero',()=>{
+  const html=fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8');
+  const fields=['hot-context-protect-tokens','hot-context-idle-ttl'].map(engine=>{
+    const input=html.match(new RegExp('<input [^>]*data-engine="'+engine+'"[^>]*>'))?.[0];
+    for(const attr of ['type="number"','min="0"','max="2147483647"','step="1"']) assert.ok(input?.includes(attr));
+    return {type:'number',dataset:{engine},value:''};
+  });
+  const {readEngineFields}=mock(fields);
+  assert.deepEqual({...readEngineFields()},{});
+  fields[0].value='0';
+  assert.deepEqual({...readEngineFields()},{'hot-context-protect-tokens':'0'});
+  fields[0].value='16384';
+  fields[1].value='0';
+  assert.deepEqual({...readEngineFields()},{'hot-context-protect-tokens':'16384','hot-context-idle-ttl':'0'});
+});
 test('external health alone proves no fixed model is ready',async()=>{
   const ui=mock();
   ui.state.server={mode:'external',running:true,ps:{models:[{name:'model-faker'}]}};
