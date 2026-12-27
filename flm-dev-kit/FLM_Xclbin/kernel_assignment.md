@@ -269,6 +269,12 @@ columns on each of the two DDR channels.
 | `layer.xclbin` | `xclbins-Qwen3_5_qwen3_5_decoding_QWEN3_5_2B` | Peano |
 | `lm_head.xclbin` | `xclbins-Qwen3_5_lm_head_npu_bin_QWEN3_5_2B` | Peano |
 | `mm.xclbin` | `xclbins-dequant_mm_512x512x512` | Peano |
+| `mm_acc16.xclbin` | `xclbins-dequant_mm_bfp16_acc16_512x1024_TEXT` | Peano |
+| `mm_acc16s.xclbin` | `xclbins-dequant_mm_bfp16_acc16_512x1024_SHARE` | Peano |
+| `mm_rtm2_glu.xclbin` | `xclbins-dequant_mm_bfp16_rtm2_glu_512x512x512` | Peano |
+| `qwen3_5.switches` | `xclbins-Qwen3_5_prefill_switches` | Peano |
+| `qwen3_5_acc16.switches` | `xclbins-Qwen3_5_prefill_switches_acc16` | Peano |
+| `qwen3_5_acc16s.switches` | `xclbins-Qwen3_5_prefill_switches_acc16s_2b` | Peano |
 | `vision_attn.xclbin` | `xclbins-VisionAttention_hostAttention_whoel_array_QWEN3_5_2B-VISION-ATTENTION` | Peano |
 | `vision_mm.xclbin` | `xclbins-MM_host7_mt_variant_bias_QWEN3_5_2B-VISION-MM` | Peano |
 
@@ -859,7 +865,8 @@ chunked bfp16 gated-attention kernel (dh 256, 16 query heads over 2 kv heads); t
 |---|---|---|
 | `attn_bfp16c.xclbin` | `xclbins-Qwen3_5_gated_attention_prefill_chunked` | Peano |
 | `decode.xclbin` | `xclbins-Qwen4_decode_layer` | Peano |
-| `prefill_overlay.xclbin` | `xclbins-Qwen4_prefill_overlay` | Peano |
+| `prefill_overlay.xclbin` | `xclbins-Qwen4_prefill_switches` | Peano |
+| `q4m_prefill.switches` | `xclbins-Qwen4_prefill_switches` | Peano |
 | `q4m_vis.switches` | `xclbins-Qwen4_vision_switches` | Peano |
 | `verify.xclbin` | `xclbins-Qwen4_verify_layer` | Peano |
 | `vision_attn.xclbin` | `xclbins-VisionAttention_hostAttention_whoel_array_QWEN3_6_35B-VISION-ATTENTION` | Peano |
@@ -1110,8 +1117,10 @@ and the target's eight-row path uses `verify.xclbin` and `lm_head_8.xclbin`.
 | `dequant.xclbin` | `xclbins-Dequant_Q4_0_w128x512` | Peano |
 | `dspark.xclbin` | `xclbins-Inkling2_dflash2_layer` | Peano |
 | `layer.xclbin` | `xclbins-LiquidAI_lfm3_npu_bin_LFM3_1_7B` | Peano |
+| `lfm3_prefill.switches` | `xclbins-LiquidAI_lfm3_prefill_switches` | Peano |
 | `lm_head_8.xclbin` | `xclbins-LiquidAI_lfm3_lm_head_8_LFM3_1_7B` | Peano |
 | `mm.xclbin` | `xclbins-MM_host7_mt_variant_bias_GENERIC` | Peano |
+| `mm_acc16_q40.xclbin` | `xclbins-dequant_mm_bfp16_acc16_512x1024_SHARE_Q4_0` | Peano |
 | `verify.xclbin` | `xclbins-LiquidAI_lfm3_verify_decoding_LFM3_1_7B` | Peano |
 
 #### `d1-omni:2b` → `D1-Omni-2B-NPU2`
@@ -1125,7 +1134,7 @@ its own kernel, and its matmuls are the acc16 build with bfp16 weights and bfp16
 |---|---|---|
 | `attn.xclbin` | `xclbins-LiquidAI_d1_set_attention` | Peano |
 | `d1.switches` | `xclbins-LiquidAI_d1_switches` | Peano |
-| `mm.xclbin` | `xclbins-dequant_mm_bfp16_acc16_512x1024_TEXT_W16` | Peano |
+| `mm.xclbin` | `xclbins-dequant_mm_bfp16_acc16_512x1024_SHARE_Q4_0` | Peano |
 
 `d1.switches` is not a kernel: it packs the aie2p-launchlib control-packet switches that let attention run in the
 hardware context of `mm.xclbin` (about 0.1 ms per switch instead of ~2.7 ms for a second context); see

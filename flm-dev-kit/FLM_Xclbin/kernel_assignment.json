@@ -176,6 +176,12 @@
         "layer.xclbin": "xclbins-Qwen3_5_qwen3_5_decoding_QWEN3_5_2B",
         "lm_head.xclbin": "xclbins-Qwen3_5_lm_head_npu_bin_QWEN3_5_2B",
         "mm.xclbin": "xclbins-dequant_mm_512x512x512",
+        "mm_acc16.xclbin": "xclbins-dequant_mm_bfp16_acc16_512x1024_TEXT",
+        "mm_acc16s.xclbin": "xclbins-dequant_mm_bfp16_acc16_512x1024_SHARE",
+        "mm_rtm2_glu.xclbin": "xclbins-dequant_mm_bfp16_rtm2_glu_512x512x512",
+        "qwen3_5.switches": "xclbins-Qwen3_5_prefill_switches",
+        "qwen3_5_acc16.switches": "xclbins-Qwen3_5_prefill_switches_acc16",
+        "qwen3_5_acc16s.switches": "xclbins-Qwen3_5_prefill_switches_acc16s_2b",
         "vision_mm.xclbin" : "xclbins-MM_host7_mt_variant_bias_QWEN3_5_2B-VISION-MM",
         "vision_attn.xclbin": "xclbins-VisionAttention_hostAttention_whoel_array_QWEN3_5_2B-VISION-ATTENTION"
       },
@@ -401,7 +407,8 @@
       "kernels": {
         "attn_bfp16c.xclbin": "xclbins-Qwen3_5_gated_attention_prefill_chunked",
         "decode.xclbin": "xclbins-Qwen4_decode_layer",
-        "prefill_overlay.xclbin": "xclbins-Qwen4_prefill_overlay",
+        "prefill_overlay.xclbin": "xclbins-Qwen4_prefill_switches",
+        "q4m_prefill.switches": "xclbins-Qwen4_prefill_switches",
         "q4m_vis.switches": "xclbins-Qwen4_vision_switches",
         "verify.xclbin": "xclbins-Qwen4_verify_layer",
         "vision_attn2.xclbin": "xclbins-Qwen4_vision_switches",
@@ -772,8 +779,10 @@
         "dequant.xclbin": "xclbins-Dequant_Q4_0_w128x512",
         "dspark.xclbin": "xclbins-Inkling2_dflash2_layer",
         "layer.xclbin": "xclbins-LiquidAI_lfm3_npu_bin_LFM3_1_7B",
+        "lfm3_prefill.switches": "xclbins-LiquidAI_lfm3_prefill_switches",
         "lm_head_8.xclbin": "xclbins-LiquidAI_lfm3_lm_head_8_LFM3_1_7B",
         "mm.xclbin": "xclbins-MM_host7_mt_variant_bias_GENERIC",
+        "mm_acc16_q40.xclbin": "xclbins-dequant_mm_bfp16_acc16_512x1024_SHARE_Q4_0",
         "verify.xclbin": "xclbins-LiquidAI_lfm3_verify_decoding_LFM3_1_7B"
       }
     },
@@ -782,7 +791,7 @@
       "kernels": {
         "attn.xclbin": "xclbins-LiquidAI_d1_set_attention",
         "d1.switches": "xclbins-LiquidAI_d1_switches",
-        "mm.xclbin": "xclbins-dequant_mm_bfp16_acc16_512x1024_TEXT_W16"
+        "mm.xclbin": "xclbins-dequant_mm_bfp16_acc16_512x1024_SHARE_Q4_0"
       }
     },
     "d1-omni:600m": {

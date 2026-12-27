@@ -599,6 +599,12 @@
         "xclbins-LiquidAI_lfm3_npu_bin_LFM3_1_7B"
       ]
     },
+    "LiquidAI/lfm3_prefill_switches": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-LiquidAI_lfm3_prefill_switches"
+      ]
+    },
     "LiquidAI/lfm3_verify_decoding": {
       "model_types": [
         "LFM3_1_7B"
@@ -1015,6 +1021,12 @@
         "xclbins-Qwen3_5_prefill_switches_acc16s"
       ]
     },
+    "Qwen3_5/prefill_switches_acc16s_2b": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Qwen3_5_prefill_switches_acc16s_2b"
+      ]
+    },
     "Qwen3_5/vision_switches_acc16": {
       "model_types": [],
       "artifacts": [
@@ -1159,10 +1171,22 @@
         "xclbins-Qwen4_decode_layer"
       ]
     },
+    "Qwen4/moe_prefill": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Qwen4_moe_prefill"
+      ]
+    },
     "Qwen4/prefill_overlay": {
       "model_types": [],
       "artifacts": [
         "xclbins-Qwen4_prefill_overlay"
+      ]
+    },
+    "Qwen4/prefill_switches": {
+      "model_types": [],
+      "artifacts": [
+        "xclbins-Qwen4_prefill_switches"
       ]
     },
     "Qwen4/verify_layer": {
@@ -1522,12 +1546,14 @@
     "dequant_mm_bfp16_acc16_512x1024": {
       "model_types": [
         "SHARE",
+        "SHARE_Q4_0",
         "TEXT",
         "TEXT_W16",
         "VISION"
       ],
       "artifacts": [
         "xclbins-dequant_mm_bfp16_acc16_512x1024_SHARE",
+        "xclbins-dequant_mm_bfp16_acc16_512x1024_SHARE_Q4_0",
         "xclbins-dequant_mm_bfp16_acc16_512x1024_TEXT",
         "xclbins-dequant_mm_bfp16_acc16_512x1024_TEXT_W16",
         "xclbins-dequant_mm_bfp16_acc16_512x1024_VISION"
